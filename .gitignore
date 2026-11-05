@@ -1,0 +1,32 @@
+# --- Secrets: Wi-Fi credentials. Each firmware folder has wifi_config.example.h.
+wifi_config.h
+
+# --- Build output (Pico SDK, ESP32/PlatformIO, colcon)
+build/
+install/
+log/
+.pio/
+
+# --- micro-ROS: the builder's work tree and the generated static library
+#     (rebuild with micro-ros-builder/build-library.sh)
+**/micro-ros-builder/.build/
+libmicroros/
+
+# --- Python
+__pycache__/
+*.pyc
+venv/
+.venv/
+
+# --- Large downloads and local results (course guidance)
+hf_cache/
+depth/results/
+
+# --- Editor and OS files
+.vscode/
+Thumbs.db
+.DS_Store
+
+# --- Course module work (labs, discussions). Not part of the final project;
+#     kept on disk only. Project code lives in project/, ros2_ws/ and maps/.
+/module*/

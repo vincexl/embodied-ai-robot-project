@@ -1,0 +1,4 @@
+{"ts": "2026-09-30T09:46:32.855441+00:00", "line_id": "L4", "outcome": "Running", "situation": "marking L4", "action": "painted along the line", "sensor_reading": "", "progress_m": 0.0, "note": ""}
+{"ts": "2026-09-30T09:46:33.308541+00:00", "line_id": "L4", "outcome": "Done", "situation": "marking L4", "action": "painted along the line", "sensor_reading": "odometry 23.2 m", "progress_m": 23.2, "note": ""}
+{"ts": "2026-09-30T10:04:25.426202+00:00", "line_id": "L2", "outcome": "Running", "situation": "marking L2", "action": "painted along the line", "sensor_reading": "", "progress_m": 0.0, "note": ""}
+{"ts": "2026-09-30T10:04:25.989438+00:00", "line_id": "L2", "outcome": "Done", "situation": "marking L2", "action": "painted along the line", "sensor_reading": "odometry 31.5 m", "progress_m": 31.5, "note": ""}

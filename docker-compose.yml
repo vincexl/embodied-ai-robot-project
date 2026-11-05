@@ -1,0 +1,14 @@
+services:
+  ros2:
+    build: .
+    container_name: rosa-ros2
+    network_mode: host
+    volumes:
+      - .:/workspace
+    environment:
+      - ROS_DOMAIN_ID=0
+      - FLOORPLAN_DXF=/workspace/maps/factory_floor/factory_floor.dxf
+    stdin_open: true
+    tty: true
+    command: bash
+    
