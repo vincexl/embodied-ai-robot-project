@@ -34,25 +34,59 @@ model). The experiments ran on a laptop with an Intel Core Ultra 9 275HX,
 
 ## ROSA agent and tools
 
-The latest agent run (Nov 9, 2026, log in
-`project/localization/results/line_agent_trace_2026-11-09.txt`) is the
-line-marking agent from the Module 4 lab. It runs on Ollama `qwen3:8b`
-(temperature 0, 16384-token context). The robot position in this agent is
-still simulated; it is not yet connected to the car's localization. Its code is
-in the `module04/discussion4/` lab folder and is not in this repository yet.
+`project/agent/agent.py` is a line-marking agent for the car. It reads the
+planned lines from the floor plan, keeps a job log of which lines are done, and
+drives the car to and along a line when the operator confirms. The car has no
+pen yet, so "painting" a line means driving along it. The agent runs on Ollama
+`qwen3:8b` (temperature 0, 16384-token context).
+
+Positions are in the drawing frame of `maps/factory_floor/factory_floor.dxf`, in
+meters. The EKF starts at (0, 0) where the car stood when localization was
+launched, and `CAR_DOCK` (default `3.0,6.75,0`, as x, y, heading in degrees) says
+where that spot is on the drawing.
 
 | Tool | Source | What it does | Inputs | Outputs | Safety checks |
 |---|---|---|---|---|---|
-| `get_robot_pose` | local LangChain tool | current robot position in the map frame | none | `x`, `y` (m) | none; returns the simulated position |
-| `get_planned_lines` | floorplan MCP server | lists the planned lines on the DXF floor plan's `PLANNED_MARKING` layer | none | per line: `id`, type, `start`, `end`, `length_m`, `points`; `warnings` | returns an error instead of crashing if the DXF can't be read; warns on duplicate ids, unknown units and a DXF older than the DWG |
-| `check_work_zone` | floorplan MCP server | distance from the robot to a line's start, and whether the robot has arrived | `x`, `y`; optional `line_id`, `exclude_ids`, `zone_radius_m` (10), `arrive_radius_m` (0.5) | `line_id`, `mode`, `start`, `distance_m`, `state` (outside / in_zone / arrived), `also_in_zone`, `warnings` | rejects radii unless 0 < arrive < zone; error with the known ids for an unknown line; `exclude_ids` keeps painted lines out; painting is allowed only in the `arrived` state |
-| `record_marking` | job memory MCP server | appends one painting episode to `maps/factory_floor/asbuilt/job_log.jsonl` | `line_id`, `outcome` (Running / Aborted / Done), `progress_m`, `sensor_reading`, `note` | the stored record | rejects any other outcome and a negative `progress_m` |
-| `get_line_status` | job memory MCP server | latest episode per line, and the lines already Done | optional `line_id` | per line status, `completed_ids` | a line never recorded is `unknown`, and the agent must ask the operator; a line still `Running` at start-up was cut off and also needs the operator |
+| `get_robot_pose` | `car_tools.py` | car position and heading from the localization estimate | none | `x`, `y` (m), `heading_deg`, `frame`, `estimate` (topic) | error if no estimate arrives within 10 s; with `/odometry/global`, error if the lidar sends no scans |
+| `get_car_status` | `car_tools.py` | drive state and battery voltage reported by the Pico | none | `drive` (stopped / driving / timeout), `battery_v`, `age_s`, `ready`, `reason` | `ready` is false if the status is older than 3 s or the battery is low |
+| `drive_straight` | `car_tools.py` | drives forward or backward, holding the heading | `meters` (negative = backward) | measured `moved_forward_m`, `moved_left_m`, `turned_deg`, end `pose` | at most 3 m per call; refuses with no recent status or a battery under 11.0 V; one move at a time; stops the car if the move fails |
+| `turn_in_place` | `car_tools.py` | turns on the spot | `degrees` (positive = left) | measured motion and end `pose` | -180 to 180 degrees; same checks as `drive_straight` |
+| `go_to_point` | `car_tools.py` | turns toward a point and drives to it, re-aiming up to 3 times until within 5 cm | `x`, `y` (drawing frame, m) | measured motion, end `pose`, `miss_m` | refuses points over 3 m away (the operator leads the car closer); same checks as `drive_straight` |
+| `stop_robot` | `car_tools.py` | stops the car | none | `stopped`, `pose` | also runs when the agent exits and on `/abort` |
+| `get_planned_lines` | `floorplan_server.py` (MCP) | lists the planned lines on the DXF `PLANNED_MARKING` layer | none | per line: `id`, type, `start`, `end`, `length_m`, `points`; `warnings` | returns an error instead of crashing if the DXF can't be read; warns on duplicate ids, unknown units and a DXF older than the DWG |
+| `check_work_zone` | `floorplan_server.py` (MCP) | distance from the car to a line's start, and whether it has arrived | `x`, `y`; optional `line_id`, `exclude_ids`, `zone_radius_m` (10), `arrive_radius_m` (0.5) | `line_id`, `mode`, `start`, `distance_m`, `state` (outside / in_zone / arrived), `also_in_zone`, `warnings` | rejects radii unless 0 < arrive < zone; error with the known ids for an unknown line; `exclude_ids` keeps finished lines out |
+| `record_marking` | `job_memory_server.py` (MCP) | appends one episode to `maps/factory_floor/asbuilt/job_log.jsonl` | `line_id`, `outcome` (Running / Aborted / Done), `progress_m`, `sensor_reading`, `note` | the stored record | rejects any other outcome and a negative `progress_m` |
+| `get_line_status` | `job_memory_server.py` (MCP) | latest episode per line, and the lines already done | optional `line_id` | per-line status, `completed_ids` | a line never recorded is `unknown` and the agent must ask the operator; a line still `Running` at start-up was cut off and also needs the operator |
 
-Rules the agent follows on top of the tools: it never picks a line that is
-Done, prefers to resume an Aborted line from where it stopped, and never starts
-painting without the operator's confirmation. The `/confirm <line>` command
-checks `check_work_zone` again and refuses unless the state is `arrived`.
+The agent only moves the car when the operator asks, checks `get_car_status`
+first, never picks a line that is done, and prefers to resume an aborted line.
+Painting only happens through the operator's commands, which run in code
+without the LLM:
+
+| Command | What it does |
+|---|---|
+| `/goto <line>` | drives to the line's start and reports whether the car has arrived |
+| `/confirm <line>` | refuses unless `check_work_zone` says `arrived`; then records Running, drives along every point of the line, and records Done with the distance driven (or Aborted with the distance so far if a move fails) |
+| `/abort <line> <meters> [note]` | stops the car and records the line as Aborted |
+| `/status`, `/nearby` | job log, and unfinished lines near the car |
+| `/stop`, `/quit` | stop the car; quit (also stops the car) |
+
+Run it in the `rosa-ros2` container, with the car connected:
+
+```bash
+ros2 launch /workspace/project/localization/launch/localization.launch.py
+ros2 launch my_rplidar lidar.launch.py        # needed for the default /odometry/global
+python3 /workspace/project/agent/agent.py
+```
+
+Settings are environment variables: `CAR_FEEDBACK` (`/odometry/global` by
+default; `/odometry/filtered` steers on wheels and IMU only), `CAR_DOCK`,
+`CAR_MAX_MOVE_M` (3.0) and `CAR_LOW_BATTERY_MV` (11000).
+
+The tools and job commands were tested in Docker against a simulated car that
+turns `/pico/cmd_vel` into odometry: all checks passed, `go_to_point` ended
+within 1 cm of its goal, and `/confirm` drove a 23.2 m line as 23.22 m. They
+have not been run on the real car yet.
 
 ## Before you build
 
