@@ -115,6 +115,7 @@ rosa-ws/
   maps/                robot maps; factory_floor/ = DWG master + DXF export read
                        by the floorplan MCP server, asbuilt/ = robot-written output
   project/             course-project code
+    agent/             ROSA line-marking agent: car_tools.py + floorplan and job-memory MCP servers
     firmware/pico_fusion_lidar/  car firmware: wheels, PID, BNO055, battery, lidar bridge
     localization/      EKF with and without lidar, slam_toolbox, move_test.py
     micro-ros-builder/ builds libmicroros/ into firmware/pico_fusion_lidar/
