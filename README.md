@@ -4,10 +4,10 @@ Class project for **EN.665.715 Embodied Agentic AI for Robotic Control**
 (Fall 2026), by Xiaolei (Vincent) Hu.
 
 The project is a ROSA agent, running on a local Ollama model, that drives a
-Pico 2 W robot car. The agent never touches the motors directly. It goes
-through a control interface I built myself: calibrated wheel odometry fused
-with the BNO055 IMU. An RPLIDAR C1 rides on the car as an independent check on
-where the car actually went.
+Pico 2 W robot car. The agent doesn't set motor power. It sends speed
+commands, a PID loop on each wheel follows them, and an EKF tracks the car's
+position from calibrated wheel odometry and the BNO055 IMU. An RPLIDAR C1 on
+the car checks where it actually went.
 
 The course module labs (the `module*/` folders) sit next to this code on my
 disk, but they are not part of this repository.
