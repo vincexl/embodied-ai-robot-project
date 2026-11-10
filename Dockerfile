@@ -8,10 +8,13 @@ RUN apt-get update && apt-get install -y \
     ros-humble-rclpy \
     && rm -rf /var/lib/apt/lists/*
 
-# Trust Norton's HTTPS-scanning root: Norton Web/Mail Shield on the host intercepts
-# TLS to PyPI, and the container doesn't know its root certificate.
-COPY certs/norton-webmail-shield-root.crt /usr/local/share/ca-certificates/
-RUN update-ca-certificates
+# Optional extra root certificates. If your network or antivirus intercepts HTTPS
+# (pip fails with CERTIFICATE_VERIFY_FAILED), put its root .crt files in a local
+# certs/ folder (git-ignored). Without that folder this step does nothing.
+# "Dockerfile" is listed so the COPY never matches zero files.
+COPY Dockerfile certs* /tmp/extra-certs/
+RUN find /tmp/extra-certs -name '*.crt' -exec cp {} /usr/local/share/ca-certificates/ \; \
+    && update-ca-certificates && rm -rf /tmp/extra-certs
 ENV PIP_CERT=/etc/ssl/certs/ca-certificates.crt \
     SSL_CERT_FILE=/etc/ssl/certs/ca-certificates.crt \
     REQUESTS_CA_BUNDLE=/etc/ssl/certs/ca-certificates.crt

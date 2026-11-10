@@ -30,3 +30,6 @@ Thumbs.db
 # --- Course module work (labs, discussions). Not part of the final project;
 #     kept on disk only. Project code lives in project/, ros2_ws/ and maps/.
 /module*/
+
+# --- Local root certificates for HTTPS-intercepting antivirus/proxies (see Dockerfile)
+certs/
