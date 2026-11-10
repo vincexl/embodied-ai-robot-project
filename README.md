@@ -120,8 +120,7 @@ The same firmware forwards the lidar. The C1 connects to UART0 (GP0/GP1,
 On the robot, the lidar data takes this path:
 **RPLIDAR C1 -> Pico 2 W (UART0) -> Wi-Fi -> host**. The Pico only forwards
 bytes. The host runs the Slamtec SDK and the ROS 2 node with
-`channel_type:=tcp`. A guide with screenshots is in my course folder
-(`Project/rplidar-node-guide/rplidar_node_guide.pdf`), not in this repository.
+`channel_type:=tcp`.
 
 ```bash
 docker compose exec -T ros2 bash -lc "source /opt/ros/humble/setup.bash && cd /workspace/ros2_ws && colcon build --symlink-install"
@@ -142,9 +141,6 @@ added. Its own README lists the files and the run commands.
 re-export the DXF (`DXFOUT`) so the floorplan MCP server sees the change. Don't
 rerun `draw_factory_floor.py` on the master, because it rebuilds the drawing
 from scratch.
-
-Course write-ups, screenshots and submitted PDFs live in my course folder, not
-here. This repository holds the code and the maps the code runs on.
 
 ## Everyday commands
 
