@@ -11,4 +11,18 @@ services:
     stdin_open: true
     tty: true
     command: bash
+
+  # micro-ROS agent: the Pico's wheel ticks, IMU and cmd_vel enter ROS 2 here.
+  # The Pico sends to this computer's UDP port 8888 (ROS_AGENT_PORT in wifi_config.h).
+  # Same setup as Module 8; only one agent may own port 8888, so stop Module 8's
+  # (docker compose down in module-8-sensor-fusion) before starting this one.
+  micro-ros-agent:
+    image: microros/micro-ros-agent:humble
+    container_name: rosa-micro-ros-agent
+    ports:
+      - "8888:8888/udp"
+    environment:
+      - ROS_DOMAIN_ID=0
+    command: ["udp4", "--port", "8888", "-v4"]
+    restart: unless-stopped
     

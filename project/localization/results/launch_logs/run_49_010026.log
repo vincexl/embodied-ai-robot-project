@@ -1,0 +1,42 @@
+[INFO] [launch]: All log files can be found below /root/.ros/log/2026-11-09-01-00-26-493412-docker-desktop-26756
+[INFO] [launch]: Default logging verbosity is set to INFO
+[INFO] [python3-1]: process started with pid [26768]
+[INFO] [static_transform_publisher-2]: process started with pid [26770]
+[INFO] [static_transform_publisher-3]: process started with pid [26772]
+[INFO] [ekf_node-4]: process started with pid [26774]
+[INFO] [async_slam_toolbox_node-5]: process started with pid [26776]
+[INFO] [ekf_node-6]: process started with pid [26778]
+[async_slam_toolbox_node-5] [INFO] [1794186026.664928544] [slam_toolbox]: Node using stack size 40000000
+[static_transform_publisher-2] [INFO] [1794186026.665151564] [imu_mount]: Spinning until stopped - publishing transform
+[static_transform_publisher-2] translation: ('0.000000', '0.000000', '0.040000')
+[static_transform_publisher-2] rotation: ('0.000000', '0.000000', '0.000000', '1.000000')
+[static_transform_publisher-2] from 'base_link' to 'imu_link'
+[static_transform_publisher-3] [INFO] [1794186026.666106668] [laser_mount]: Spinning until stopped - publishing transform
+[static_transform_publisher-3] translation: ('0.061000', '0.000000', '0.094000')
+[static_transform_publisher-3] rotation: ('0.000000', '0.000000', '0.000000', '1.000000')
+[static_transform_publisher-3] from 'base_link' to 'laser'
+[async_slam_toolbox_node-5] [INFO] [1794186026.812472783] [slam_toolbox]: Using solver plugin solver_plugins::CeresSolver
+[async_slam_toolbox_node-5] [INFO] [1794186026.812742188] [slam_toolbox]: CeresSolver: Using SCHUR_JACOBI preconditioner.
+[async_slam_toolbox_node-5] [INFO] [1794186026.907265639] [slam_toolbox]: Message Filter dropping message: frame 'laser' at time 1794186026.694 for reason 'discarding message because the queue is full'
+[python3-1] [INFO] [1794186027.005995105] [wheel_odometry]: Wheel odometry ready: D = 0.0659 m, L = 0.1338 m, CPR = 4320 (0.0479 mm per count)
+[async_slam_toolbox_node-5] Registering sensor: [Custom Described Lidar]
+[async_slam_toolbox_node-5] [INFO] [1794186050.679784010] [slam_toolbox]: Message Filter dropping message: frame 'laser' at time 1794186050.678 for reason 'discarding message because the queue is full'
+[async_slam_toolbox_node-5] [INFO] [1794186069.273358702] [slam_toolbox]: Message Filter dropping message: frame 'laser' at time 1794186069.266 for reason 'discarding message because the queue is full'
+[WARNING] [launch]: user interrupted with ctrl-c (SIGINT)
+[INFO] [ekf_node-6]: sending signal 'SIGINT' to process[ekf_node-6]
+[INFO] [async_slam_toolbox_node-5]: sending signal 'SIGINT' to process[async_slam_toolbox_node-5]
+[INFO] [ekf_node-4]: sending signal 'SIGINT' to process[ekf_node-4]
+[ERROR] [ekf_node-6]: process has died [pid 26778, exit code -2, cmd '/opt/ros/humble/lib/robot_localization/ekf_node --ros-args -r __node:=ekf_lidar_node --params-file /workspace/project/localization/config/ekf_lidar.yaml -r odometry/filtered:=/odometry/global'].
+[INFO] [static_transform_publisher-3]: sending signal 'SIGINT' to process[static_transform_publisher-3]
+[INFO] [static_transform_publisher-2]: sending signal 'SIGINT' to process[static_transform_publisher-2]
+[ERROR] [async_slam_toolbox_node-5]: process has died [pid 26776, exit code -2, cmd '/opt/ros/humble/lib/slam_toolbox/async_slam_toolbox_node --ros-args -r __node:=slam_toolbox --params-file /workspace/project/localization/config/slam_toolbox.yaml'].
+[ERROR] [ekf_node-4]: process has died [pid 26774, exit code -2, cmd '/opt/ros/humble/lib/robot_localization/ekf_node --ros-args -r __node:=ekf_filter_node --params-file /workspace/project/localization/config/ekf_odom.yaml'].
+[INFO] [python3-1]: sending signal 'SIGINT' to process[python3-1]
+[ekf_node-6] [INFO] [1794186088.197128190] [rclcpp]: signal_handler(SIGINT/SIGTERM)
+[ERROR] [static_transform_publisher-3]: process has died [pid 26772, exit code -2, cmd '/opt/ros/humble/lib/tf2_ros/static_transform_publisher --x 0.061 --y 0.0 --z 0.094 --yaw 0.0 --frame-id base_link --child-frame-id laser --ros-args -r __node:=laser_mount'].
+[ERROR] [static_transform_publisher-2]: process has died [pid 26770, exit code -2, cmd '/opt/ros/humble/lib/tf2_ros/static_transform_publisher --x 0.0 --y 0.0 --z 0.04 --roll 0.0 --pitch 0 --yaw 0.0 --frame-id base_link --child-frame-id imu_link --ros-args -r __node:=imu_mount'].
+[async_slam_toolbox_node-5] [INFO] [1794186088.198476977] [rclcpp]: signal_handler(SIGINT/SIGTERM)
+[ekf_node-4] [INFO] [1794186088.198586606] [rclcpp]: signal_handler(SIGINT/SIGTERM)
+[static_transform_publisher-3] [INFO] [1794186088.198638948] [rclcpp]: signal_handler(SIGINT/SIGTERM)
+[static_transform_publisher-2] [INFO] [1794186088.199212759] [rclcpp]: signal_handler(SIGINT/SIGTERM)
+[ERROR] [python3-1]: process has died [pid 26768, exit code -2, cmd 'python3 /workspace/project/localization/scripts/odometry_node.py --ros-args -p wheel_diameter:=0.0659 -p wheel_separation:=0.1338 -p linear_speed_std:=0.03 -p turn_rate_std:=0.10'].

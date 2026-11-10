@@ -1,0 +1,57 @@
+# EKF WITH lidar (final project localization).
+#
+# Identical to ekf_odom.yaml (the Module 8 EKF): same wheel and IMU inputs, same
+# settings. The only differences:
+#   1. one more input, pose0: where slam_toolbox thinks the robot is, found by
+#      matching each lidar scan against the map of the room built during the run;
+#   2. it works in the map frame and publishes map -> odom (ekf_odom.yaml keeps
+#      publishing odom -> base_link), and its output is /odometry/global.
+#
+# Each *_config list: [ x, y, z, roll, pitch, yaw, vx, vy, vz, vroll, vpitch, vyaw, ax, ay, az ]
+ekf_lidar_node:
+  ros__parameters:
+    frequency: 50.0
+    sensor_timeout: 0.1
+    two_d_mode: true
+    publish_tf: true             # map -> odom
+    publish_acceleration: false
+    print_diagnostics: true
+
+    map_frame: map
+    odom_frame: odom
+    base_link_frame: base_link
+    world_frame: map             # positions are in the room, not in the drifting odom frame
+
+    # Wheels: forward speed and turn rate, exactly as in ekf_odom.yaml
+    odom0: /wheel/odom
+    odom0_config: [false, false, false,
+                   false, false, false,
+                   true,  false, false,
+                   false, false, true,
+                   false, false, false]
+    odom0_queue_size: 10
+    odom0_differential: false
+    odom0_relative: false
+
+    # BNO055: heading and turn rate, exactly as in ekf_odom.yaml
+    imu0: /pico/imu/data
+    imu0_config: [false, false, false,
+                  false, false, true,
+                  false, false, false,
+                  false, false, true,
+                  false, false, false]
+    imu0_queue_size: 10
+    imu0_differential: false
+    imu0_relative: true
+    imu0_remove_gravitational_acceleration: false
+
+    # NEW: the lidar. slam_toolbox's x, y and heading in the map frame.
+    pose0: /pose
+    pose0_config: [true,  true,  false,
+                   false, false, true,
+                   false, false, false,
+                   false, false, false,
+                   false, false, false]
+    pose0_queue_size: 5
+    pose0_differential: false
+    pose0_relative: false

@@ -29,6 +29,13 @@ RUN pip3 install --no-cache-dir \
     ezdxf \
     'langchain-mcp-adapters==0.1.14'
 
+# Final project localization (project/localization/): the EKF, and slam_toolbox,
+# which matches each lidar scan against a map of the room
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    ros-humble-robot-localization \
+    ros-humble-slam-toolbox \
+    && rm -rf /var/lib/apt/lists/*
+
 # Source ROS 2 automatically in every shell
 RUN echo "source /opt/ros/humble/setup.bash" >> /etc/bash.bashrc
 ENV PYTHONPATH="/opt/ros/humble/lib/python3.10/dist-packages:/opt/ros/humble/local/lib/python3.10/dist-packages:${PYTHONPATH}"

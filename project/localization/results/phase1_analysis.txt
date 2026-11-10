@@ -1,0 +1,55 @@
+Phase 1 rows: 20 (runs 32-51)
+
+RQ1 (primary): tape return error by steering estimate, cm, mean [95% CI]
+  lidar EKF    n=10   6.69 [ 3.82, 10.25]  median 5.28  worst 19.38
+  no-lidar EKF n=10  10.34 [ 6.01, 15.00]  median 10.50  worst 25.11
+  difference (lidar - no-lidar) -3.65 [-9.22,  1.90]
+  exact one-sided permutation p = 0.119; Hedges g = -0.52
+  cw : lidar 7.73 (n=5)  no-lidar 12.49 (n=5)
+  ccw: lidar 5.65 (n=5)  no-lidar 8.18 (n=5)
+  runs ending within 5 cm: lidar 5/10, no-lidar 3/10
+
+End-point estimate error vs tape, all 20 runs, cm, mean [95% CI] / median
+  lidar_ekf     8.47 [ 3.81, 16.07]  median 3.97  worst 73.95
+  nolidar_ekf   4.71 [ 3.10,  6.52]  median 3.49  worst 13.42
+  wheels        5.58 [ 4.23,  6.98]  median 5.39  worst 11.00
+  slam          8.21 [ 3.88, 15.66]  median 4.06  worst 72.52
+  RQ2 lidar - nolidar: mean  3.76 [-1.68, 11.97]  median 1.16  d_z 0.22  p 0.446  Holm 0.796  lidar/wheels better in 8/20
+  RQ3 wheels - nolidar: mean  0.88 [-1.09,  2.81]  median 1.23  d_z 0.19  p 0.398  Holm 0.796  lidar/wheels better in 9/20
+  sensitivity, RQ2 without run 49 (slam mis-match): mean 0.18  median 0.52  p 0.892
+
+slam_toolbox per run: updates median 46 (range 39-58); last update 7.5 s before the end (range 4.5-8.4); reported xy std 7.25 cm
+battery 11.99-12.22 V
+
+Per run: run steer dir tape_err lidar_ekf_err nolidar_err wheels_err slam_err
+  32 global   cw    3.99   2.14  12.36   11.0   8.25
+  33 global   cw   11.11  13.42   9.65   8.56   4.35
+  34 global   cw    3.57   0.92   3.77   5.82   1.05
+  35 filtered ccw  10.32   6.46  13.42   4.97   4.24
+  36 filtered cw     1.6   7.18    3.2   8.26  14.81
+  37 global   cw    0.62    1.8   1.28   8.02   6.05
+  38 filtered ccw   1.77   5.33   1.48   4.18   2.61
+  39 global   ccw   2.58   3.29   0.59   2.74    1.9
+  40 global   ccw   9.25   12.8   2.42   2.83   7.72
+  41 filtered cw    2.37   3.74   1.49   9.96   3.24
+  42 filtered cw   25.11   6.02    1.0   7.63   6.02
+  43 filtered cw   15.24   1.38   4.07   8.05   3.45
+  44 global   ccw   7.12   10.1   0.89   3.54   3.03
+  45 global   cw   19.38   1.67   2.48   8.48   3.32
+  46 global   ccw   6.57   2.53   5.88   0.94   2.17
+  47 filtered cw   18.15   1.47  11.15   8.87   3.88
+  48 global   ccw   2.72   3.39   7.22   2.15   3.77
+  49 filtered ccw   7.39  73.95   2.11   1.52  72.52
+  50 filtered ccw  10.67   4.19    3.9   2.23   7.43
+  51 filtered ccw  10.75   7.56   5.77   1.88   4.39
+
+pgfplots: tape end points (forward, left) per steering estimate
+  global: (-3.94,0.61) (-2.19,-10.89) (-2.79,-2.22) (0.43,-0.45) (2.44,-0.85) (1.70,-9.09) (6.60,2.67) (17.50,8.33) (-4.67,4.62) (-0.68,-2.63)
+  filtered: (-10.32,0.00) (-1.47,0.62) (0.00,-1.77) (1.96,1.33) (-2.34,25.00) (-6.61,13.73) (12.60,13.06) (-7.32,1.00) (-4.81,9.52) (-10.75,0.00)
+
+Pilot batches (all firmware labels), tape return error mean / n
+  open_loop     n=10 runs 1-10  return  6.21  lidar_ekf err  8.08 (n=9)  nolidar err  2.86 (n=9)
+  pid           n=10 runs 11-20  return  7.26  lidar_ekf err  3.47 (n=10)  nolidar err  5.58 (n=9)
+  pid_checkB    n= 3 runs 25-28  return  4.19  lidar_ekf err  7.46 (n=3)  nolidar err  7.49 (n=3)
+  pid_slamtune  n= 3 runs 29-31  return 10.67  lidar_ekf err  3.08 (n=3)  nolidar err  9.58 (n=2)
+  pid_phase1    n=20 runs 32-51  return  8.51  lidar_ekf err  8.47 (n=20)  nolidar err  4.71 (n=20)
