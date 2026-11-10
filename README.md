@@ -9,9 +9,6 @@ commands, a PID loop on each wheel follows them, and an EKF tracks the car's
 position from calibrated wheel odometry and the BNO055 IMU. An RPLIDAR C1 on
 the car checks where it actually went.
 
-The course module labs (the `module*/` folders) sit next to this code on my
-disk, but they are not part of this repository.
-
 ## Hardware
 
 | Part | Role | Connection |
