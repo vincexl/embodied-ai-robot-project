@@ -1,0 +1,11 @@
+slot,line_id,localization
+1,L2,map
+2,L3,odom
+3,L2,odom
+4,L1,odom
+5,L4,odom
+6,L1,map
+7,L1,map
+8,L1,odom
+9,L3,map
+10,L4,map

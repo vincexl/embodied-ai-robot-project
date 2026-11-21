@@ -1,0 +1,197 @@
+{
+  "_comment": "W6 fixture (Claude-written 2026-11-20): stand-in for W1's maps/paper_test mission.json until it exists. Follows section 6.3 plus the reference_marks key W6 asks for. Paper 2.0 x 1.5 m, 4 lines, 4 boxes (decision D3).",
+  "plan": "paper_test_fixture",
+  "sha256": "fixture-not-a-real-hash",
+  "units": "m",
+  "bounds": [
+    [
+      0.0,
+      0.0
+    ],
+    [
+      2.0,
+      1.5
+    ]
+  ],
+  "dock": {
+    "x": 0.25,
+    "y": 0.15,
+    "heading_deg": 0.0
+  },
+  "lines": [
+    {
+      "id": "L1",
+      "points": [
+        [
+          0.4,
+          0.35
+        ],
+        [
+          1.6,
+          0.35
+        ]
+      ],
+      "length_m": 1.2
+    },
+    {
+      "id": "L2",
+      "points": [
+        [
+          0.4,
+          0.75
+        ],
+        [
+          1.4,
+          0.75
+        ]
+      ],
+      "length_m": 1.0
+    },
+    {
+      "id": "L3",
+      "points": [
+        [
+          1.75,
+          0.4
+        ],
+        [
+          1.75,
+          1.2
+        ]
+      ],
+      "length_m": 0.8
+    },
+    {
+      "id": "L4",
+      "points": [
+        [
+          0.4,
+          1.05
+        ],
+        [
+          1.2,
+          1.25
+        ]
+      ],
+      "length_m": 0.8246
+    }
+  ],
+  "obstacles": [
+    {
+      "id": "BOX1",
+      "layer": "EQUIPMENT",
+      "polygon": [
+        [
+          0.02,
+          0.45
+        ],
+        [
+          0.17,
+          0.45
+        ],
+        [
+          0.17,
+          0.65
+        ],
+        [
+          0.02,
+          0.65
+        ]
+      ],
+      "height_m": 0.3
+    },
+    {
+      "id": "BOX2",
+      "layer": "EQUIPMENT",
+      "polygon": [
+        [
+          1.85,
+          0.75
+        ],
+        [
+          1.98,
+          0.75
+        ],
+        [
+          1.98,
+          0.95
+        ],
+        [
+          1.85,
+          0.95
+        ]
+      ],
+      "height_m": 0.3
+    },
+    {
+      "id": "BOX3",
+      "layer": "EQUIPMENT",
+      "polygon": [
+        [
+          0.9,
+          0.02
+        ],
+        [
+          1.1,
+          0.02
+        ],
+        [
+          1.1,
+          0.15
+        ],
+        [
+          0.9,
+          0.15
+        ]
+      ],
+      "height_m": 0.3
+    },
+    {
+      "id": "BOX4",
+      "layer": "EQUIPMENT",
+      "polygon": [
+        [
+          0.9,
+          1.35
+        ],
+        [
+          1.2,
+          1.35
+        ],
+        [
+          1.2,
+          1.48
+        ],
+        [
+          0.9,
+          1.48
+        ]
+      ],
+      "height_m": 0.3
+    }
+  ],
+  "landmarks": [],
+  "reference_marks": [
+    {
+      "id": "R1",
+      "x": 0.05,
+      "y": 0.05
+    },
+    {
+      "id": "R2",
+      "x": 1.95,
+      "y": 0.05
+    },
+    {
+      "id": "R3",
+      "x": 1.95,
+      "y": 1.45
+    },
+    {
+      "id": "R4",
+      "x": 0.05,
+      "y": 1.45
+    }
+  ],
+  "warnings": []
+}
