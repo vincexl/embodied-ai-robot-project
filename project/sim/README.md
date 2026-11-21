@@ -30,7 +30,7 @@ ros2 launch /workspace/project/sim/launch/sim.launch.py world:=/workspace/maps/<
 
 | Argument | Default | Meaning |
 |---|---|---|
-| `world` | `tests/fixtures/stub_job/world.sdf` | the job folder's `world.sdf` (W1) |
+| `world` | `maps/paper_test/world.sdf` | the job folder's `world.sdf` (W1); a stub is in `tests/fixtures/stub_job/` |
 | `mission` | `mission.json` beside `world` | the robot spawns at its `dock` pose |
 | `gui` | `true` | Gazebo window in the desktop; `false` = headless (SM-9) |
 | `rviz` | same as `gui` | RViz with `config/sim.rviz` |
@@ -80,20 +80,19 @@ the raw Gazebo topics `/sim/*_raw`, `/sim/joint_states`, `/sim/cmd_vel_gz` (do n
 
 ## Object insertion (SM-7)
 
-Services, type package `sim_interfaces` (built into both images at `/opt/linemarker_ws`):
+Services (contract 6.1), types copied unchanged from W1's `project/floorplan/interfaces/`
+into the package `sim_interfaces` (built into both images at `/opt/linemarker_ws`):
 
 ```
 /sim/insert_object   sim_interfaces/srv/InsertObject
+  string id          # caller's unique name (letters/digits/_, starting with a letter);
+                     # "" = the sim picks box_1, person_1, ... (named in the message)
   string kind        # "box" or "person"
-  string id          # unique, letters/digits/_ starting with a letter; "" = box_1, person_1, ...
-  float64 x, y       # map (= drawing = Gazebo world) frame, m: box centre / person start
-  float64 yaw        # rad (box rotation; standing person heading)
-  float64 size_x, size_y, size_z   # box size, m; 0 = 0.2 x 0.2 x 0.3; ignored for a person
-  float64 walk_to_x, walk_to_y     # person walks back and forth (x,y) <-> (walk_to) at 0.4 m/s;
-                                   # NaN, both 0, or equal to (x,y) = stands still
+  float64 x, y       # map (= drawing = Gazebo world) frame, m: box centre / person position
+  float64 yaw        # rad, counter-clockwise from +x
+  float64 size_x, size_y, size_z   # box size, m (0 = 0.2 x 0.2 x 0.3); ignored for a person
   ---
   bool success
-  string id          # use it with remove
   string message     # plain-words reason when success is false
 
 /sim/remove_object   sim_interfaces/srv/RemoveObject
@@ -104,17 +103,22 @@ Services, type package `sim_interfaces` (built into both images at `/opt/linemar
 ```
 
 ```
-ros2 service call /sim/insert_object sim_interfaces/srv/InsertObject \
-  "{kind: box, id: crate1, x: 1.0, y: 0.5, yaw: 0.3, size_x: 0.3, size_y: 0.2, size_z: 0.3}"
-ros2 service call /sim/insert_object sim_interfaces/srv/InsertObject \
-  "{kind: person, id: p1, x: 1.0, y: 0.2, walk_to_x: 1.0, walk_to_y: 1.3}"
+ros2 service call /sim/insert_object sim_interfaces/srv/InsertObject   "{kind: box, id: crate1, x: 1.0, y: 0.5, yaw: 0.3, size_x: 0.3, size_y: 0.2, size_z: 0.3}"
+ros2 service call /sim/insert_object sim_interfaces/srv/InsertObject "{kind: person, id: p1, x: 1.0, y: 0.2}"
 ros2 service call /sim/remove_object sim_interfaces/srv/RemoveObject "{id: crate1}"
 ```
 
-A box is a static model; a standing person is a static model with two legs (what the
-0.13 m-high lidar sees), a torso and a head; a walking person is a Gazebo actor. Inserted
-objects are never added to the map. Each call is logged in `objects.csv`, and `/sim/objects`
-always holds the current list: `[{"id", "kind", "x", "y", "yaw", "size", "walk_to"}]`.
+A box is a static model. A person is a static model with two legs (what the 0.13 m-high
+lidar sees), a torso and a head, standing at (x, y). Inserted objects are never added to the
+map. Each call is logged in `objects.csv`, and `/sim/objects` (latched) always holds the
+current list: `[{"id", "kind", "x", "y", "yaw", "size", "walk_to"}]`.
+
+**Walking person (SM-7 "walks a short path").** The contract type has no walk target, so
+through the service a person stands. The walking actor works (`gz_util.walking_person_sdf`,
+checked in the smoke test: the lidar sees it move) and `sim_objects_node.py` already uses it
+when the request carries `walk_to_x, walk_to_y`. Requested contract addition: append
+`float64 walk_to_x` and `float64 walk_to_y` to `InsertObject.srv` (0, 0 = stand), the person
+then walks back and forth between (x, y) and (walk_to_x, walk_to_y) at 0.4 m/s.
 
 ## Run folder (SM-8, NF-5)
 
@@ -129,8 +133,8 @@ always holds the current list: `[{"id", "kind", "x", "y", "yaw", "size", "walk_t
 
 `t_wall` is Unix time, the same clock as every ROS stamp in the system. `x, y, yaw` is
 `base_link`; `pen_x, pen_y` is the pen tip. A stroke is one pen-down period. The ink also
-appears in Gazebo as thin dark boxes (2 mm wide, no collision, about 2 cm each, added once a
-second), so the downward camera sees it.
+appears in Gazebo as thin dark boxes (2 mm wide, z 0.0005-0.0007 m, just above W1's paper
+sheet, no collision, about 2 cm each, added once a second), so the downward camera sees it.
 
 ## CAD table (SM-2)
 
@@ -181,6 +185,6 @@ Put the antivirus root certificate in a git-ignored `certs/` folder at the repos
 ```
 docker run --rm -v "<repo>:/workspace" -w /workspace rosa-ws-sim:latest python3 -m pytest project/sim/tests -q
 docker run --rm -v "<repo>:/workspace" -w /workspace -e ROS_DOMAIN_ID=12 rosa-ws-sim:latest \
-    bash project/sim/tests/smoke_test.sh        # headless Gazebo, ~2 min
+    bash -c "sed 's/\r$//' project/sim/tests/smoke_test.sh > /tmp/s.sh && bash /tmp/s.sh"   # headless, ~2 min
 ```
 Results: `VERIFICATION.md`.
