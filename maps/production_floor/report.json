@@ -1,0 +1,21 @@
+{
+  "plan": "production_floor",
+  "sha256": "2f0bd435601f23ea0323d3b8374a263abe7661ef86eb4bc541fd6f9cbaa4173d",
+  "source": "production_floor.dxf",
+  "converter_version": "1.0.0",
+  "drawing_units": "m",
+  "dxf_version": "AC1024",
+  "bounds_source": "boundary",
+  "errors": [],
+  "warnings": [],
+  "files": [
+    "production_floor.dxf",
+    "mission.json",
+    "map.pgm",
+    "map.yaml",
+    "world.sdf",
+    "preview.png",
+    "reference_marks.json",
+    "report.json"
+  ]
+}
