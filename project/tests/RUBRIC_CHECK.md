@@ -10,11 +10,11 @@ should satisfy it and where that evidence will live. Status: **ready** (exists n
 
 | Criterion (paraphrased) | Evidence that satisfies it | Where | Owner | Status |
 |---|---|---|---|---|
-| README lets a stranger set up and run it from a fresh clone, with hardware, exact model names and expected output | README: hardware list, Docker build, `ollama pull qwen3:8b`, sim and real commands with sample output; a fresh-clone test recorded | `README.md`; fresh-clone log in `project/tests/VERIFICATION.md` | lead | planned |
-| All code present, organized, readable | one folder per workstream, labelled Claude-written headers, unit tests per folder | `project/*/` | all | planned |
-| Every ROSA tool documented with inputs, outputs and safety checks | the tools table (AG-4) | `project/agent/TOOLS.md`, copied into README | W5 | planned |
+| README lets a stranger set up and run it from a fresh clone, with hardware, exact model names and expected output | README: hardware list, Docker build, `ollama pull qwen3:8b`, sim and real commands with sample output; a fresh-clone test recorded | `README.md`; fresh-clone log in `project/tests/VERIFICATION.md` | lead | ready (README rewritten 2026-11-21 with a sample session; fresh clone of `final-integration` f428f97 ran all 7 unit suites, 334 passed, in `rosa-ws-sim:latest`. Image build from scratch not re-timed.) |
+| All code present, organized, readable | one folder per workstream, labelled Claude-written headers, unit tests per folder | `project/*/` | all | ready |
+| Every ROSA tool documented with inputs, outputs and safety checks | the tools table (AG-4) | `project/agent/TOOLS.md`, summarized in README | W5 | ready |
 | Raw data and the scripts that make the tables and figures, with rerun instructions | run folders (CSV/JSON), `collect_runs.py`, `analyze.py`, `make_randomization.py`; the earlier study's `square_runs.csv` and `phase1_analysis.py` | `project/experiments/runs/`, `project/experiments/README.md`, `project/localization/results/` | W6 | ready (tools), planned (real data) |
-| Clean repository: no secrets or large generated files, a `.gitignore`, link opens | `wifi_config.h` ignored, example file present, sim bags ignored, link checked in a private window | `.gitignore`, `project/pico2w_lidar_bridge/wifi_config.example.h` | lead | planned (needs the bag ignore rule in RUN_FOLDERS.md) |
+| Clean repository: no secrets or large generated files, a `.gitignore`, link opens | `wifi_config.h` ignored, example file present, sim bags ignored, link checked in a private window | `.gitignore`, `project/pico2w_lidar_bridge/wifi_config.example.h` | lead | ready locally (2026-11-21: no `wifi_config.h`, certificates or credentials tracked; `certs/` and run bags ignored; `.git` 27 MB). Open: push to GitHub and check the link in a private window. |
 
 ## Demo video (3 to 5 min)
 

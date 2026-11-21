@@ -165,7 +165,23 @@ docker compose exec sim bash -l          # open one shell per step below
    python3 /workspace/project/agent/agent.py
    ```
    Type a request such as `plan the job`, `mark all the lines` or `mark L2`.
-   Answer the per-line questions with `y`, `n`, `skip` or `abort`.
+   Answer the per-line questions with `y`, `n`, `skip` or `abort`. A session
+   looks like this (from the live trace in `project/agent/traces/`; the
+   model's long Thought is shortened):
+   ```
+   You> mark all the lines
+   Thought: ... the appropriate action is to call start_marking_job without line_ids ...
+   Action: start_marking_job {"line_ids": []}
+   Plan 3bfa29b0 for paper_test: 4 line(s) to draw, 2.36 m of ink, 1.39 m of transit, est. 2 min 08 s
+     1. L1  0.58 m  (0.72, 0.45) -> (1.30, 0.45)   transit 0.25 m from (0.22, 0.62)
+     2. L4  0.53 m  (1.55, 0.55) -> (1.55, 1.08)   transit 0.47 m from (1.14, 0.45)
+     ...
+   Operator> Draw L1 (0.58 m, from (0.72, 0.45) to (1.30, 0.45))? [y/n/skip/abort] y
+   L1 done (0.58 m). Executor: {'end_error_m': 0.0004, 'lateral_rms_mm': 0.25}
+   ...
+   Job finished. Done: ['L1', 'L2', 'L3', 'L4']; skipped: -; remaining: -.
+   Observation (start_marking_job): {"outcome": "finished", "done": ["L1", "L2", "L3", "L4"], ...}
+   ```
 5. **Between jobs**, add an object from the web page (Simulation objects) or
    with the service, then start the next job and watch the robot in Gazebo:
    ```bash
