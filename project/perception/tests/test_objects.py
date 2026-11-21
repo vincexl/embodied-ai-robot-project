@@ -260,5 +260,30 @@ def _turning_box(det, give_rate: bool):
 
 def test_static_box_seen_while_turning_is_not_a_person():
     """Live S3 (W7, 2026-11-21): a box was latched as a person during a 0.6 rad/s turn."""
-    assert any(_turning_box(make_detector(), give_rate=False))     # the effect, without the rate
+    old = dict(moving_window_scans=3, moving_speed_mps=0.15)         # the window of that run
+    assert any(_turning_box(make_detector(**old), give_rate=False))  # the effect, without the rate
+    assert not any(_turning_box(make_detector(**old), give_rate=True))
     assert not any(_turning_box(make_detector(), give_rate=True))
+
+
+def test_static_box_whose_visible_centroid_jitters_is_not_a_person():
+    """Live S3 (W8, 2026-11-21): driving past a box shifted its visible-face centroid by a few
+    cm between scans (0.15 m/s over 0.2 s), and the box was latched as a person. Over the 1 s
+    window a 3 cm jitter is far below 0.08 m/s."""
+    det = make_detector()
+    for k in range(40):
+        jitter = 0.03 if (k // 2) % 2 else 0.0                       # 3 cm jumps every 0.2 s
+        run(det, START, [(1.05 + jitter, 0.95, 0.08)], 0.1 * k)
+    assert det.tracks and not any(t.moving for t in det.tracks)
+
+
+def test_person_walking_at_s4_speed_is_a_person():
+    """S4's person walks at 0.15 m/s across the path; it must be flagged as moving (SF-3)."""
+    det = make_detector()
+    y, t, flagged = 0.35, 0.0, False
+    while y < 1.3:
+        out = run(det, START, [(1.05, y, 0.12)], t)
+        flagged |= any(o["moving"] for o in out.objects)
+        y += 0.015                                                    # 0.15 m/s at 10 Hz
+        t += 0.1
+    assert flagged
