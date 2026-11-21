@@ -65,3 +65,11 @@ run of the same checks; the numbers differ only by run-to-run noise.
 - `localization.launch.py` in full (slam_toolbox, `/odometry/global`) against the sim; only
   the wheel odometry + EKF part was run.
 - Root image: built as `rosa-ws-ros2:w2-test` (classic builder) and checked: `sim_interfaces` (with walk_to and LidarDropout), fastapi 0.162.5, matplotlib 3.10.9, nav2_amcl. Not retagged as `rosa-ws-ros2:latest`, since other workstreams use that tag now.
+
+## W8 fix round (2026-11-21, Claude-written)
+
+| Req. | Change | Evidence |
+|---|---|---|
+| SM-7 | Walking speed is the `sim_objects` parameter `person_speed_mps` (default 0.15 m/s; `sim.launch.py person_speed_mps:=`), read at insert time; InsertObject.srv unchanged | `tests/test_person_speed.py` |
+| SM-7, SM-8 | The actor's script starts at its insert time (`delay_start` = insert sim time): Gazebo plays actor scripts on world sim time, so the actor had walked a different phase of its loop than `objects.csv` logged | live S4 run 20261121T181801Z: detections follow the logged track within ~4 cm |
+| SM-7 | A walking person crosses once and stands at `walk_to` (`person_loop:=false` default; a long stand waypoint in a looping script). Removing an actor does not take it out of the lidar's rendering in Fortress (a removed walker kept walking), and `<loop>false</loop>` froze the legs mid-walk for the lidar | live S4 3/3 |

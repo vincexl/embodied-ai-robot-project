@@ -59,3 +59,10 @@ Gazebo. W2's sim was not ready, so it was not tried.
    `perception_lib/safety_budget.py` with the measured values.
 4. SF-1 to SF-4 on the car: the object trials of section 7.2, using objects
    at least 20 cm tall.
+
+## W8 fix round (2026-11-21, Claude-written)
+
+| Req. | Change | Evidence |
+|---|---|---|
+| SF-3 | A track is a person when its centroid moves faster than 0.08 m/s over a full 1 s window (10 scans); was 0.15 m/s over 3 scans. A static box's visible-face centroid shifted ~3 cm in 0.2 s while the robot drove past it (live S3 run 20261121T180720Z_sim_S3_02, replay) and was latched as a person; S4's person walks at 0.15 m/s, the old threshold itself. | `test_static_box_whose_visible_centroid_jitters_is_not_a_person`, `test_person_walking_at_s4_speed_is_a_person`, the turning test kept with the old window; live S3/S4 |
+| VS-3/VS-5 | No change needed: in run 20261121T145247Z_sim_S2_01 all 427 pen-down `/line_check` frames were within 5 mm / 2 deg and W4's per-line summaries read under 1.2 mm; the 27 mm / 5 deg figures came from the agent averaging pen-up frames (fixed in project/agent). | analysis in the W8 report |

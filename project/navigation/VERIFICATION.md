@@ -65,3 +65,9 @@ and that `/localization/inject_false_update` is refused in real mode.
    If the real C1 noise is near its 30 mm spec, LC-2 refuses to start; raise
    `IcpParams.max_rms_m` to 0.025 only after looking at real scans.
 3. NV-5 sees the filtered estimate (see the NV-5 row).
+
+## W8 fix round (2026-11-21, Claude-written)
+
+| Req. | Change | Evidence |
+|---|---|---|
+| D5 / EV-2 | `system.launch.py corrections:=on|off` (node parameter `corrections`). Off: dock match (LC-2) as usual, then no lidar fix; map->odom frozen; health `state: ok`, `"corrections": "off"`, `last_lidar_fix_age_s`, `sigma_xy_dead_reckoning_m` | `test_corrections_off_*` (4 tests); one S2 run with corrections off (run folder `project/experiments/runs/d5_check/`): all 4 lines drawn, position error 1.2-1.6 mm, straightness <= 0.19 mm, localization error median 5.2 mm; LC-4 "fails" by design (no lidar updates) |
