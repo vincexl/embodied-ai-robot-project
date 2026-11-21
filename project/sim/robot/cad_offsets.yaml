@@ -47,7 +47,10 @@ pen_tip:                   # Sharpie tip, frame "pen_tip"
   x: 0.1635                # CAD: Sharpie axis
   y: 0.0
   z_down: -0.03295         # on the floor when down (= -wheel radius)
-  z_up_cad: -0.0200        # as modelled in CAD (pen up): 13.5 mm above the floor
+  z_cad: -0.0372           # where the CAD of 2026-11-21 has the tip (3.7 mm below the floor);
+                           # was -0.0200 on 2026-11-20. Not used: the sim places the tip itself.
+  travel: 0.0090           # pen up = z_down + travel: PEN_SPAN_STEPS 60 / 6.67 steps/mm
+                           # (pen_config.h); the sim's pen_lift_joint moves the carriage this far
 
 caster:                    # ball caster; not in the current CAD
   x: 0.111                 # module 6 tape measurement

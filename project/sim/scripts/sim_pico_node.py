@@ -13,6 +13,7 @@ Publishes   /pico/wheel_ticks    std_msgs/Int32MultiArray    [left, right] total
             /pico/drive/status   std_msgs/Int32MultiArray    [drive, battery_mV, pen_state,
                                                              pen_position], on change and every 1 s
             /sim/cmd_vel_gz      geometry_msgs/Twist         ramped command to the Gazebo motors
+            /sim/pen_lift_cmd    std_msgs/Float64            pen carriage drop (m) for pen_lift_joint
 
 Clock: the node clock. The launch runs every sim node with use_sim_time:=true (Gazebo's
 /clock), as W3's system.launch.py does for the rest of the stack in mode:=sim; the IMU
@@ -28,9 +29,9 @@ from geometry_msgs.msg import Twist
 from rclpy.node import Node
 from rclpy.qos import QoSProfile, ReliabilityPolicy, qos_profile_sensor_data
 from sensor_msgs.msg import Imu, JointState
-from std_msgs.msg import Int32, Int32MultiArray
+from std_msgs.msg import Float64, Int32, Int32MultiArray
 
-from sim_pico_logic import DriveControl, PenStage, TickCounter
+from sim_pico_logic import DriveControl, PenStage, TickCounter, pen_lift_m
 
 # Firmware defaults (pico_fusion.c): 1-sigma uncertainty reported with each IMU message
 ORIENTATION_STD_RAD = math.radians(2.0)
@@ -69,6 +70,8 @@ class SimPico(Node):
         self.imu_pub = self.create_publisher(Imu, "/pico/imu/data", qos_profile_sensor_data)
         self.status_pub = self.create_publisher(Int32MultiArray, "/pico/drive/status", reliable)
         self.gz_cmd_pub = self.create_publisher(Twist, "/sim/cmd_vel_gz", 10)
+        # Pen carriage height for Gazebo's pen_lift_joint (the pen is seen moving)
+        self.pen_lift_pub = self.create_publisher(Float64, "/sim/pen_lift_cmd", 10)
         self.create_subscription(Twist, "/pico/cmd_vel", self.on_cmd_vel, qos_profile_sensor_data)
         self.create_subscription(Int32, "/pico/pen/cmd", self.on_pen_cmd, reliable)
         self.create_subscription(JointState, "/sim/joint_states", self.on_joints, qos_profile_sensor_data)
@@ -109,6 +112,7 @@ class SimPico(Node):
         cmd.linear.x, cmd.angular.z = v, w
         self.gz_cmd_pub.publish(cmd)
         self.pen.update(now)
+        self.pen_lift_pub.publish(Float64(data=pen_lift_m(self.pen.position)))
         while self.log_index < len(self.pen.log):
             self.get_logger().info(self.pen.log[self.log_index])
             self.log_index += 1

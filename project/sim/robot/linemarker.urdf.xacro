@@ -80,7 +80,6 @@
       <xacro:cad_mesh name="lidar" rgba="0.15 0.15 0.15 1"/>
       <xacro:cad_mesh name="printed" rgba="0.90 0.50 0.15 1"/>
       <xacro:cad_mesh name="metal" rgba="0.70 0.70 0.72 1"/>
-      <xacro:cad_mesh name="sharpie" rgba="0.08 0.08 0.08 1"/>
     </xacro:if>
     <xacro:unless value="${cad_visual}">
     <visual name="plate">
@@ -211,23 +210,50 @@
     <origin xyz="${cam['x']} ${cam['y']} ${cam['z']}" rpy="${pi} 0 ${-pi/2}"/>
   </joint>
 
-  <link name="pen_tip">
-    <!-- with visual:=cad the Sharpie is part of base_link's CAD mesh -->
-    <xacro:unless value="${cad_visual}">
-    <visual>
-      <!-- the Sharpie body, drawn from the tip up -->
-      <origin xyz="0 0 0.065"/>
-      <geometry><cylinder radius="0.006" length="0.125"/></geometry>
-      <material name="pen_green"><color rgba="0.2 0.6 0.3 1"/></material>
-    </visual>
-    </xacro:unless>
-    <xacro:tiny_inertial/>
-  </link>
+  <!-- pen_tip is the drawing point: on the floor under the pen, fixed, as on the car (the
+       system's TF and the planner use it). The pen itself moves on pen_carriage below. -->
+  <link name="pen_tip"><xacro:tiny_inertial/></link>
   <joint name="pen_tip_joint" type="fixed">
     <parent link="base_link"/>
     <child link="pen_tip"/>
     <origin xyz="${pen['x']} ${pen['y']} ${pen['z_down']}"/>
   </joint>
+
+  <!-- ===== Pen carriage (the CAD's Slider mate: Slider Block, Marker Holder, Sharpie,
+       Ks0009). Its frame is at the Sharpie tip. pen_lift_joint = how far the carriage is
+       below the top edge (pen up): 0 = up, travel = down with the tip on the floor. The
+       simulated Pico drives it from its pen position (steps / 6.67 per mm) through Gazebo's
+       JointPositionController, so the pen is seen moving and the sensors see it where it is.
+       Added 2026-11-21 (Claude-written). ===== -->
+  <link name="pen_carriage">
+    <xacro:if value="${cad_visual}">
+      <xacro:cad_mesh name="sharpie" rgba="0.08 0.08 0.08 1"/>
+      <xacro:cad_mesh name="carriage_printed" rgba="0.90 0.50 0.15 1"/>
+      <xacro:cad_mesh name="carriage_sensor" rgba="0.15 0.35 0.75 1"/>
+    </xacro:if>
+    <xacro:unless value="${cad_visual}">
+    <visual>
+      <!-- the Sharpie body, drawn from the tip up -->
+      <origin xyz="0 0 0.0625"/>
+      <geometry><cylinder radius="0.006" length="0.125"/></geometry>
+      <material name="pen_green"><color rgba="0.2 0.6 0.3 1"/></material>
+    </visual>
+    </xacro:unless>
+    <inertial>
+      <mass value="0.01"/>
+      <inertia ixx="1e-6" ixy="0" ixz="0" iyy="1e-6" iyz="0" izz="1e-7"/>
+    </inertial>
+  </link>
+  <joint name="pen_lift_joint" type="prismatic">
+    <parent link="base_link"/>
+    <child link="pen_carriage"/>
+    <origin xyz="${pen['x']} ${pen['y']} ${pen['z_down'] + pen['travel']}"/>
+    <axis xyz="0 0 -1"/>
+    <limit lower="0" upper="${pen['travel']}" effort="10" velocity="0.05"/>
+  </joint>
+  <gazebo reference="pen_carriage">
+    <gravity>false</gravity>   <!-- the lead screw holds it; the controller only sets the height -->
+  </gazebo>
 
   <!-- ===== Gazebo sensors ===== -->
   <!-- RPLIDAR C1: 10 Hz, 720 bins over a full turn (bin i at -pi + i * 2pi/720, as
@@ -337,6 +363,19 @@
       <topic>/sim/gz/joint_states</topic>
       <joint_name>left_wheel_joint</joint_name>
       <joint_name>right_wheel_joint</joint_name>
+      <joint_name>pen_lift_joint</joint_name>
+    </plugin>
+
+    <!-- Pen carriage height, from sim_pico_node (/sim/pen_lift_cmd, metres below pen up) -->
+    <plugin filename="ignition-gazebo-joint-position-controller-system"
+            name="ignition::gazebo::systems::JointPositionController">
+      <joint_name>pen_lift_joint</joint_name>
+      <topic>/sim/gz/pen_lift_cmd</topic>
+      <p_gain>200</p_gain>
+      <i_gain>0</i_gain>
+      <d_gain>2</d_gain>
+      <cmd_max>10</cmd_max>
+      <cmd_min>-10</cmd_min>
     </plugin>
 
     <!-- Ground truth: base_link's true pose in the world (= map = drawing frame), 50 Hz -->

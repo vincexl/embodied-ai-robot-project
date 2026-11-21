@@ -24,6 +24,7 @@ PEN_CMD_UP, PEN_CMD_DOWN, PEN_CMD_HOME = 0, 1, 2
 PEN_UP, PEN_DOWN, PEN_MOVING, PEN_HOMING, PEN_NOT_HOMED, PEN_FAULT = 0, 1, 2, 3, 4, 5
 PEN_DOWN_POSITION = 60         # PEN_SPAN_STEPS + PEN_PRESS_STEPS (0): steps from the top edge
 PEN_STEP_RATE_HZ = 100.0
+PEN_STEPS_PER_MM = 6.67        # pen_config.h: 20 steps/rev / 3 mm lead
 MOVE_TIME_S = PEN_DOWN_POSITION / PEN_STEP_RATE_HZ   # 0.6 s
 HOME_TIME_S = 0.8              # homing from an unknown position: a little longer than a move
 WATCHDOG_S = 2.0               # PEN_WATCHDOG_MS
@@ -244,3 +245,10 @@ def filter_ranges(ranges: list[float], range_min: float = LIDAR_RANGE_MIN,
         else:
             out.append(float(r))
     return out
+
+
+def pen_lift_m(position: int) -> float:
+    """Carriage drop below the top edge (pen up), metres, for pen_lift_joint in Gazebo.
+    position = steps from the top edge, as /pico/drive/status reports it (0 up, 60 down).
+    Added 2026-11-21 (Claude-written)."""
+    return max(0, position) / PEN_STEPS_PER_MM / 1000.0

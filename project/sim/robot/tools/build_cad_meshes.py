@@ -10,11 +10,16 @@ occ: [{name, key, T (row-major 4x4, part studio -> assembly), hidden, suppressed
 the STL bytes. The pack was made in the browser from the Onshape REST API (part-studio STL
 translations + the assembly definition); see project/sim/README.md, "CAD meshes".
 
-Output, all in base_link (axle centre, x forward, y left, z up), except the wheels, which
-are in their wheel link frames centred on the calibrated wheel joints:
+Output, all in base_link (axle centre, x forward, y left, z up), except the wheels and the
+pen carriage, which are in their own link frames:
     plates.stl, standoffs.stl, electronics.stl, boards.stl, battery.stl, motors.stl,
-    lidar.stl, printed.stl (3D-printed parts), metal.stl (rods, lead screw), sharpie.stl,
-    wheel_left.stl, wheel_right.stl
+    lidar.stl, printed.stl (3D-printed parts), metal.stl (rods, lead screw),
+    wheel_left.stl, wheel_right.stl (wheel link frames, centred on the calibrated joints),
+    carriage_printed.stl, carriage_sensor.stl, sharpie.stl (pen_carriage frame: origin at
+    the Sharpie tip, so the URDF's prismatic joint places the tip exactly)
+
+The pen carriage is what the CAD's Slider mate (Stage Frame - Slider Block) moves: the
+Slider Block and everything fastened to it (Marker Holder, sharpie, "Part 1 <1>", Ks0009).
 
 The meshes are visuals only. Collisions stay the simple shapes of linemarker.urdf.xacro, so
 contacts, the footprint and the test results do not depend on them.
@@ -38,16 +43,20 @@ GROUPS = {
     "plates": ["Emo Chassis Plate", "Upper Deck Plate"],
     "standoffs": ["Round Aluminum Standoff"],
     "boards": ["Half Breadboard"],
-    "electronics": ["ESP32 CAM", "Ks0009"],
+    "electronics": ["ESP32 CAM"],
     "battery": ["Battery Box"],
     "motors": ["TTMotor", "Stepper Motor"],
     "lidar": ["RPLIDAR C1"],
     "printed": ["Marker Holder", "Part 1", "Part 2", "Marker Plate Bracket", "Stage Frame",
                   "Slider Block", "Line Marker Lead Screw", "ESP32-CAM Tray", "ESP32-CAM Snap Clip"],
     "metal": ["Guide Rod", "Lead Screw M3", "Motor Bracket"],
-    "sharpie": ["sharpie"],
     "wheel": ["Differential Drive Wheel"],
 }
+# The pen carriage, by exact instance name (checked before GROUPS: "Part 1 <2>" is a
+# different part that stays on the deck).
+CARRIAGE = {"Slider Block <1>": "carriage_printed", "Marker Holder <1>": "carriage_printed",
+            "Part 1 <1>": "carriage_printed", "Ks0009 <1>": "carriage_sensor",
+            "sharpie <1>": "sharpie"}
 # Vertex-clustering grid (m) for the parts with very fine meshes; others are kept as exported.
 SIMPLIFY = {"lidar": 0.0012, "boards": 0.0015, "electronics": 0.0008, "plates": 0.0006}
 LIDAR = (0.0731, 0.0, 0.094)      # spin axis x, y and scan plane z (cad_offsets.yaml)
@@ -121,6 +130,7 @@ def build(pack: Path, out: Path) -> dict:
     parts = {p["key"]: p for p in manifest["parts"]}
     groups: dict[str, list] = {g: [] for g in GROUPS}
     wheels = []
+    carriage: dict[str, list] = {}
     unused = []
     for occ in manifest["occ"]:
         if occ["hidden"] or occ["suppressed"]:
@@ -129,9 +139,11 @@ def build(pack: Path, out: Path) -> dict:
         tris = read_stl(data[p["offset"]:p["offset"] + p["length"]])
         T = np.array(occ["T"], dtype=float).reshape(4, 4)
         tris = to_base(tris @ T[:3, :3].T + T[:3, 3])
-        group = group_of(occ["name"])
+        group = CARRIAGE.get(occ["name"]) or group_of(occ["name"])
         if group is None:
             unused.append(occ["name"])
+        elif group in CARRIAGE.values():
+            carriage.setdefault(group, []).append(tris)
         elif group == "wheel":
             wheels.append(tris)
         else:
@@ -158,6 +170,17 @@ def build(pack: Path, out: Path) -> dict:
         link = simplify(np.stack([w[..., 0], -w[..., 2], w[..., 1]], axis=-1), 0.0008)
         write_stl(out / f"wheel_{side}.stl", link)
         report[f"wheel_{side}"] = len(link)
+    # The pen carriage in its own frame, origin at the Sharpie tip (lowest point on the pen's
+    # axis), so the URDF joint decides where the tip is, whatever pose the CAD was saved in.
+    pen = np.concatenate(carriage["sharpie"]).reshape(-1, 3)
+    tip = np.array([(pen[:, 0].min() + pen[:, 0].max()) / 2, (pen[:, 1].min() + pen[:, 1].max()) / 2,
+                    pen[:, 2].min()])
+    for group, chunks in carriage.items():
+        tris = np.concatenate(chunks) - tip
+        write_stl(out / f"{group}.stl", tris)
+        report[group] = len(tris)
+    report["cad_pen_tip_base_link"] = [round(float(v), 4) for v in tip]
+    report["pen_length_m"] = round(float(pen[:, 2].max() - pen[:, 2].min()), 4)
     report["unused"] = unused
     return report
 
