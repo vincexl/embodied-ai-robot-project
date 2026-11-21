@@ -88,9 +88,14 @@ def fmt_duration(seconds: float) -> str:
 
 
 def camera_summary(checks: list[dict]) -> dict:
-    """Condense the /line_check messages seen during one line (VS-5, W4's detector)."""
+    """Condense the /line_check messages seen while the pen was down during one line (VS-5,
+    W4's detector). A frame tagged with a pen_state other than 1 (down) is left out: with the
+    pen up (transit, approach, the turn after pen-up) the camera sees other ink, and those
+    frames made L2-L4 read 27 mm / 5 deg in the live trace while the pen-down frames and W4's
+    own per-line summary read under 1.2 mm (W8, 2026-11-21). Untagged frames are kept."""
+    checks = [c for c in checks if c.get("pen_state", 1) == 1]
     if not checks:
-        return {"frames": 0, "note": "no /line_check messages during the line"}
+        return {"frames": 0, "note": "no /line_check messages with the pen down during the line"}
     present = [c for c in checks if c.get("present")]
     offsets = [abs(float(c.get("offset_mm", 0.0))) for c in present]
     angles = [float(c.get("angle_deg", 0.0)) for c in present]

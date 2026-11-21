@@ -129,9 +129,15 @@ class RosRobotIO:
             if self._line_checks is None:
                 return
             try:
-                self._line_checks.append(json.loads(msg.data))
+                check = json.loads(msg.data)
             except json.JSONDecodeError:
-                pass
+                return
+            # The pen state when the frame arrived: only pen-down frames check the line being
+            # drawn (camera_summary). Pen-up frames during the transit, the approach and the
+            # turn after pen-up saw other ink and read up to 27 mm / 5 deg (W8, 2026-11-21).
+            if self._status is not None:
+                check["pen_state"] = self._status[2]
+            self._line_checks.append(check)
 
     def _on_summary(self, msg) -> None:
         try:
