@@ -151,7 +151,7 @@ def test_object_seen_while_the_executor_is_driving(tmp_path):
     import job_runner
     nav = BlockingNav()
     h = Harness(tmp_path, ["y", "a"], nav_backend=nav,
-                settings=Settings(poll_s=0.01, stop_join_s=2.0))
+                settings=Settings(poll_s=0.01, stop_join_s=2.0, classify_s=0.0))
     h.runner.clock, h.runner.sleep = time.monotonic, time.sleep
     h.io.clock = time.monotonic
     nav.on_start = lambda: threading.Timer(0.2, lambda: h.io.set_objects([dict(OBJ)])).start()
@@ -187,3 +187,27 @@ def test_plan_around_square_lies_behind_the_visible_face(harness):
     assert abs(cx - 1.00) < 1e-6 and abs(cy - 0.70) < 1e-6   # true box: x 0.90..1.10
     h.io.pose_stamp = None
     assert h.runner.obstacle_centre(face, 0.20) == (0.90, 0.70)
+
+
+def test_an_object_that_turns_out_to_move_is_waited_out_as_a_person(harness):
+    """Live S4 (W8): the detector reports a person as not moving for its first second; the
+    runner watches for classify_s after the stop and then treats it as a person (SF-3)."""
+    h = harness(["w"])
+    still = dict(PERSON, moving=False)
+    h.io.set_objects([still])
+    calls = {"n": 0}
+    real = h.io.objects
+
+    def objects():
+        calls["n"] += 1
+        objs, age = real()
+        if calls["n"] > 5 and objs:                  # flagged moving after a few polls
+            objs = [dict(o, moving=True) for o in objs]
+        return objs, age
+    h.io.objects = objects
+    h.io.set_objects([still], clear_after_s=2.0)
+    h.runner.plan = {"order": [], "lines": [], "transits": [], "unplannable": []}
+    decision = h.runner.handle_object("L2", still)
+    assert decision == "wait"
+    assert any("moving object (a person?)" in t for t in h.said)
+    assert any("clear for 3 s" in t for t in h.said)

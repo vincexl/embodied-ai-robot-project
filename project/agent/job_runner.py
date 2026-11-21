@@ -59,6 +59,8 @@ class Settings:
     objects_max_age_s: float = 2.0          # the detector publishes every scan (10 Hz)
     require_detector: bool = os.environ.get("REQUIRE_OBJECT_DETECTOR", "1") != "0"
     person_clear_s: float = 3.0             # SF-3
+    classify_s: float = 1.2                 # after a stop, watch this long for a moving object
+                                            # (W4 judges motion over 1 s of scans)
     person_timeout_s: float = 120.0
     wait_recheck_s: float = 10.0
     poll_s: float = 0.05
@@ -355,6 +357,21 @@ class JobRunner:
                 f"{float(obj.get('size_m', 0.0)):.2f} m wide, "
                 f"{float(obj.get('distance_m', 0.0)):.2f} m ahead.")
 
+    def _classify(self, obj: dict) -> dict:
+        """The robot is stopped. W4 flags a person only after 1 s of its track, so an object
+        that has just walked into the path is first reported as not moving (live S4, W8
+        2026-11-21: the operator was asked at once, without the 3 s person wait). Watch for
+        classify_s and prefer a moving report."""
+        if obj.get("moving"):
+            return obj
+        end = self.clock() + self.s.classify_s
+        while self.clock() < end:
+            moving = [o for o in self.objects_present() if o.get("moving")]
+            if moving:
+                return moving[0]
+            self.sleep(self.s.poll_s)
+        return obj
+
     def wait_until_clear(self, clear_for_s: float, timeout_s: float) -> bool:
         """True once no object has been reported for clear_for_s; False after timeout_s."""
         start = self.clock()
@@ -386,6 +403,7 @@ class JobRunner:
         """Ask the operator about an object; returns 'wait', 'plan', 'skip' or 'abort'."""
         self.stop("unexpected object")
         self._set_job_state("stopped")
+        obj = self._classify(obj)
         while True:
             moving = bool(obj.get("moving"))
             if moving:

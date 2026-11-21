@@ -11,7 +11,7 @@ side, then stands there. W8, 2026-11-21: the crossing used to be 0.8 m ahead
 along the line's own direction, beyond the detector's reach (footprint front
 0.18 m + 0.6 m) by the time the person got there, and the actor walked at
 0.4 m/s whatever the scenario asked; the person was never reported. The walk now
-starts at 0.05 m instead of 0.3 m: on the 0.58 m live L1 only 0.44 m of line was
+starts at 0.02 m instead of 0.3 m: on the 0.58 m live L1 only 0.44 m of line was
 left ahead of the axle at 0.3 m, less than the ~0.55 m a stop with 20 cm to spare
 needs (footprint front 0.18 m + 0.20 m + the person's radius). The walk starts
 0.5 m to the side (just outside the detector's corridor) so the robot is stopped
@@ -41,7 +41,7 @@ CORRIDOR = 0.10 + 0.10 + 0.15     # footprint half-width + 10 cm + person radius
 AHEAD_M = 0.65                     # crossing point ahead of the axle when the walk starts
 START_SIDE_M = 0.50                # the walk starts this far to the side of the line ...
 END_SIDE_M = 0.60                  # ... and ends (standing) this far on the other side
-TRIGGER_M = 0.05                   # L1 drawn this far when the person starts walking
+TRIGGER_M = 0.02                   # L1 drawn this far when the person starts walking
 SPEED = 0.15                       # m/s, the scenario's walking speed (sim person_speed_mps)
 
 

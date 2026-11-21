@@ -420,8 +420,9 @@ class LiveSystem:
         first. W8, 2026-11-21: the walker used to be removed after one leg and replaced by a
         standing person, but a removed actor stays in the lidar's rendering and kept walking."""
         oid = f"walker{uuid.uuid4().hex[:6]}"
-        self._ros(SET_PERSON_SPEED.format(speed=speed), "person_speed",
-                  lambda: fast_ros().set_param("/sim_objects", "person_speed_mps", float(speed)))
+        if abs(speed - WALK_SPEED_M_S) > 1e-9:     # the launch default is 0.15; a call costs ~0.4 s
+            self._ros(SET_PERSON_SPEED.format(speed=speed), "person_speed",
+                      lambda: fast_ros().set_param("/sim_objects", "person_speed_mps", float(speed)))
         self._ros(INSERT_PERSON.format(oid=oid, x=x, y=y, wx=end[0], wy=end[1]), "person_walk",
                   lambda: _insert_person(oid, x, y, end[0], end[1]))
         return oid
