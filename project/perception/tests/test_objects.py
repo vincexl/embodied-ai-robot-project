@@ -1,0 +1,176 @@
+"""Tests for the unexpected-object detector (SF-1 to SF-4).
+
+Claude-written (2026-11-20). Synthetic 720-bin scans from a ray caster against
+the fixture mission's boxes, a room wall outside the drawing bounds, and
+round objects (a box stand-in, a person's legs/torso at beam height).
+"""
+
+import json
+import math
+import time
+from pathlib import Path
+
+import numpy as np
+import pytest
+
+from perception_lib.geometry import Pose2D, load_mission
+from perception_lib.objects import DetectorConfig, UnexpectedObjectDetector
+from perception_lib.offsets import load_offsets
+from perception_lib.safety_budget import Budget
+from synthetic import ANGLE_INC, ANGLE_MIN, scan
+
+FIXTURE = Path(__file__).parent / "fixtures" / "mission_paper.json"
+MISSION = load_mission(FIXTURE)
+DATA = json.loads(FIXTURE.read_text())
+BOXES = [o["polygon"] for o in DATA["obstacles"]]
+# A room wall outside the paper: it must be ignored (outside the bounds).
+ROOM = [[[-0.6, -0.6], [2.6, -0.6], [2.6, 2.1], [-0.6, 2.1]]]
+OFF = load_offsets("does-not-exist.yaml")       # the brief's placeholders
+START = Pose2D(0.5, 0.75, 0.0)
+
+
+def make_detector(**kw) -> UnexpectedObjectDetector:
+    return UnexpectedObjectDetector(MISSION, OFF.lidar, OFF.footprint, DetectorConfig(**kw))
+
+
+def run(det, pose_true, circles, t, pose_est=None, path=None, rng=None, noise=0.0):
+    r = scan(pose_true, BOXES + ROOM, circles, (OFF.lidar.x, OFF.lidar.y), noise, rng=rng)
+    est = pose_est or pose_true
+    return det.process_scan(t, r, ANGLE_MIN, ANGLE_INC, est, t, path)
+
+
+def test_object_on_path_confirmed_after_three_scans_at_right_position():
+    det = make_detector()
+    obj = (1.0, 0.75, 0.05)           # 0.4 m ahead of the front of the footprint
+    outs = [run(det, START, [obj], 0.1 * k) for k in range(4)]
+    assert outs[0].objects == [] and outs[1].objects == []
+    assert not outs[0].stop and not outs[1].stop
+    assert len(outs[2].objects) == 1 and outs[2].stop
+    o = outs[2].objects[0]
+    assert set(o) == {"id", "x", "y", "size_m", "moving", "distance_m"}
+    # x, y = centroid of the returns, i.e. of the visible face. For a round
+    # object that is pi/4 * r in front of its center.
+    visible = (obj[0] - math.pi / 4 * obj[2], obj[1])
+    err = math.hypot(o["x"] - visible[0], o["y"] - visible[1])
+    print(f"map position error vs visible-face centroid: {err * 1000:.1f} mm")
+    assert err < 0.01
+    assert o["moving"] is False
+    assert o["distance_m"] == pytest.approx(1.0 - 0.05 - START.x - OFF.footprint.x_max, abs=0.02)
+    assert 0.04 < o["size_m"] < 0.11
+    assert outs[3].objects[0]["id"] == o["id"]   # same track next scan
+
+
+def test_static_box_not_moving_while_robot_drives_toward_it():
+    det = make_detector()
+    obj = (1.2, 0.75, 0.06)
+    for k in range(10):
+        pose = Pose2D(0.5 + 0.015 * k, 0.75, 0.0)     # 0.15 m/s, 10 Hz
+        out = run(det, pose, [obj], 0.1 * k)
+    assert out.objects and out.objects[0]["moving"] is False
+
+
+def test_mapped_boxes_with_localization_error_are_not_flagged():
+    rng = np.random.default_rng(1)
+    det = make_detector()
+    for k in range(20):
+        true = Pose2D(0.5 + 0.01 * k, 0.75, math.radians(5 * k))   # spin to see all boxes
+        # Estimate 3 cm and 1 degree off the truth, plus 5 mm range noise.
+        est = Pose2D(true.x + 0.03, true.y - 0.02, true.yaw + math.radians(1.0))
+        out = run(det, true, [], 0.1 * k, pose_est=est, rng=rng, noise=0.005)
+        assert out.objects == [], f"scan {k}: {out.objects}"
+        assert not out.stop
+
+
+def test_object_outside_corridor_ignored_unless_inside_margin():
+    det = make_detector()
+    far_side = (1.0, 1.15, 0.05)      # 0.4 m left of the path: outside the corridor
+    for k in range(6):
+        out = run(det, START, [far_side], 0.1 * k)
+        assert out.objects == [] and not out.stop
+    # Beside the robot, 15 cm from the footprint: inside the 20 cm margin.
+    det = make_detector()
+    y_edge = 0.75 + OFF.footprint.y_max
+    near_side = (0.45, y_edge + 0.15 + 0.05, 0.05)
+    out = run(det, START, [near_side], 0.0)
+    assert len(out.objects) == 1 and out.stop, "margin objects stop on the first scan"
+    assert out.objects[0]["distance_m"] == pytest.approx(0.15, abs=0.02)
+    assert out.reason == "object inside 20 cm margin"
+
+
+def test_corridor_follows_the_planned_path():
+    path = [(0.5, 0.75), (0.6, 0.75), (0.6, 1.45)]        # turns left after 10 cm
+    det = make_detector()
+    ahead = (1.0, 0.75, 0.05)                             # straight ahead, off the path
+    for k in range(4):
+        out = run(det, START, [ahead], 0.1 * k, path=path)
+    assert out.objects == []
+    det = make_detector()
+    on_path = (0.6, 1.2, 0.05)
+    for k in range(4):
+        out = run(det, START, [on_path], 0.1 * k, path=path)
+    assert len(out.objects) == 1
+
+
+def test_moving_cluster_is_a_person_and_clear_needs_three_seconds():
+    det = make_detector()
+    t, k = 0.0, 0
+    # Walks across the path at 0.5 m/s, 0.45 m ahead of the axle.
+    y = 0.35
+    stops = []
+    while y < 1.2:
+        out = run(det, START, [(1.05, y, 0.12)], t)
+        stops.append(out.stop)
+        if out.reason == "person in path":        # seen in the corridor this scan
+            last_in_path = t
+            person = out.objects[0]
+        y += 0.05
+        t += 0.1
+    assert person["moving"] is True
+    # Now gone (out of the corridor, then out of bounds): stop stays on 3 s.
+    while t < last_in_path + 2.9:
+        out = run(det, START, [(1.05, 2.0, 0.12)], t)
+        assert out.stop, f"stop released {t - last_in_path:.1f} s after the person left"
+        assert out.objects and out.objects[0]["moving"] is True
+        t += 0.1
+    t = last_in_path + 3.05
+    out = run(det, START, [], t)
+    assert not out.stop and out.objects == []
+
+
+def test_stale_pose_requests_stop():
+    det = make_detector()
+    r = scan(START, BOXES, [])
+    out = det.process_scan(10.0, r, ANGLE_MIN, ANGLE_INC, START, pose_stamp=9.0)
+    assert out.stop and out.reason == "no fresh map pose"
+
+
+def test_stopping_budget_fits_margins():
+    margin = Budget(speed_mps=0.15, confirm_scans=1)
+    corridor = Budget(speed_mps=0.15, confirm_scans=3)
+    assert margin.braking_m() == pytest.approx(0.0225)
+    # SF-4: inside the margin, the robot stops within 20 cm minus the lidar's
+    # 12 cm blind range ahead of the lidar (which sits ~4 cm behind the front).
+    assert margin.stopping_m() < 0.20 - 0.08
+    # SF-1: a box first seen 0.6 m ahead is stopped for well before the margin.
+    assert corridor.stopping_m() < 0.60 - 0.20
+
+
+def test_processing_time_per_scan():
+    det = make_detector()
+    t0 = time.perf_counter()
+    for k in range(50):
+        run(det, START, [(1.0, 0.75, 0.05), (0.9, 0.5, 0.1)], 0.1 * k)
+    per_scan = (time.perf_counter() - t0) / 50
+    print(f"detector + ray caster per scan: {per_scan * 1000:.1f} ms")
+    assert per_scan < 0.05
+
+
+def test_offsets_yaml_aliases(tmp_path):
+    p = tmp_path / "cad_offsets.yaml"
+    p.write_text("offsets:\n  laser: {xyz: [0.07, 0.01, 0.09]}\n  pen: {x: -0.09, y: 0.0}\n"
+                 "footprint: {length: 0.3, width: 0.2, x_offset: -0.03}\n")
+    off = load_offsets(p)
+    assert off.lidar.x == pytest.approx(0.07) and off.lidar.y == pytest.approx(0.01)
+    assert off.pen_tip.x == pytest.approx(-0.09)
+    assert off.camera_down.x == pytest.approx(-0.12)          # placeholder kept
+    assert off.footprint.x_max == pytest.approx(0.12) and off.footprint.half_width == 0.1
