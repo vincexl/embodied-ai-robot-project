@@ -25,7 +25,7 @@ DATA = json.loads(FIXTURE.read_text())
 BOXES = [o["polygon"] for o in DATA["obstacles"]]
 # A room wall outside the paper: it must be ignored (outside the bounds).
 ROOM = [[[-0.6, -0.6], [2.6, -0.6], [2.6, 2.1], [-0.6, 2.1]]]
-OFF = load_offsets("does-not-exist.yaml")       # the brief's placeholders
+OFF = load_offsets()          # W2's CAD: project/sim/robot/cad_offsets.yaml
 START = Pose2D(0.5, 0.75, 0.0)
 
 
@@ -87,14 +87,69 @@ def test_object_outside_corridor_ignored_unless_inside_margin():
     for k in range(6):
         out = run(det, START, [far_side], 0.1 * k)
         assert out.objects == [] and not out.stop
-    # Beside the robot, 15 cm from the footprint: inside the 20 cm margin.
+    # Beside the robot, behind the axle (so not "ahead"), 15 cm from the
+    # footprint: inside the 20 cm margin.
     det = make_detector()
     y_edge = 0.75 + OFF.footprint.y_max
-    near_side = (0.45, y_edge + 0.15 + 0.05, 0.05)
+    near_side = (START.x - 0.06, y_edge + 0.15 + 0.05, 0.05)
     out = run(det, START, [near_side], 0.0)
     assert len(out.objects) == 1 and out.stop, "margin objects stop on the first scan"
     assert out.objects[0]["distance_m"] == pytest.approx(0.15, abs=0.02)
     assert out.reason == "object inside 20 cm margin"
+
+
+def test_corridor_is_footprint_plus_20cm():
+    """SF-1 as revised on 2026-11-21: the corridor is as wide as the SF-4 margin."""
+    half = OFF.footprint.half_width
+    for lateral, reported in ((half + 0.17, True), (half + 0.23, False)):
+        det = make_detector()
+        r = 0.03
+        obj = (1.0, 0.75 + lateral + r, r)        # nearest face `lateral` from the center line
+        for k in range(4):
+            out = run(det, START, [obj], 0.1 * k)
+        assert bool(out.objects) == reported, (lateral, out.objects)
+
+
+def test_corridor_from_w3_job_path_message():
+    """W3's own publisher code builds the nav_msgs/Path that the node reads."""
+    pytest.importorskip("nav_msgs.msg")
+    import sys
+    project = Path(__file__).resolve().parents[2]
+    sys.path.insert(0, str(project))
+    sys.path.insert(0, str(project / "perception" / "scripts"))
+    from navigation.ros_io import RosRobotIO
+    from object_detector_node import path_points
+    from builtin_interfaces.msg import Time
+
+    sent = []
+
+    class FakeNode:                      # only what publish_path touches
+        def get_clock(self):
+            class C:
+                def now(self):
+                    class N:
+                        def to_msg(self):
+                            return Time(sec=1)
+                    return N()
+            return C()
+
+    fake = type("IO", (), {})()
+    fake.node = FakeNode()
+    fake.path_pub = type("P", (), {"publish": lambda self, m: sent.append(m)})()
+    RosRobotIO.publish_path(fake, [(0.5, 0.75), (0.6, 0.75), (0.6, 1.45)])   # turn left
+    RosRobotIO.publish_path(fake, [])                                     # idle
+    msg, idle = sent
+    assert msg.header.frame_id == "map"
+    path = path_points(msg)
+    assert path_points(idle) is None
+    det = make_detector()
+    for k in range(4):                    # straight ahead, but off this path
+        out = run(det, START, [(1.0, 0.75, 0.05)], 0.1 * k, path=path)
+    assert out.objects == []
+    det = make_detector()
+    for k in range(4):                    # on the path after the turn
+        out = run(det, START, [(0.6, 1.2, 0.05)], 0.1 * k, path=path)
+    assert len(out.objects) == 1 and out.stop
 
 
 def test_corridor_follows_the_planned_path():
@@ -148,9 +203,10 @@ def test_stopping_budget_fits_margins():
     margin = Budget(speed_mps=0.15, confirm_scans=1)
     corridor = Budget(speed_mps=0.15, confirm_scans=3)
     assert margin.braking_m() == pytest.approx(0.0225)
-    # SF-4: inside the margin, the robot stops within 20 cm minus the lidar's
-    # 12 cm blind range ahead of the lidar (which sits ~4 cm behind the front).
-    assert margin.stopping_m() < 0.20 - 0.08
+    # SF-4: inside the margin, the robot stops before it closes the 20 cm
+    # (the lidar sees from 12 cm, i.e. about 1.4 cm beyond the CAD front).
+    blind_ahead_of_front = 0.12 - (OFF.footprint.x_max - OFF.lidar.x)
+    assert margin.stopping_m() < 0.20 - blind_ahead_of_front
     # SF-1: a box first seen 0.6 m ahead is stopped for well before the margin.
     assert corridor.stopping_m() < 0.60 - 0.20
 
@@ -165,6 +221,17 @@ def test_processing_time_per_scan():
     assert per_scan < 0.05
 
 
+def test_reads_w2_cad_offsets():
+    assert OFF.source.endswith("cad_offsets.yaml")
+    assert OFF.lidar.x == pytest.approx(0.0731)
+    assert OFF.pen_tip.x == pytest.approx(0.1635)
+    assert OFF.camera_down.x == pytest.approx(0.0396)
+    assert OFF.footprint.x_max == pytest.approx(0.1794)      # pen stage sticks out in front
+    assert OFF.footprint.half_width == pytest.approx(0.0774)
+    assert OFF.camera["height_above_floor"] == pytest.approx(0.0472)
+    assert (OFF.camera["width"], OFF.camera["height"]) == (320, 240)
+
+
 def test_offsets_yaml_aliases(tmp_path):
     p = tmp_path / "cad_offsets.yaml"
     p.write_text("offsets:\n  laser: {xyz: [0.07, 0.01, 0.09]}\n  pen: {x: -0.09, y: 0.0}\n"
@@ -172,5 +239,5 @@ def test_offsets_yaml_aliases(tmp_path):
     off = load_offsets(p)
     assert off.lidar.x == pytest.approx(0.07) and off.lidar.y == pytest.approx(0.01)
     assert off.pen_tip.x == pytest.approx(-0.09)
-    assert off.camera_down.x == pytest.approx(-0.12)          # placeholder kept
+    assert off.camera_down.x == pytest.approx(0.0396)         # fallback kept
     assert off.footprint.x_max == pytest.approx(0.12) and off.footprint.half_width == 0.1

@@ -11,7 +11,7 @@ perception_lib/          logic without ROS (unit-tested)
   objects.py             detector: map explanation, clusters, tracks, corridor, stop
   safety_budget.py       stopping-distance budget (SF-4)
   geometry.py            poses, segments, mission.json reader
-  offsets.py             reads project/sim/robot/cad_offsets.yaml, else the brief's placeholders
+  offsets.py             reads project/sim/robot/cad_offsets.yaml (W2's CAD), same numbers as fallback
   homography.py          floor homography (DLT), camera_down.yaml read/write
   calib_target.py        printable target + its detector
   line_detect.py         ink line detector
@@ -24,7 +24,8 @@ scripts/                 ROS 2 nodes and tools
   make_target.py            writes config/target/camera_target.{png,pdf,json}
   calibrate_camera.py       writes config/camera_down.yaml
 launch/perception.launch.py
-config/camera_down.yaml  currently the ideal-pinhole placeholder (calibrated: false)
+config/camera_down.yaml  real camera: ideal-pinhole placeholder from the CAD (calibrated: false)
+config/camera_down_sim.yaml  Gazebo camera (from cad_offsets.yaml: 320x240, 60 deg, 47 mm up)
 tests/                   pytest + fixtures (synthetic scans/images, ROS smoke stub)
 ```
 
@@ -34,11 +35,11 @@ tests/                   pytest + fixtures (synthetic scans/images, ROS smoke st
 ros2 launch /workspace/project/perception/launch/perception.launch.py \
     mode:=real mission_path:=/workspace/maps/paper_test camera_url:=http://CAMERA_IP:81/stream \
     summary_log:=/workspace/runs/<run>/line_camera.jsonl
-ros2 launch ... mode:=sim mission_path:=<job folder> calibration_path:=<sim camera yaml>
+ros2 launch ... mode:=sim mission_path:=<job folder> \n    calibration_path:=/workspace/project/perception/config/camera_down_sim.yaml
 ```
 
-Tests (in the container, about 10 s):
-`PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 python3 -m pytest project/perception/tests -q`.
+Tests (in the container, about 10 s; source ROS first, or the `/job/path` test is skipped):
+`source /opt/ros/humble/setup.bash; PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 python3 -m pytest project/perception/tests -q`.
 Autoload is switched off because the image's apt pytest 6 crashes on the
 pip-installed anyio plugin.
 
@@ -56,17 +57,19 @@ pip-installed anyio plugin.
 | `/line_check/summary` | String (JSON), latched | VS-5: one per pen-down stretch. Fields: `line_id`, `frames_present`, `present_fraction`, `offset_mm_mean/median/std/max_abs`, `angle_deg_mean`, `straightness_mm`, `straightness_rms_mm`, `travel_m`, `max_missing_m`, `missing_alarm`. The agent stores it in the job log. |
 
 Inputs: `/scan`, `/odometry/global`, `/pico/drive/status` (pen state), and the
-job's `mission.json`, given with the `mission_path` parameter. The planned path
-can come in as **`/job/path` (nav_msgs/Path, map frame, base_link positions of
-the current motion, empty when idle)**. That is a proposal to W3. Without it,
-the corridor is straight ahead of the robot. The line check works out which
+job's `mission.json`, given with the `mission_path` parameter, and W3's
+**`/job/path`** (nav_msgs/Path, latched, map frame, base_link positions of the
+current move, empty when idle; the detector subscribes latched). While it is
+empty, the corridor is straight ahead of the robot. The line check works out which
 mission line the pen is on from the pose (nearest line piece within 5 cm of
 the pen tip, within 25° of the heading), so it needs nothing from W3.
 
 ## How the object detector decides (SF-1 to SF-4)
 
 1. Each return goes into the map frame using the pose and the lidar offset
-   (0.061 m ahead of the axle, or the value in `cad_offsets.yaml`).
+   from W2's `project/sim/robot/cad_offsets.yaml` (0.0731 m ahead of the axle).
+   The footprint is the bounding box of that file's outline: x from -0.081 to
+   +0.179 m (the pen stage sticks out in front), y ±0.077 m.
 2. A return counts as explained if it is within `5 cm + 2 cm per meter of range`
    of a mapped box, wall or landmark edge, or inside one, or outside the
    drawing bounds. The range term covers about 1° of heading error. The test
@@ -80,7 +83,8 @@ the pen tip, within 25° of the heading), so it needs nothing from W3.
    **person**. This stays set for the life of the track. After a person, the
    stop stays on until the path has been **clear for 3 s** (SF-3).
 6. The detector reports only objects in the corridor (footprint half-width
-   + 10 cm, up to 0.6 m beyond the front) and objects inside the margin.
+   + 20 cm, the same as the SF-4 margin since the 2026-11-21 requirement
+   change; up to 0.6 m beyond the front) and objects inside the margin.
    After a box goes, the stop stays on for 0.5 s more.
 7. If the pose is older than 0.5 s, or no scan has come in for 0.5 s, the
    stop goes on.
@@ -107,9 +111,9 @@ link over micro-ROS and Wi-Fi.
 - An object that appears inside the 20 cm margin (a person stepping in) is
   confirmed on its first scan. The robot then closes at most 63 mm, plus
   however fast the object moves toward it, so it stops about 13 cm or more
-  away. The lidar sits about 4 cm behind the front of the footprint, and it
-  is blind under 12 cm, so it can see only about 8 cm or more in front of the
-  footprint. An object that starts closer than that is not seen at all.
+  away. The lidar sits 10.6 cm behind the front of the CAD footprint (the pen
+  stage) and is blind under 12 cm, so it sees from about 1.4 cm in front of
+  the footprint. Beside and behind the robot the blind zone is larger.
 - If the Wi-Fi delay is 0.2 s instead of 0.05 s on each link, the stopping
   distance at 0.15 m/s with 3 scans grows to 138 mm, which still fits.
   Measure it on the car (procedure in VERIFICATION.md).
@@ -120,8 +124,8 @@ link over micro-ROS and Wi-Fi.
   12.7 cm above the floor. Anything shorter than about 13 cm, such as a shoe,
   a tape roll or a low box, is not detected. The real-world test uses objects
   at least 20 cm tall. The report must state this limit.
-- Under 12 cm from the lidar the returns are dropped, so there is a blind
-  zone of about 8 cm in front of the robot.
+- Under 12 cm from the lidar the returns are dropped: about 1.4 cm ahead of
+  the pen stage, more at the sides and rear.
 - Thin objects (a chair leg, a table leg under 2 cm) may give fewer than 3
   returns at range and be ignored.
 - A person who stands still is first seen as a box. They become a person only
@@ -133,10 +137,11 @@ link over micro-ROS and Wi-Fi.
 
 1. Print `config/target/camera_target.pdf` at **100 %** (no fit-to-page).
    Measure the 50 mm scale bar with a ruler. If it is off by more than 0.5 mm,
-   print again. The target's crosshair is 40 mm ahead of the dot pattern
-   (pen tip minus camera, from the CAD placeholders). If W2's
-   `cad_offsets.yaml` gives a different value, run `python3 make_target.py`
-   again first.
+   print again. The target's crosshair is 123.9 mm ahead of the dot pattern
+   (pen tip minus camera in `cad_offsets.yaml`), and the dot square is 18 mm
+   so it fits the camera's small view (about 55 x 41 mm at 47 mm height). If
+   the camera is mounted differently, run `python3 make_target.py
+   --crosshair-x MM --square MM` again first.
 2. Tape the sheet flat on a hard floor. Home the pen (`/pico/pen/cmd` 2), then
    lower it (1). Place the robot by hand so that the pen tip touches the
    crosshair center, the robot's center line lies on the long printed center
@@ -153,12 +158,14 @@ link over micro-ROS and Wi-Fi.
    Commit the yaml.
 
 The fit is only as good as step 2. A 1° twist of the robot on the sheet
-gives 0.7 mm of offset error at the camera, 40 mm behind the pen.
+gives 2.2 mm of offset error at the camera, 124 mm behind the pen, so align
+the center line carefully (it is drawn long for that reason).
 
-For simulation, use W2's camera size and field of view:
-`calibrate_camera.py --default --width W --height H --hfov DEG --out config/camera_down_sim.yaml`.
-This writes an ideal camera looking straight down at the CAD position. It
-assumes the top of the image faces the robot's front.
+For simulation, `config/camera_down_sim.yaml` is already generated:
+`calibrate_camera.py --default --out ../config/camera_down_sim.yaml` reads the
+camera size, field of view and height from `cad_offsets.yaml`. It assumes
+the image top faces the robot's front and the image right is the robot's
+right (not mirrored). That is not yet checked against a Gazebo frame.
 
 ## What the camera numbers mean (VS-5)
 

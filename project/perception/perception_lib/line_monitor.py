@@ -83,7 +83,8 @@ class Reading:
 @dataclass
 class LineMonitor:
     missing_limit_m: float = 0.05
-    grace_m: float = 0.05              # pen-to-camera distance + 1 cm
+    grace_m: float = 0.05              # pen-to-camera distance + 1 cm (node sets it from
+                                       # camera_down.yaml: 0.134 m on the CAD robot)
     pen_down: bool = False
     travel_m: float = 0.0              # since this pen-down
     last_seen_travel_m: float = 0.0
