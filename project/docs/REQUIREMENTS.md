@@ -126,7 +126,7 @@ are written into the requirements below.
 | PL-3 | The plan is made for the pen tip, not the axle center. The robot approaches each line on the line's own axis far enough before the start point that its heading has settled, lowers the pen when the tip reaches the start point, and lifts it when the tip reaches the end point. | Must | T, S |
 | PL-4 | Transits keep the whole robot footprint (plus a 5 cm margin) away from known obstacles, and keep the wheels off lines already drawn where the plan allows (fresh ink smears). | Must, smear avoidance Should | T |
 | PL-5 | Line order is chosen to keep transits short (greedy nearest-start is enough), with lines that are done excluded and an aborted line resumed from where it stopped. | Should | T |
-| PL-6 | When the operator inserts or confirms a new obstacle, the remaining plan is recomputed around it, and the changed plan is shown again before the next permission request. | Must | S |
+| PL-6 | When the operator inserts or confirms a new obstacle, the remaining plan is recomputed around it, keeping the footprint at least 20 cm from it (SF-4), and the changed plan is shown again before the next permission request. | Must | S |
 | PL-7 | Each line is checked against the drawing at planning time: a line the robot cannot reach without crossing an obstacle is listed as not plannable, with the reason, instead of being attempted. | Must | T |
 
 ### 3.5 Motion and line drawing (NV)
@@ -154,7 +154,7 @@ are written into the requirements below.
 
 | ID | Requirement | Pri. | Ver. |
 |---|---|---|---|
-| SF-1 | Lidar returns that do not match the map and fall within the robot's planned path corridor ahead (footprint plus 10 cm, up to 0.6 m ahead) are grouped into objects. An object seen in at least 3 consecutive scans is an unexpected object. | Must | S, R |
+| SF-1 | Lidar returns that do not match the map and fall within the robot's planned path corridor ahead (footprint plus 20 cm, the SF-4 margin, up to 0.6 m ahead; changed from 10 cm on 2026-11-21 to match SF-4) are grouped into objects. An object seen in at least 3 consecutive scans is an unexpected object. | Must | S, R |
 | SF-2 | When an unexpected object is detected, the robot stops at once (pen up), and the agent tells the operator what it saw (position in the drawing frame, size, distance) and asks what to do: wait and recheck, plan around it, skip the line, or abort the job. It does not move until the operator answers. | Must | S, R |
 | SF-3 | An object that moves between scans is treated as a person: the robot stops, lifts the pen and waits until the path has been clear for 3 s, then still asks the operator before going on. | Must | S |
 | SF-4 | The robot keeps at least 20 cm between its footprint and any detected object while moving (the lidar cannot see closer than 12 cm). Stopping from drawing or transit speed must fit inside that margin. | Must | S, R |

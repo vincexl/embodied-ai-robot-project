@@ -33,3 +33,6 @@ Thumbs.db
 
 # --- Local root certificates for HTTPS-intercepting antivirus/proxies (see Dockerfile)
 certs/
+
+# --- Run folders: ROS bags are large; keep CSV/JSON results only
+project/experiments/runs/*/*/bag/
