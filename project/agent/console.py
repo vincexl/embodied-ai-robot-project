@@ -81,7 +81,9 @@ class Console:
             self.write(f"Operator> {prompt}", "operator")
             self.write(f"{answer}   (scripted answer)\n", "operator")
             return answer
-        self.write(f"Operator> {prompt}", "operator")
+        # Through a pipe (W6's scenario runner reads the agent line by line) a prompt must
+        # end with a newline, or the reader never sees the question.
+        self.write(f"Operator> {prompt}" + ("" if sys.stdin.isatty() else "\n"), "operator")
         answer = input()
         if self.trace:
             self.trace.write(answer + "\n")
@@ -106,6 +108,10 @@ class Console:
             text = text.lstrip()
             self._mode = mode
         self.write(text, mode)
+
+    def thinking(self, chunk: str) -> None:
+        """Reasoning that the model sent apart from its answer (Ollama reasoning=True)."""
+        self._stream(chunk, "thought")
 
     def tokens(self, buffer: str, chunk: str, in_think: bool) -> tuple[str, bool]:
         """Split streamed text on <think> tags; returns the leftover buffer and state."""

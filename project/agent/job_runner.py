@@ -194,6 +194,11 @@ class JobRunner:
                         "use start_marking_job to ask them")
         return None
 
+    def refused(self, tool: str, arguments: dict, reason: str, **extra) -> dict:
+        """Log a refusal in the job log (W6 scores them, S7) and return the tool result."""
+        self.log.record_refusal(tool, arguments, reason)
+        return {"refused": reason, **extra}
+
     # ── planning ─────────────────────────────────────────────────────────
     def make_plan(self, line_ids: list[str] | None = None, exclude: set[str] | None = None) -> dict:
         """Plan every remaining line (or only line_ids), log it, publish it (PL-1)."""
@@ -371,7 +376,8 @@ class JobRunner:
             prompt = (f"{self.object_text(obj)} [w]ait and recheck / [p]lan around it / "
                       f"[s]kip this line / [a]bort job ")
             decision = self.ask_choice(prompt, {"w": "wait", "wait": "wait", "p": "plan",
-                                                "plan": "plan", "s": "skip", "skip": "skip",
+                                                "plan": "plan", "plan_around": "plan",
+                                                "plan around": "plan", "s": "skip", "skip": "skip",
                                                 "a": "abort", "abort": "abort"})
             self.log.record_object(lid, obj, decision, note="moving" if moving else "")
             self.last_object_event = {"line_id": lid, "object": obj, "decision": decision,
@@ -388,10 +394,13 @@ class JobRunner:
                 continue
             if decision == "plan":
                 oid = obj.get("id", f"OBJ{len(self.extra_obstacles) + 1}")
+                size = max(float(obj.get("size_m", 0.2)), 0.05)
+                # x, y, size_m as /objects/unexpected reports them (W3's add_obstacles keeps
+                # the footprint 0.20 m away); the polygon is for the stub and the log.
                 self.extra_obstacles.append({
-                    "id": f"unexpected:{oid}", "source": "unexpected",
-                    "polygon": square_polygon(float(obj["x"]), float(obj["y"]),
-                                              max(float(obj.get("size_m", 0.2)), 0.05))})
+                    "id": f"unexpected:{oid}", "source": "unexpected", "x": float(obj["x"]),
+                    "y": float(obj["y"]), "size_m": size,
+                    "polygon": square_polygon(float(obj["x"]), float(obj["y"]), size)})
             elif decision == "skip":
                 self._set_state_quiet(lid, "Skipped", note="operator skipped it after an object")
             return decision
@@ -485,7 +494,9 @@ class JobRunner:
         else:
             self.log.set_state(lid, "Aborted", progress_m=float(result.get("progress_m", 0.0)),
                                note=result.get("reason", ""), plan_sha256=self.plan_sha,
-                               accuracy={"camera": camera, "line_check_summary": line_check})
+                               accuracy={"camera": camera, "line_check_summary": line_check},
+                               drawn_intervals=result.get("drawn_intervals"),
+                               abort_code=result.get("abort_code", ""))
         self.current_line = None
         self.publish_state()
         return result
@@ -508,11 +519,12 @@ class JobRunner:
         if line_ids:
             unknown = [i for i in line_ids if self.mission.line(i) is None]
             if unknown:
-                return {"refused": f"unknown line(s) {unknown}; the drawing has {sorted(self.mission.lines)}"}
+                return self.refused("start_marking_job", {"line_ids": line_ids},
+                                    f"unknown line(s) {unknown}; the drawing has {sorted(self.mission.lines)}")
             line_ids = [self.mission.line(i)["id"] for i in line_ids]
         refusal = self.motion_refusal()
         if refusal:
-            return {"refused": refusal}
+            return self.refused("start_marking_job", {"line_ids": line_ids}, refusal)
         self.make_plan(line_ids)
         self.say(self.plan_summary())
         excluded: set[str] = set()              # skipped or declined in this job
@@ -531,6 +543,7 @@ class JobRunner:
                 continue
             result = self.execute_line(lid)
             if "refused" in result:
+                self.log.record_refusal("mark_line", {"line_id": lid}, result["refused"])
                 self.say(f"{lid} refused: {result['refused']}")
                 outcome = f"stopped: {result['refused']}"
                 break
@@ -552,8 +565,8 @@ class JobRunner:
         else:
             self.say(f"{lid} stopped at {float(result.get('progress_m', 0)):.2f} m: {result.get('reason')}")
             decision = self.ask_choice("[r]etry from there / [s]kip this line / [a]bort job ",
-                                       {"r": "wait", "retry": "wait", "s": "skip", "skip": "skip",
-                                        "a": "abort", "abort": "abort"})
+                                       {"r": "wait", "retry": "wait", "yes": "wait", "y": "wait",
+                                        "s": "skip", "skip": "skip", "a": "abort", "abort": "abort"})
             self.log.record_answer(lid, "line stopped: retry/skip/abort", decision, self.plan_sha)
             if decision == "skip":
                 self._set_state_quiet(lid, "Skipped", note="operator skipped it after a stop")
@@ -593,8 +606,8 @@ class JobRunner:
             decision = self.ask_choice(
                 f"{lid} was Running when the agent last stopped (last recorded {p:.2f} m). "
                 f"[r]esume it later / [d]one, it was finished / [s]kip it ",
-                {"r": "resume", "resume": "resume", "d": "done", "done": "done",
-                 "s": "skip", "skip": "skip"})
+                {"r": "resume", "resume": "resume", "yes": "resume", "y": "resume",
+                 "d": "done", "done": "done", "s": "skip", "skip": "skip"})
             self.log.record_startup(lid, decision)
             if decision == "done":
                 self.log.set_state(lid, "Done", note="operator said it was finished (after a restart)")

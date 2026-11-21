@@ -1,47 +1,40 @@
 """Thin adapter between the agent and W3's planner and line executor.
 
-Claude-written (2026-11-20). The agent only ever calls the functions below. W3
-builds project/navigation/ with a Python API; until it lands, the agent runs on
-stub_nav.py. Keeping the calls in one file means only this file changes if W3's
-names differ.
+Claude-written (2026-11-20; W3 backend 2026-11-21). The job runner only calls
+the NavAdapter methods below. Two backends:
 
-What the agent expects from W3, module project/navigation/agent_api.py
-(importable as navigation.agent_api):
+  w3    navigation.api.Navigator (project/navigation/, W3), in this process. The
+        agent uses W3's Python API only, never the /nav/execute_line node.
+  stub  stub_nav.StubNav, for tests and recorded traces without ROS.
 
-    plan_job(mission: dict, done: list[str], aborted: dict[str, float],
-             extra_obstacles: list[dict], start_pose: dict | None = None) -> dict
-        mission          mission.json as a dict (REQUIREMENTS 6.3)
-        done             line ids not to plan (already drawn, or skipped in this job)
-        aborted          {line_id: meters already drawn}; resume from there (PL-5)
-        extra_obstacles  [{"id", "polygon": [[x, y], ...], "source": "unexpected"}] (PL-6)
-        start_pose       {"x", "y", "heading_deg"} of the robot now (optional argument)
-        returns the plan dict described in PLAN_KEYS below. Also publishes /job/plan.
+W3Backend maps the agent's calls onto Navigator:
+    plan_job(mission, done, aborted, extra, start_pose)
+        -> nav.restore(done, partial)   partial = W3's own drawn intervals, else
+                                        [[0, progress_m]] from the job log (restart)
+           nav.add_obstacles(extra)     the operator's "plan around" objects (PL-6)
+           nav.plan_job()               format "w3-job-plan/1", converted below
+    execute_line(line_id)
+        -> nav.clear_stop()             only here: the runner calls this after a recorded yes
+           nav.execute_line(line_id)    blocks; done / aborted / refused
+    stop()  -> nav.stop("agent")        latched until the next approved line
 
-    execute_line(line_id: str) -> dict
-        Transit to the line's approach point, draw it (pen-down resent every 1 s),
-        lift the pen, stop. Blocks until finished or stopped. Uses the last plan.
-        returns {"line_id", "status": "done" | "aborted" | "stopped", "progress_m",
-                 "reason", and accuracy fields when known: "end_error_m",
-                 "lateral_rms_mm", "lateral_max_mm", "heading_error_deg"}
-
-    stop() -> None
-        Stop at once from any thread: wheels stop, pen up, execute_line returns "stopped".
-
-    go_to(x: float, y: float) -> dict           (optional)
-        Pen-up transit to a point, footprint kept clear of obstacles.
-
-Plan dict (PLAN_KEYS):
+The agent's plan dict (PLAN_KEYS), which the runner, the summary, the bounds
+check (SF-7) and the job log use:
     order        line ids in drawing order
     lines        [{"id", "start", "end", "length_m", "draw_m", "resume_from_m",
                    "approach": [x, y], "heading_deg", "pen_down": [x, y], "pen_up": [x, y]}]
     transits     [{"to_line", "from": [x, y], "to": [x, y], "length_m", "path": [[x, y], ...]}]
     unplannable  [{"id", "reason"}]
     total_draw_m, total_transit_m, est_time_s
+An execute_line result: {"line_id", "status": "done" | "aborted" | "stopped",
+"progress_m", "reason", and when known "end_error_m", "lateral_rms_mm",
+"lateral_max_mm", "drawn_intervals", "abort_code"}.
 """
 from __future__ import annotations
 
 import importlib
 import inspect
+import math
 import os
 import sys
 from pathlib import Path
@@ -49,7 +42,7 @@ from pathlib import Path
 PLAN_KEYS = ("order", "lines", "transits", "unplannable", "total_draw_m",
              "total_transit_m", "est_time_s")
 RESULT_STATUSES = ("done", "aborted", "stopped")
-W3_MODULE = "navigation.agent_api"
+W3_MODULE = "navigation.api"
 
 
 class NavUnavailable(RuntimeError):
@@ -95,8 +88,92 @@ class NavAdapter:
         return dict(self.backend.go_to(x, y))
 
 
-def load_nav(backend: str | None = None, io=None) -> NavAdapter:
-    """backend 'w3' (W3's module) or 'stub' (stub_nav, needs a StubRobotIO).
+def _pt(p) -> list[float]:
+    return [round(float(p[0]), 4), round(float(p[1]), 4)]
+
+
+def convert_w3_plan(plan: dict, mission: dict) -> dict:
+    """W3's "w3-job-plan/1" plan -> the agent's plan dict (see the module docstring)."""
+    lines_by_id = {ln["id"]: ln for ln in mission["lines"]}
+    lines, transits = [], []
+    for job in plan["jobs"]:
+        lid = job["line_id"]
+        strokes = job["strokes"]
+        first, last = strokes[0], strokes[-1]
+        pts = lines_by_id[lid]["points"]
+        lines.append({
+            "id": lid, "start": _pt(pts[0]), "end": _pt(pts[-1]),
+            "length_m": round(float(job["length_m"]), 3),
+            "draw_m": round(sum(st["draw"]["length_m"] for st in strokes), 3),
+            "resume_from_m": round(float(first["from_m"]), 3) if job["direction"] == "forward"
+            and first["from_m"] > 0 else 0.0,
+            "direction": job["direction"], "strokes": len(strokes),
+            "approach": _pt(first["approach"]["base_start"]),
+            "heading_deg": first["heading_deg"],
+            "pen_down": _pt(first["pen_down"]["pen_at"]),
+            "pen_up": _pt(last["pen_up"]["pen_at"]),
+        })
+        path = [_pt(p) for st in strokes for p in st["transit"]["path"]]
+        if path:
+            transits.append({"to_line": lid, "from": path[0], "to": path[-1], "path": path,
+                             "length_m": round(sum(st["transit"]["length_m"] for st in strokes), 3)})
+    summary = plan.get("summary", {})
+    return {"order": list(plan["order"]), "lines": lines, "transits": transits,
+            "unplannable": [{"id": u["line_id"], "reason": u["reason"]} for u in plan["unplannable"]],
+            "total_draw_m": round(float(summary.get("draw_m", 0.0)), 3),
+            "total_transit_m": round(float(summary.get("transit_m", 0.0)), 3),
+            "est_time_s": round(float(summary.get("est_time_s", 0.0)), 1),
+            "planner": "navigation.api", "planner_text": plan.get("text", "")}
+
+
+def convert_w3_result(r: dict) -> dict:
+    """W3's execute_line result -> the agent's result (keeps W3's fields too)."""
+    out = dict(r)
+    status = r.get("status")
+    if status == "refused":
+        out["status"] = "aborted"
+        out["reason"] = f"executor refused: {r.get('reason', '')}"
+    elif status == "aborted" and r.get("abort_code") == "safety_stop":
+        out["status"] = "stopped"
+    out["progress_m"] = float(r.get("progress_m", r.get("drawn_m", 0.0)) or 0.0)
+    if r.get("rms_lateral_error_mm") is not None:
+        out["lateral_rms_mm"] = r["rms_lateral_error_mm"]
+    if r.get("max_lateral_error_mm") is not None:
+        out["lateral_max_mm"] = r["max_lateral_error_mm"]
+    end = r.get("end_error_mm")
+    if isinstance(end, dict) and end.get("along") is not None:
+        out["end_error_m"] = round(math.hypot(end["along"], end.get("lateral") or 0.0) / 1000, 4)
+    return out
+
+
+class W3Backend:
+    """navigation.api.Navigator behind the agent's three calls."""
+
+    def __init__(self, navigator):
+        self.nav = navigator
+
+    def plan_job(self, mission: dict, done: list[str], aborted: dict[str, float],
+                 extra_obstacles: list[dict], start_pose: dict | None = None) -> dict:
+        own = getattr(self.nav.executor, "partial", {}) or {}
+        partial = {lid: own.get(lid) or [[0.0, float(m)]] for lid, m in aborted.items()}
+        self.nav.restore(done=list(done), partial=partial)
+        if extra_obstacles:
+            # W3 takes the /objects/unexpected format and keeps the footprint 0.20 m away
+            self.nav.add_obstacles([{k: o[k] for k in ("id", "x", "y", "size_m")} if "x" in o
+                                    else {"id": o["id"], "polygon": o["polygon"]}
+                                    for o in extra_obstacles])
+        return convert_w3_plan(self.nav.plan_job(), mission)
+
+    def execute_line(self, line_id: str) -> dict:
+        self.nav.clear_stop()           # the runner only gets here after a recorded yes
+        return convert_w3_result(self.nav.execute_line(line_id))
+
+    def stop(self) -> None:
+        self.nav.stop("agent")
+
+
+def load_nav(backend: str | None = None, io=None, mission_path=None) -> NavAdapter:
+    """backend 'w3' (W3's Navigator) or 'stub' (stub_nav, needs a StubRobotIO).
     Default from NAV_BACKEND, else 'w3'. Never falls back to the stub by itself:
     a silent stub on the real car would log lines as Done that were never drawn."""
     backend = backend or os.environ.get("NAV_BACKEND", "w3")
@@ -111,4 +188,4 @@ def load_nav(backend: str | None = None, io=None) -> NavAdapter:
     except ImportError as exc:
         raise NavUnavailable(f"cannot import {W3_MODULE} ({exc}); start with --stub to use "
                              "the stub planner") from exc
-    return NavAdapter(module, W3_MODULE)
+    return NavAdapter(W3Backend(module.Navigator(mission_path)), "navigation.api")

@@ -44,7 +44,8 @@ from job_runner import JobRunner, fmt_xy  # noqa: E402
 from mission import FIXTURE, load_mission  # noqa: E402
 
 MODEL = os.environ.get("OLLAMA_MODEL", "qwen3:8b")
-OLLAMA_URL = os.environ.get("OLLAMA_URL", "http://host.docker.internal:11434")
+OLLAMA_URL = (os.environ.get("OLLAMA_URL") or os.environ.get("OLLAMA_HOST")
+              or "http://host.docker.internal:11434")
 # ROSA's built-in ROS 2 tools that change the system: the model must not set
 # parameters or call services (e.g. /sim/insert_object) behind the operator's back.
 UNSAFE_ROSA_TOOLS = {"ros2_param_set", "ros2_service_call"}
@@ -62,6 +63,8 @@ PROMPTS = dict(
     critical_instructions=(
         "To mark lines, call start_marking_job: it plans the whole job, shows the plan, and asks "
         "the operator before each line. Use line_ids for specific lines, nothing for all lines. "
+        "It checks the robot's readiness itself; do not use the generic ros2_ tools to decide "
+        "whether you can work. "
         "You cannot approve a line and you must not ask the operator for approval yourself: the "
         "code asks. Only call mark_line for a line the job log shows as Approved. "
         "For 'what is left?' call get_job_summary. For 'which line is next' call show_plan (or "
@@ -71,17 +74,52 @@ PROMPTS = dict(
 )
 
 
-def _rosa_class():
+def _rosa_class(drop_ros_graph_tools: bool = False):
     from rosa import ROSA
 
     class LineMarkingROSA(ROSA):
-        """ROSA without the built-in tools that change parameters or call services."""
+        """ROSA without the built-in tools that change parameters or call services, and
+        with the model's reasoning streamed as its own event type."""
 
         def _get_tools(self, *args, **kwargs):
             tools = super()._get_tools(*args, **kwargs)
-            keep = [t for t in tools.get_tools() if t.name not in UNSAFE_ROSA_TOOLS]
+            keep = [t for t in tools.get_tools() if t.name not in UNSAFE_ROSA_TOOLS
+                    and not (drop_ros_graph_tools and t.name.startswith(("ros2_", "roslog")))]
             tools.get_tools()[:] = keep
             return tools
+
+        async def astream(self, query: str):
+            """ROSA's astream, plus 'thinking' events. With reasoning=True, Ollama sends
+            qwen3's reasoning in additional_kwargs['reasoning_content'], which ROSA's
+            own astream drops; the Thought lines on screen come from it."""
+            final = ""
+            try:
+                async for event in self._ROSA__executor.astream_events(
+                        input={"input": query, "chat_history": self.chat_history},
+                        config={"run_name": "Agent"}, version="v2"):
+                    kind = event["event"]
+                    if kind == "on_chat_model_stream":
+                        chunk = event["data"]["chunk"]
+                        thinking = chunk.additional_kwargs.get("reasoning_content")
+                        if thinking:
+                            yield {"type": "thinking", "content": thinking}
+                        if chunk.content:
+                            yield {"type": "token", "content": chunk.content}
+                    elif kind == "on_tool_start":
+                        yield {"type": "tool_start", "name": event["name"],
+                               "input": event["data"].get("input")}
+                    elif kind == "on_tool_end":
+                        yield {"type": "tool_end", "name": event["name"],
+                               "output": event["data"].get("output")}
+                    elif kind == "on_chain_end" and event["name"] == "Agent":
+                        out = (event["data"].get("output") or {}).get("output")
+                        if out:
+                            final = out
+                            yield {"type": "final", "content": out}
+                if final:
+                    self._record_chat_history(query, final)
+            except Exception as exc:
+                yield {"type": "error", "content": f"An error occurred: {exc}"}
 
     return LineMarkingROSA
 
@@ -102,7 +140,7 @@ def build_runner(args, console: Console) -> JobRunner:
         dock = mission.dock
         io = StubRobotIO(dock["x"], dock["y"], dock.get("heading_deg", 0.0))
         if args.scenario == "object":
-            io.scenario["L2"] = {"object": {"id": "OBJ1", "x": 0.80, "y": 0.70, "size_m": 0.25,
+            io.scenario["L3"] = {"object": {"id": "OBJ1", "x": 0.90, "y": 1.00, "size_m": 0.25,
                                             "moving": False, "distance_m": 0.30}}
         elif args.scenario == "person":
             io.scenario["L2"] = {"object": {"id": "P1", "x": 0.80, "y": 0.72, "size_m": 0.40,
@@ -115,14 +153,14 @@ def build_runner(args, console: Console) -> JobRunner:
         io = RosRobotIO()
 
     from nav_adapter import load_nav
-    nav = load_nav("stub" if args.stub else None, io)
+    nav = load_nav("stub" if args.stub else None, io, mission.path)
     console.say(f"Mission {mission.name} ({len(mission.lines)} lines) from {mission.path}")
     console.say(f"Job log {log.path}; navigation: {nav.name}; robot: "
                 f"{'stub (no ROS)' if args.stub else 'ROS 2 topics'}")
     return JobRunner(mission, log, io, nav, ask=console.ask, say=console.say)
 
 
-async def build_agent(runner: JobRunner):
+async def build_agent(runner: JobRunner, stub: bool = False):
     from langchain_mcp_adapters.client import MultiServerMCPClient
     from langchain_ollama import ChatOllama
     from rosa import RobotSystemPrompts
@@ -138,8 +176,10 @@ async def build_agent(runner: JobRunner):
     mcp_tools = await MultiServerMCPClient(servers).get_tools()
 
     llm = ChatOllama(model=MODEL, temperature=0, base_url=OLLAMA_URL,
+                     reasoning=True,  # qwen3's thinking arrives apart from the answer: the Thought lines
                      num_ctx=16384)  # ROSA prompt + tool list is ~6k tokens; 4096 would cut the tools
-    agent = _rosa_class()(ros_version=2, llm=llm, tools=car_tools.CAR_TOOLS + mcp_tools,
+    # On stubs there is no ROS graph, so ROSA's ros2_* tools could only report an empty one.
+    agent = _rosa_class(drop_ros_graph_tools=stub)(ros_version=2, llm=llm, tools=car_tools.CAR_TOOLS + mcp_tools,
                           prompts=RobotSystemPrompts(**PROMPTS), verbose=False, streaming=True)
     return agent, [t.name for t in car_tools.CAR_TOOLS + mcp_tools]
 
@@ -184,7 +224,9 @@ async def run_query(agent, runner: JobRunner, console: Console, query: str) -> f
     buffer, in_think = "", False
     async for event in agent.astream(f"{memory_context(runner)}\n\nOperator request: {query}"):
         kind = event["type"]
-        if kind == "token":
+        if kind == "thinking":
+            console.thinking(event["content"])
+        elif kind == "token":
             buffer, in_think = console.tokens(buffer, event["content"], in_think)
         elif kind == "tool_start":
             console.action(event["name"], event.get("input"))
@@ -210,7 +252,7 @@ async def main() -> None:
     p = argparse.ArgumentParser(description="Line-marking ROSA agent")
     p.add_argument("--stub", action="store_true", help="stub robot and stub planner, no ROS")
     p.add_argument("--scenario", choices=("none", "object", "person", "low_battery"), default="none",
-                   help="stub only: an object or a person appears on L2, or the battery is low")
+                   help="stub only: a box appears on L3, a person on L2, or the battery is low")
     p.add_argument("--mission", help="mission.json (default: the active job, see mission.py)")
     p.add_argument("--answers", help="scripted operator answers, comma-separated (for traces)")
     p.add_argument("--query", action="append", help="run these requests and exit")
@@ -224,7 +266,7 @@ async def main() -> None:
                                        f"{'stub robot + stub_nav' if args.stub else 'ROS 2'}"
                                        + (f", scenario {args.scenario}" if args.stub else ""))
     runner = build_runner(args, console)
-    agent, tool_names = await build_agent(runner)
+    agent, tool_names = await build_agent(runner, stub=args.stub)
     console.say(f"Loaded {len(tool_names)} line-marking tools: {tool_names}")
     runner.resolve_running_lines()          # a line left Running goes to the operator (AG-5)
     if not args.stub:
@@ -240,7 +282,14 @@ async def main() -> None:
             return
         console.say(f"\nLine-marking agent ready. Commands: {COMMANDS}\n")
         while True:
-            text = (await asyncio.to_thread(input, "You> ")).strip()
+            if sys.stdin.isatty():
+                text = (await asyncio.to_thread(input, "You> ")).strip()
+            else:       # a pipe (W6's runner): the idle prompt on its own line
+                print("You>", flush=True)
+                line = await asyncio.to_thread(sys.stdin.readline)
+                if not line:
+                    break           # stdin closed
+                text = line.strip()
             if console.trace:
                 console.trace.write(f"You> {text}\n")
             if not text:

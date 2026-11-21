@@ -70,8 +70,10 @@ def test_nav_adapter_rejects_incomplete_plan_and_bad_status():
 
 
 def test_w3_backend_missing_is_an_error_not_a_silent_stub(monkeypatch):
+    import nav_adapter
     from nav_adapter import NavUnavailable, load_nav
     monkeypatch.delenv("NAV_BACKEND", raising=False)
+    monkeypatch.setattr(nav_adapter, "W3_MODULE", "navigation.not_installed")
     with pytest.raises(NavUnavailable):
         load_nav()
 
@@ -134,3 +136,12 @@ def test_floorplan_validation_rejects_bad_mission(tmp_path):
     bad.write_text(_json.dumps(data))
     with pytest.raises(MissionError):
         load_mission(bad)
+
+
+def test_console_separate_reasoning_becomes_thought(capsys):
+    c = Console(color=False)
+    c.thinking("The operator wants all lines.")
+    c.thinking(" I will start the job.")
+    c.action("start_marking_job", {})
+    assert "Thought: The operator wants all lines. I will start the job.\nAction: start_marking_job {}" \
+        in capsys.readouterr().out

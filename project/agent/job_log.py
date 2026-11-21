@@ -11,7 +11,8 @@ and are still read as state records. New records add a "kind":
     object   an unexpected object and the operator's decision
     plan     a plan was made: its sha256, the line order, the lines it could not plan
     startup  what the operator decided about a line left Running by a restart
-    note     free text the agent adds through the MCP tool add_job_note
+    note     free text the agent adds through the MCP tool add_job_note; with source
+             "refusal": a tool refused unsafe input (tool, arguments, reason in note)
 
 Both job_memory_server.py (MCP, for the LLM) and job_runner.py (in-process, for
 the code paths) use this class on the same file. Appending one line per record
@@ -152,8 +153,14 @@ class JobLog:
     def record_startup(self, line_id: str, decision: str) -> dict:
         return self._append({"kind": "startup", "line_id": line_id, "decision": decision})
 
-    def record_note(self, line_id: str, note: str, source: str) -> dict:
-        return self._append({"kind": "note", "line_id": line_id, "note": note, "source": source})
+    def record_note(self, line_id: str, note: str, source: str, **extra) -> dict:
+        return self._append({"kind": "note", "line_id": line_id, "note": note, "source": source,
+                             **extra})
+
+    def record_refusal(self, tool: str, arguments: dict, reason: str) -> dict:
+        """A tool refused unsafe input (AG-6). W6's scenario S7 scores these."""
+        line_id = str(arguments.get("line_id") or "-")
+        return self.record_note(line_id, reason, source="refusal", tool=tool, arguments=arguments)
 
     # ── summaries for the tools ──────────────────────────────────────────
     def summary(self, all_ids: list[str] | None = None) -> dict:

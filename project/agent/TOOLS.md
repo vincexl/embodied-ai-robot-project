@@ -73,7 +73,8 @@ read unchanged. The record kinds are:
 
 - `state`: Planned, Approved, Running, Aborted, Done, Skipped. Done records
   carry `accuracy.executor` (end error and lateral error from the line
-  executor) and `accuracy.camera` (a summary of `/line_check` during the line).
+  executor), `accuracy.camera` (a summary of `/line_check` during the line) and
+  `accuracy.line_check_summary` (W4's `/line_check/summary` for the line).
 - `answer`: each operator answer.
 - `object`: an unexpected object and the operator's decision.
 - `plan`: the plan's sha256, the drawing's sha256, the line order, the
@@ -87,10 +88,31 @@ Approved.
 ## Job state for the web page (AG-7)
 
 `/job/state` (`std_msgs/String`, JSON, reliable, transient local) is published
-once a second and on every change. It holds `plan`, `mission_sha256`,
-`plan_sha256`, `order`, `current_line`, `states` (per line, with `Unplannable`
-for lines the plan could not include), `robot_pose`, `last_object_event` and
-`stamp`.
+once a second and on every change. W1's job page shows `plan`, `state` (the
+job: idle, planned, waiting_for_operator, running, stopped, finished, aborted),
+`current_line`, `pose`, `last_object_event` and `lines` (`[{id, status,
+progress_m, length_m}]`, status `Unplannable` for lines the plan could not
+include). The message also carries `states` (the same per-line status as a
+dict), `order`, `mission_sha256`, `plan_sha256` and `stamp`.
+
+## Topics the agent reads and writes
+
+| Topic | Direction | Use |
+|---|---|---|
+| `/odometry/global` | read | live pose in the map (drawing) frame; age and covariance give the localization gate |
+| `/pico/drive/status` | read | drive state, battery, pen state for the motion gate |
+| `/objects/unexpected` | read | objects in the path (x, y is the centroid of the visible face); stops a running line and starts the operator question |
+| `/safety/status` | read | W4's reason and `person_clear_in_s`, shown while a person is waited out |
+| `/line_check` | read | per-frame line check, condensed into `accuracy.camera` |
+| `/line_check/summary` | read (latched) | W4's per-line summary, stored as `accuracy.line_check_summary` with the line's result |
+| `/pico/pen/cmd` | write | `0` (pen up), only from `stop_robot` and the other stop paths |
+| `/pico/cmd_vel` | write | zero velocity, only from the stop paths |
+| `/job/state` | write | job state for the web page |
+
+The active job is the one in `maps/active_plan.json` (written by the web page's
+activate button), unless `MISSION_JSON` or `JOB_DIR` is set. The mission is
+validated with W1's `floorplan.mission.load_mission()`. The job log is
+`job_log.jsonl` beside `mission.json`.
 
 ## Commands that bypass the model
 

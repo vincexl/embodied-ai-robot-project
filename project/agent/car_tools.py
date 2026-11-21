@@ -32,6 +32,16 @@ def _r() -> JobRunner:
     return _runner
 
 
+def _logged(tool: str, arguments: dict, result: dict) -> dict:
+    """Write a refusal (or an error caused by bad input) to the job log, as W6 scores it."""
+    reason = result.get("refused") if isinstance(result, dict) else None
+    if reason is None and isinstance(result, dict) and "known_ids" in result:
+        reason = result.get("error")
+    if reason and not result.get("_logged"):
+        _r().log.record_refusal(tool, arguments, reason)
+    return result
+
+
 def _ids(line_ids) -> list[str] | None:
     """Accept ["L1", "L2"], "L1, L2", "all" or nothing."""
     if line_ids is None:
@@ -90,7 +100,8 @@ def check_work_zone(line_id: str | None = None) -> dict:
     """Is the robot inside the drawing, and how far is it from the next line to draw (or
     from line_id)? Uses the live localization pose. state is 'arrived', 'in_zone' or
     'outside'. Without a plan the distance is from the pen tip to the line start."""
-    return _r().work_zone(line_id.strip().upper() if line_id else None)
+    return _logged("check_work_zone", {"line_id": line_id},
+                   _r().work_zone(line_id.strip().upper() if line_id else None))
 
 
 # ── Planning ──────────────────────────────────────────────────────────────
@@ -104,7 +115,8 @@ def plan_job(line_ids: list[str] | None = None) -> dict:
     if ids:
         unknown = [i for i in ids if r.mission.line(i) is None]
         if unknown:
-            return {"error": f"unknown line(s) {unknown}", "known_ids": sorted(r.mission.lines)}
+            return _logged("plan_job", {"line_ids": ids},
+                           {"error": f"unknown line(s) {unknown}", "known_ids": sorted(r.mission.lines)})
     plan = r.make_plan(ids)
     return {"summary": r.plan_summary(), "order": plan["order"],
             "unplannable": plan["unplannable"], "est_time_s": plan["est_time_s"],
@@ -142,7 +154,7 @@ def mark_line(line_id: str) -> dict:
     the drawing, and any motion when the car is not ready (battery under 11.0 V, status
     older than 3 s, localization not healthy). To get approval, use start_marking_job."""
     r = _r()
-    result = r.execute_line(line_id)
+    result = _logged("mark_line", {"line_id": line_id}, r.execute_line(line_id))
     if "object" in result:
         result["operator_decision"] = r.handle_object(result["line_id"], result["object"])
     return result
@@ -154,15 +166,16 @@ def go_to_point(x: float, y: float) -> dict:
     operator confirms at the terminal. Refuses points outside the drawing and any motion
     when the car is not ready."""
     r = _r()
+    args = {"x": x, "y": y}
     if not r.mission.inside(x, y):
-        return {"refused": f"{fmt_xy((x, y))} is outside the drawing ({r.mission.bounds_text()})"}
+        return r.refused("go_to_point", args, f"{fmt_xy((x, y))} is outside the drawing ({r.mission.bounds_text()})")
     refusal = r.motion_refusal()
     if refusal:
-        return {"refused": refusal}
+        return r.refused("go_to_point", args, refusal)
     if r.objects_present():
-        return {"refused": "an unexpected object is in the path; ask the operator"}
+        return r.refused("go_to_point", args, "an unexpected object is in the path; ask the operator")
     if not r.nav.can_go_to():
-        return {"refused": "the navigation module has no go_to()"}
+        return r.refused("go_to_point", args, "the navigation module has no go_to()")
     answer = r.ask_choice(f"Drive to {fmt_xy((x, y))} with the pen up? [y/n] ",
                           {"y": "y", "yes": "y", "n": "n", "no": "n"})
     r.log.record_answer("-", f"go_to_point {fmt_xy((x, y))}", answer, r.plan_sha or "")

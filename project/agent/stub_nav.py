@@ -20,6 +20,7 @@ TURN_TIME_S = 3.0          # one turn in place, settle included
 PEN_MOVE_S = 0.6
 APPROACH_M = 0.15          # straight run-in on the line's axis before the pen goes down
 CLEARANCE_M = 0.09 + 0.05  # robot half-width + PL-4 margin
+OBJECT_CLEARANCE_M = 0.09 + 0.20   # an unexpected object the operator planned around
 
 
 def _unit(a, b):
@@ -30,9 +31,10 @@ def _unit(a, b):
 def _blocked(segment, obstacles) -> str | None:
     a, b = segment
     for obs in obstacles:
+        need = OBJECT_CLEARANCE_M if obs.get("source") == "unexpected" else CLEARANCE_M
         gap = segment_polygon_distance(a, b, obs["polygon"])
-        if gap < CLEARANCE_M:
-            return f"{obs['id']} ({gap:.2f} m, needs {CLEARANCE_M:.2f} m)"
+        if gap < need:
+            return f"{obs['id']} ({gap:.2f} m, needs {need:.2f} m)"
     return None
 
 
