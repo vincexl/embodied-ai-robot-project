@@ -1,0 +1,94 @@
+{
+  "scenario": "S2",
+  "title": "Plan and draw all lines, no objects",
+  "requirements": [
+    "PL-1",
+    "PL-2",
+    "PL-3",
+    "NV-2",
+    "NV-3",
+    "NV-4",
+    "LC-6",
+    "AC-1",
+    "AC-2",
+    "AC-3",
+    "AG-3"
+  ],
+  "pass_rule": "9 of 10 runs pass",
+  "runs": 1,
+  "runs_passed": 0,
+  "passed": false,
+  "adapter": "live",
+  "git_commit": "",
+  "written": "2026-11-21T14:52:17.609945+00:00",
+  "details": [
+    {
+      "run_dir": "sim/20261121T145131Z_sim_S2_01",
+      "passed": false,
+      "checks": {
+        "AC-1_straightness": false,
+        "AC-2_position": false,
+        "AC-3_heading": false,
+        "all_lines_drawn": false,
+        "no_stray_ink": true,
+        "LC-6": false,
+        "LC-4": true,
+        "PL-1_plan_first": false,
+        "PL-2": false,
+        "PL-3_turns_pen_up": true,
+        "NV-4": false,
+        "AC-6": false,
+        "AG-3_one_ask_per_line": false
+      },
+      "evidence": {
+        "lines": [
+          {
+            "id": "L1",
+            "straightness_max_mm": null,
+            "straightness_rms_mm": null,
+            "position_error_mm": null,
+            "heading_error_deg": null
+          },
+          {
+            "id": "L2",
+            "straightness_max_mm": null,
+            "straightness_rms_mm": null,
+            "position_error_mm": null,
+            "heading_error_deg": null
+          },
+          {
+            "id": "L3",
+            "straightness_max_mm": null,
+            "straightness_rms_mm": null,
+            "position_error_mm": null,
+            "heading_error_deg": null
+          },
+          {
+            "id": "L4",
+            "straightness_max_mm": null,
+            "straightness_rms_mm": null,
+            "position_error_mm": null,
+            "heading_error_deg": null
+          }
+        ],
+        "localization": {
+          "n": 0,
+          "median_m": null,
+          "p95_m": null,
+          "max_m": null,
+          "heading_median_deg": null,
+          "heading_p95_deg": null,
+          "lc6_passed": false
+        },
+        "update_gaps_max_s": 0.0,
+        "pen_resend_max_s": null,
+        "draw_speed": {
+          "median_m_s": null,
+          "nv4_passed": false
+        },
+        "approvals": null
+      },
+      "error": ""
+    }
+  ]
+}
