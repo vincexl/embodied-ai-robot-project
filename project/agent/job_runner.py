@@ -38,7 +38,7 @@ from typing import Callable
 
 from job_log import JobLog, TransitionError
 from mission import (Mission, pen_tip_position, point_in_polygon, point_segment_distance,
-                     square_polygon)
+                     project_on_polyline, square_polygon)
 
 
 # An object reported within this distance of an obstacle the operator confirmed with
@@ -68,6 +68,10 @@ class Settings:
     summary_wait_s: float = 1.0             # W4 publishes /line_check/summary at pen-up
     zone_radius_m: float = _env_float("WORK_ZONE_RADIUS_M", 0.5)
     arrive_radius_m: float = _env_float("ARRIVE_RADIUS_M", 0.05)
+    # Resume after a restart from where the pen tip is (AG-5, PL-5; W8):
+    resume_pose_wait_s: float = 5.0         # wait this long for the first pose after start-up
+    resume_tip_lateral_m: float = 0.03      # the tip must be this close to the line
+    resume_tip_reach_m: float = 0.10        # and at most this far past the logged interval
 
 
 def plan_sha256(plan: dict) -> str:
@@ -641,11 +645,55 @@ class JobRunner:
                 self.log.set_state(lid, "Done", note="operator said it was finished (after a restart)")
             else:
                 drawn = self.log.drawn_intervals().get(lid) or []
+                drawn = self._extend_to_pen_tip(lid, drawn)
                 done_m = round(sum(abs(b - a) for a, b in drawn), 4)
                 self.log.set_state(lid, "Aborted", progress_m=done_m or None, note="cut off by a restart",
                                    drawn_intervals=drawn or None)
                 if decision == "skip":
                     self.log.set_state(lid, "Skipped", note="operator skipped it after a restart")
+
+    def _settled_pose(self) -> dict | None:
+        """The live pose for a restart, waiting up to resume_pose_wait_s for the first
+        /odometry/global after start-up. None if there is no fresh pose."""
+        deadline = self.clock() + self.s.resume_pose_wait_s
+        while True:
+            pose = self.io.pose()
+            if pose is not None and pose["age_s"] <= self.s.loc_max_age_s:
+                return pose
+            if self.clock() >= deadline:
+                return None
+            self.sleep(self.s.poll_s)
+
+    def _extend_to_pen_tip(self, lid: str, drawn: list) -> list:
+        """A killed agent's last progress record lags the pen: the wheels coast until the
+        firmware's cmd_vel timeout and the record is written every progress_log_s, so the
+        pen draws a few cm more than logged (live S6: 4 cm drawn twice). Where the pen
+        tip is now, projected onto the line, is how far the pen really got. The drawn
+        interval nearest to it is extended to it (the further of the two, clamped to the
+        line). Only when the tip is on the line (within resume_tip_lateral_m) and next to
+        an interval drawn already (within resume_tip_reach_m): a pen that was never put
+        down drew nothing. AG-5, PL-5; W8, 2026-11-21."""
+        line = self.mission.line(lid)
+        if not drawn or line is None:
+            return drawn
+        pose = self._settled_pose()
+        if pose is None:
+            self.say(f"  (no live pose; {lid} resumes from the logged progress)")
+            return drawn
+        tip = pen_tip_position(pose["x"], pose["y"], pose["heading_deg"])
+        s, lateral = project_on_polyline(line["points"], tip)
+        if lateral > self.s.resume_tip_lateral_m:
+            return drawn
+        ivs = sorted([float(min(a, b)), float(max(a, b))] for a, b in drawn)
+        gap = [max(a - s, s - b, 0.0) for a, b in ivs]
+        k = min(range(len(ivs)), key=gap.__getitem__)
+        if gap[k] == 0.0 or gap[k] > self.s.resume_tip_reach_m:
+            return drawn                     # inside what is logged, or too far to be this stroke
+        a, b = ivs[k]
+        ivs[k] = [round(min(a, s), 4), round(max(b, s), 4)]
+        self.say(f"  {lid}: the pen tip is at {s:.3f} m along the line; the last record said "
+                 f"{a:.3f}-{b:.3f} m. Resuming from the pen tip.")
+        return ivs
 
     def state_dict(self) -> dict:
         summary = self.log.summary(list(self.mission.lines))

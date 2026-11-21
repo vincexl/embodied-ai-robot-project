@@ -193,6 +193,25 @@ def pen_tip_position(x: float, y: float, heading_deg: float) -> tuple[float, flo
     return (x + ox * math.cos(h) - oy * math.sin(h), y + ox * math.sin(h) + oy * math.cos(h))
 
 
+def project_on_polyline(points, p) -> tuple[float, float]:
+    """(distance along the polyline from its first point, perpendicular distance) of the
+    point on it nearest to p. The along-distance is clamped to [0, length]. W8, 2026-11-21."""
+    best = (math.inf, 0.0)               # (lateral, along)
+    walked = 0.0
+    for a, b in zip(points, points[1:]):
+        ax, ay, bx, by = float(a[0]), float(a[1]), float(b[0]), float(b[1])
+        seg = math.hypot(bx - ax, by - ay)
+        if seg <= 0.0:
+            continue
+        t = ((p[0] - ax) * (bx - ax) + (p[1] - ay) * (by - ay)) / (seg * seg)
+        t = min(max(t, 0.0), 1.0)
+        lateral = math.hypot(p[0] - (ax + t * (bx - ax)), p[1] - (ay + t * (by - ay)))
+        if lateral < best[0]:
+            best = (lateral, walked + t * seg)
+        walked += seg
+    return best[1], best[0]
+
+
 def square_polygon(x: float, y: float, size_m: float) -> list[list[float]]:
     """Axis-aligned square of side size_m centred on (x, y): how an unexpected object
     becomes an extra obstacle for re-planning (PL-6)."""
