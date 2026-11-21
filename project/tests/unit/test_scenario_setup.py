@@ -45,4 +45,4 @@ def test_crossing_is_ahead_in_the_direction_of_travel_and_on_the_line():
     c = crossing_point(p0, u, 0.58, 1.3, 0.45, math.pi, ahead=0.4)       # drawn in reverse
     assert np.allclose(c, [0.9, 0.45])
     c = crossing_point(p0, u, 0.58, 1.0, 0.45, 0.0, ahead=0.62)          # kept on the line
-    assert np.allclose(c, [1.25, 0.45])
+    assert np.allclose(c, [1.28, 0.45])

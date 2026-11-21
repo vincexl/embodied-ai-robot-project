@@ -51,7 +51,7 @@ def crossing_point(p0, u, length: float, x: float, y: float, yaw: float, ahead: 
     here = np.array([x, y])
     sign = 1.0 if np.array([np.cos(yaw), np.sin(yaw)]) @ u >= 0.0 else -1.0
     along = float((here - p0) @ u) + sign * ahead
-    along = min(max(along, 0.05), length - 0.05)
+    along = min(max(along, 0.02), length - 0.02)   # inside the line, up to 2 cm from its end
     return p0 + along * u
 
 
