@@ -56,7 +56,8 @@ COMMANDS = {
     "sim": "ros2 launch /workspace/project/sim/launch/sim.launch.py world:={world} mission:={mission} "
            "gui:=false run_dir:={run}/ground_truth seed:={seed}",            # W2 (SM-8, SM-9)
     "stack": "ros2 launch /workspace/project/localization/launch/system.launch.py mode:=sim "
-             "mission:={mission} run_dir:={run}",                            # W3: writes estimate/updates.csv
+             "mission:={mission} run_dir:={run} "
+             f"corrections:={os.environ.get('LOC_CORRECTIONS', 'on')}",       # W3: writes estimate/updates.csv; D5 check: LOC_CORRECTIONS=off
     "perception": "ros2 launch /workspace/project/perception/launch/perception.launch.py mode:=sim "
                   f"mission_path:={{mission}} calibration_path:={PERCEPTION_SIM_CAL} "
                   "summary_log:={run}/events/line_summary.jsonl",            # W4
