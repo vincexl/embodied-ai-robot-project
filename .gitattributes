@@ -1,0 +1,6 @@
+# Keep drawings and images byte-exact: mission.json stores the DXF sha256 (FP-9).
+*.dxf -text
+*.dwg binary
+*.pgm binary
+*.png binary
+*.sh text eol=lf

@@ -1,0 +1,4 @@
+# Floor-plan generated files that are too large for git. Claude-written (2026-11-20), W1.
+# The factory example map is 15 MB at 1 cm cells; regenerate it with
+#   cd project && python3 -m floorplan.convert ../maps/factory_floor/factory_floor.dxf --out floorplan/examples/factory_floor/
+examples/*/map.pgm

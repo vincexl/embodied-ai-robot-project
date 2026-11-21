@@ -1,0 +1,17 @@
+{
+  "plan": "w4_fixture_paper", "sha256": "fixture", "units": "m",
+  "bounds": [[0.0, 0.0], [2.0, 1.5]],
+  "dock": {"x": 0.3, "y": 0.75, "heading_deg": 0.0},
+  "lines": [
+    {"id": "L1", "points": [[0.5, 0.75], [1.5, 0.75]], "length_m": 1.0},
+    {"id": "L2", "points": [[0.5, 0.3], [1.3, 1.1]], "length_m": 1.131}
+  ],
+  "obstacles": [
+    {"id": "BOX1", "layer": "EQUIPMENT", "polygon": [[0.05, 0.05], [0.35, 0.05], [0.35, 0.25], [0.05, 0.25]], "height_m": 0.3},
+    {"id": "BOX2", "layer": "EQUIPMENT", "polygon": [[1.65, 0.05], [1.95, 0.05], [1.95, 0.25], [1.65, 0.25]], "height_m": 0.3},
+    {"id": "BOX3", "layer": "EQUIPMENT", "polygon": [[1.65, 1.25], [1.95, 1.25], [1.95, 1.45], [1.65, 1.45]], "height_m": 0.3},
+    {"id": "BOX4", "layer": "EQUIPMENT", "polygon": [[0.05, 1.25], [0.25, 1.25], [0.25, 1.45], [0.05, 1.45]], "height_m": 0.3}
+  ],
+  "landmarks": [],
+  "warnings": []
+}

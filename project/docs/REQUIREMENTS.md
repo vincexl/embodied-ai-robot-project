@@ -254,6 +254,24 @@ the integration lead's approval and an update here.
 | `/job/state` | `std_msgs/String` (JSON) | agent | new: job state for the web page |
 | `/sim/insert_object`, `/sim/remove_object` | service (`std_srvs` or a small custom type) | sim only | new |
 
+**Additions approved 2026-11-21 (from W1 and W4):**
+
+| Name | Type | Producer | Notes |
+|---|---|---|---|
+| `/safety/stop` | `std_msgs/Bool`, latched, sent at 5 Hz | object detector | the executor stops while it is true, and also if it falls silent for over 1 s; `false` is not a "go" |
+| `/safety/status` | `std_msgs/String` (JSON) | object detector | reason, `person_clear_in_s` |
+| `/line_check/missing` | `std_msgs/Bool`, latched | line detector | ink missing for over 5 cm while the pen is down; the executor stops |
+| `/line_check/detail`, `/line_check/summary` | `std_msgs/String` (JSON) | line detector | per-frame detail; per-line summary for the job log |
+| `/job/path` | `nav_msgs/Path` (map frame) | executor | base_link path of the current motion; the object detector's corridor |
+| `/sim/insert_object`, `/sim/remove_object` | `InsertObject.srv` / `RemoveObject.srv` (`project/floorplan/interfaces/`) | sim | fields `id, kind (box\|person), x, y, yaw (rad), size_x, size_y, size_z`; reply `success, message` |
+
+In `/line_check`, `offset_mm` and `angle_deg` are `null` when `present` is
+false. Object `x, y` is the centroid of the visible face. Drawings may also
+have a `BOUNDARY` layer (the allowed area, `bounds` in mission.json, SF-7), a
+`REFERENCE_MARKS` layer (written to `reference_marks.json` beside
+mission.json), and an `OBJHEIGHT` XDATA value per obstacle. The active plan is
+recorded in `maps/active_plan.json`.
+
 Frames: `map` (the drawing frame), `odom`, `base_link` (axle center), `laser`,
 `imu_link`, `camera_down`, `pen_tip`. All static offsets come from one xacro
 file generated from the CAD table (SM-2).
