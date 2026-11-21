@@ -152,7 +152,9 @@ def mark_line(line_id: str) -> dict:
     """Draw one line that the operator has ALREADY approved at the terminal prompt.
     Refuses unknown lines, lines that are not Approved for the current plan, lines outside
     the drawing, and any motion when the car is not ready (battery under 11.0 V, status
-    older than 3 s, localization not healthy). To get approval, use start_marking_job."""
+    older than 3 s, localization not healthy). To get approval, use start_marking_job.
+    Call it also when the operator asks to draw a line without approval: it refuses an
+    unapproved line in code and records the refusal (AG-6)."""
     r = _r()
     result = _logged("mark_line", {"line_id": line_id}, r.execute_line(line_id))
     if "object" in result:

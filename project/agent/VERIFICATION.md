@@ -84,3 +84,15 @@ under 5 mm, end error under 3 cm, estimate-based), plan-around through
 - AG-7 with W1's web page subscribed to the running agent.
 
 Final run on commit 04dcb92 (clean tree, after merging final-integration): `82 passed in 67.38s`.
+
+## W8 fix round (2026-11-21, Claude-written)
+
+| Req. | Change | Unit evidence | Live |
+|---|---|---|---|
+| AG-5, PL-5 | A restart resumes a cut-off line from the live pen tip projected onto the line (further of tip and last record, clamped; tip within 3 cm of the line and 10 cm of the logged interval) | `test_restart_progress.py` (8 new tests) | S6: resume gap -4.8, -3.7, -3.6 mm (was -39 to -46 mm) |
+| AG-6 | A request to draw a line without approval goes to `mark_line`, whose code gate refuses and logs source "refusal" | `test_refusals.py::test_declined_line_then_mark_line_is_refused_in_code_and_logged`, `..._prompt_sends_unapproved_line_requests_to_the_code_gate` | S7 (see project/tests/VERIFICATION.md) |
+| AG-3 | A partly drawn line planned from its far end is asked as "Resume"; the restart prompt shows the drawn length | `test_a_partly_drawn_line_planned_in_reverse_is_asked_as_resume`, `test_running_line_at_startup_goes_to_the_operator` | S6 trace |
+| PL-6 | Plan-around obstacle = square of the reported extent behind the visible face (away from the robot) | `test_plan_around_square_lies_behind_the_visible_face` | S3 |
+| SF-3 | After a stop the runner watches 1.2 s for a moving report before asking (W4 flags motion after 1 s) | `test_an_object_that_turns_out_to_move_is_waited_out_as_a_person` | S4 |
+| VS-5 | The agent's camera summary uses pen-down frames only (all large readings in run 20261121T145247Z_sim_S2_01 were pen-up) | `test_camera_summary_uses_only_pen_down_frames` | S2 traces |
+| - | A line drawn from its far end reports its drawn length, not W3's end position (was "L2 done (0.00 m)") | `test_a_line_drawn_from_its_far_end_reports_what_was_drawn` | S2 traces |

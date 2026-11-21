@@ -39,7 +39,7 @@ from .base import Trigger  # noqa: F401  (re-exported for scenarios)
 
 FIXTURES = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "fixtures")
 DT = 0.02                    # integration step, s (gt pose at 50 Hz)
-PEN_TIP = (-0.08, 0.0)       # placeholder pen-tip offset from the axle (TEAM_BRIEF)
+PEN_TIP = (0.1635, 0.0)      # pen tip ahead of the axle, as in cad_offsets.yaml (W8: was the -0.08 placeholder)
 FOOT_R = 0.13                # footprint circle radius used by the checks
 DRAW_V, TRANSIT_V, TURN_W = 0.05, 0.15, 0.8
 SETTLE_M = 0.10              # approach on the line's axis before the pen goes down (PL-3)

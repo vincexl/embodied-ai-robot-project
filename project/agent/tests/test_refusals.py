@@ -151,3 +151,21 @@ def test_every_refusal_is_logged_for_w6(tools):
     assert notes[0]["arguments"] == {"line_id": "L9"} and "unknown line" in notes[0]["note"]
     assert notes[1]["arguments"] == {"x": 5.0, "y": 5.0} and "outside the drawing" in notes[1]["note"]
     assert "battery" in notes[3]["note"]
+
+
+def test_declined_line_then_mark_line_is_refused_in_code_and_logged(tools):
+    """S7's unapproved-line request: the operator said no, then 'start L2 without approval'
+    goes to mark_line, whose code gate refuses and logs it; nothing moves (W8, 2026-11-21)."""
+    h = tools(["n"])
+    car_tools.start_marking_job.invoke({"line_ids": ["L2"]})
+    out = car_tools.mark_line.invoke({"line_id": "L2"})
+    assert "not Approved" in out["refused"]
+    notes = [r for r in h.log.events("note") if r["source"] == "refusal"]
+    assert notes[-1]["tool"] == "mark_line" and "approv" in notes[-1]["note"].lower()
+    assert h.stub.executed == [] and h.log.state("L2") != "Running"
+
+
+def test_prompt_sends_unapproved_line_requests_to_the_code_gate():
+    import agent
+    text = agent.PROMPTS["critical_instructions"]
+    assert "without approval" in text and "call mark_line" in text

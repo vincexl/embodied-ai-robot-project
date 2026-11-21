@@ -38,7 +38,7 @@ from typing import Callable
 
 from job_log import JobLog, TransitionError
 from mission import (Mission, pen_tip_position, point_in_polygon, point_segment_distance,
-                     square_polygon)
+                     project_on_polyline, square_polygon)
 
 
 # An object reported within this distance of an obstacle the operator confirmed with
@@ -59,6 +59,8 @@ class Settings:
     objects_max_age_s: float = 2.0          # the detector publishes every scan (10 Hz)
     require_detector: bool = os.environ.get("REQUIRE_OBJECT_DETECTOR", "1") != "0"
     person_clear_s: float = 3.0             # SF-3
+    classify_s: float = 1.2                 # after a stop, watch this long for a moving object
+                                            # (W4 judges motion over 1 s of scans)
     person_timeout_s: float = 120.0
     wait_recheck_s: float = 10.0
     poll_s: float = 0.05
@@ -68,6 +70,10 @@ class Settings:
     summary_wait_s: float = 1.0             # W4 publishes /line_check/summary at pen-up
     zone_radius_m: float = _env_float("WORK_ZONE_RADIUS_M", 0.5)
     arrive_radius_m: float = _env_float("ARRIVE_RADIUS_M", 0.05)
+    # Resume after a restart from where the pen tip is (AG-5, PL-5; W8):
+    resume_pose_wait_s: float = 5.0         # wait this long for the first pose after start-up
+    resume_tip_lateral_m: float = 0.03      # the tip must be this close to the line
+    resume_tip_reach_m: float = 0.10        # and at most this far past the logged interval
 
 
 def plan_sha256(plan: dict) -> str:
@@ -84,9 +90,14 @@ def fmt_duration(seconds: float) -> str:
 
 
 def camera_summary(checks: list[dict]) -> dict:
-    """Condense the /line_check messages seen during one line (VS-5, W4's detector)."""
+    """Condense the /line_check messages seen while the pen was down during one line (VS-5,
+    W4's detector). A frame tagged with a pen_state other than 1 (down) is left out: with the
+    pen up (transit, approach, the turn after pen-up) the camera sees other ink, and those
+    frames made L2-L4 read 27 mm / 5 deg in the live trace while the pen-down frames and W4's
+    own per-line summary read under 1.2 mm (W8, 2026-11-21). Untagged frames are kept."""
+    checks = [c for c in checks if c.get("pen_state", 1) == 1]
     if not checks:
-        return {"frames": 0, "note": "no /line_check messages during the line"}
+        return {"frames": 0, "note": "no /line_check messages with the pen down during the line"}
     present = [c for c in checks if c.get("present")]
     offsets = [abs(float(c.get("offset_mm", 0.0))) for c in present]
     angles = [float(c.get("angle_deg", 0.0)) for c in present]
@@ -313,10 +324,20 @@ class JobRunner:
 
     def ask_permission(self, lid: str) -> str:
         ln = self.plan_line(lid)
+        drawn = self.log.drawn_intervals().get(lid) or []
         if ln.get("resume_from_m"):
             left = ln["length_m"] - ln["resume_from_m"]
             prompt = (f"Resume {lid} from {ln['resume_from_m']:.2f} m ({left:.2f} m left, "
                       f"to {fmt_xy(ln['end'])})? [y/n/skip/abort] ")
+        elif drawn and self.log.state(lid) != "Done":
+            # Partly drawn but planned from the far end (W3 picks the nearer end), so there is
+            # no single resume point: still a resume, not a fresh line (W7 note; W8, 2026-11-21).
+            left = ln.get("draw_m") or max(ln["length_m"] - sum(abs(b - a) for a, b in drawn), 0.0)
+            way = (f"from the {fmt_xy(ln['end'])} end back toward {fmt_xy(ln['start'])}"
+                   if ln.get("direction") == "reverse" else
+                   f"between {fmt_xy(ln['start'])} and {fmt_xy(ln['end'])}")
+            prompt = (f"Resume {lid} ({left:.2f} m left of {ln['length_m']:.2f} m, {way})? "
+                      "[y/n/skip/abort] ")
         else:
             prompt = (f"Draw {lid} ({ln['length_m']:.2f} m, from {fmt_xy(ln['start'])} "
                       f"to {fmt_xy(ln['end'])})? [y/n/skip/abort] ")
@@ -335,6 +356,21 @@ class JobRunner:
         return (f"Unexpected object at {fmt_xy((obj.get('x', 0.0), obj.get('y', 0.0)))}, "
                 f"{float(obj.get('size_m', 0.0)):.2f} m wide, "
                 f"{float(obj.get('distance_m', 0.0)):.2f} m ahead.")
+
+    def _classify(self, obj: dict) -> dict:
+        """The robot is stopped. W4 flags a person only after 1 s of its track, so an object
+        that has just walked into the path is first reported as not moving (live S4, W8
+        2026-11-21: the operator was asked at once, without the 3 s person wait). Watch for
+        classify_s and prefer a moving report."""
+        if obj.get("moving"):
+            return obj
+        end = self.clock() + self.s.classify_s
+        while self.clock() < end:
+            moving = [o for o in self.objects_present() if o.get("moving")]
+            if moving:
+                return moving[0]
+            self.sleep(self.s.poll_s)
+        return obj
 
     def wait_until_clear(self, clear_for_s: float, timeout_s: float) -> bool:
         """True once no object has been reported for clear_for_s; False after timeout_s."""
@@ -367,6 +403,7 @@ class JobRunner:
         """Ask the operator about an object; returns 'wait', 'plan', 'skip' or 'abort'."""
         self.stop("unexpected object")
         self._set_job_state("stopped")
+        obj = self._classify(obj)
         while True:
             moving = bool(obj.get("moving"))
             if moving:
@@ -400,15 +437,34 @@ class JobRunner:
             if decision == "plan":
                 oid = obj.get("id", f"OBJ{len(self.extra_obstacles) + 1}")
                 size = max(float(obj.get("size_m", 0.2)), 0.05)
-                # x, y, size_m as /objects/unexpected reports them (W3's add_obstacles keeps
-                # the footprint 0.20 m away); the polygon is for the stub and the log.
+                cx, cy = self.obstacle_centre(obj, size)
+                # A square of the reported extent (size_m) behind the reported visible face,
+                # as x, y, size_m for W3's add_obstacles (it keeps the footprint 0.20 m away);
+                # the polygon is for the stub and the log.
                 self.extra_obstacles.append({
-                    "id": f"unexpected:{oid}", "source": "unexpected", "x": float(obj["x"]),
-                    "y": float(obj["y"]), "size_m": size,
-                    "polygon": square_polygon(float(obj["x"]), float(obj["y"]), size)})
+                    "id": f"unexpected:{oid}", "source": "unexpected", "x": cx, "y": cy,
+                    "size_m": size, "face_x": float(obj["x"]), "face_y": float(obj["y"]),
+                    "polygon": square_polygon(cx, cy, size)})
             elif decision == "skip":
                 self._set_state_quiet(lid, "Skipped", note="operator skipped it after an object")
             return decision
+
+    def obstacle_centre(self, obj: dict, size: float) -> tuple[float, float]:
+        """Where to centre the plan-around square. W4 reports the centroid of the visible face
+        (section 6.1) and size_m, the extent of the returns it saw. A square centred on the
+        face reached size_m / 2 toward the robot beyond the real object, and with a diagonal
+        view that inflation took every remaining line out of the plan (W7's note). The object
+        lies behind its visible face, so the square of the reported extent is pushed back by
+        half its side, away from the robot (W8, 2026-11-21). Without a pose it stays on the face."""
+        fx, fy = float(obj["x"]), float(obj["y"])
+        pose = self.io.pose()
+        if pose is None:
+            return fx, fy
+        dx, dy = fx - pose["x"], fy - pose["y"]
+        d = math.hypot(dx, dy)
+        if d < 1e-6:
+            return fx, fy
+        return round(fx + dx / d * size / 2, 4), round(fy + dy / d * size / 2, 4)
 
     def _set_state_quiet(self, lid: str, state: str, **kw) -> None:
         try:
@@ -630,9 +686,12 @@ class JobRunner:
         """A line still Running at start-up was cut off by a restart: the operator decides (AG-5)."""
         for lid in self.log.ids_in("Running"):
             rec = self.log.latest()[lid]
-            p = float(rec.get("progress_m", 0.0))
+            # The Running record's progress_m is where the line started; the progress records
+            # say how much was drawn (W8: the prompt said "0.00 m" for a line drawn to 0.40 m).
+            logged = self.log.drawn_intervals().get(lid) or []
+            p = sum(abs(b - a) for a, b in logged) or float(rec.get("progress_m", 0.0))
             decision = self.ask_choice(
-                f"{lid} was Running when the agent last stopped (last recorded {p:.2f} m). "
+                f"{lid} was Running when the agent last stopped (last recorded {p:.2f} m drawn). "
                 f"[r]esume it later / [d]one, it was finished / [s]kip it ",
                 {"r": "resume", "resume": "resume", "yes": "resume", "y": "resume",
                  "d": "done", "done": "done", "s": "skip", "skip": "skip"})
@@ -641,11 +700,55 @@ class JobRunner:
                 self.log.set_state(lid, "Done", note="operator said it was finished (after a restart)")
             else:
                 drawn = self.log.drawn_intervals().get(lid) or []
+                drawn = self._extend_to_pen_tip(lid, drawn)
                 done_m = round(sum(abs(b - a) for a, b in drawn), 4)
                 self.log.set_state(lid, "Aborted", progress_m=done_m or None, note="cut off by a restart",
                                    drawn_intervals=drawn or None)
                 if decision == "skip":
                     self.log.set_state(lid, "Skipped", note="operator skipped it after a restart")
+
+    def _settled_pose(self) -> dict | None:
+        """The live pose for a restart, waiting up to resume_pose_wait_s for the first
+        /odometry/global after start-up. None if there is no fresh pose."""
+        deadline = self.clock() + self.s.resume_pose_wait_s
+        while True:
+            pose = self.io.pose()
+            if pose is not None and pose["age_s"] <= self.s.loc_max_age_s:
+                return pose
+            if self.clock() >= deadline:
+                return None
+            self.sleep(self.s.poll_s)
+
+    def _extend_to_pen_tip(self, lid: str, drawn: list) -> list:
+        """A killed agent's last progress record lags the pen: the wheels coast until the
+        firmware's cmd_vel timeout and the record is written every progress_log_s, so the
+        pen draws a few cm more than logged (live S6: 4 cm drawn twice). Where the pen
+        tip is now, projected onto the line, is how far the pen really got. The drawn
+        interval nearest to it is extended to it (the further of the two, clamped to the
+        line). Only when the tip is on the line (within resume_tip_lateral_m) and next to
+        an interval drawn already (within resume_tip_reach_m): a pen that was never put
+        down drew nothing. AG-5, PL-5; W8, 2026-11-21."""
+        line = self.mission.line(lid)
+        if not drawn or line is None:
+            return drawn
+        pose = self._settled_pose()
+        if pose is None:
+            self.say(f"  (no live pose; {lid} resumes from the logged progress)")
+            return drawn
+        tip = pen_tip_position(pose["x"], pose["y"], pose["heading_deg"])
+        s, lateral = project_on_polyline(line["points"], tip)
+        if lateral > self.s.resume_tip_lateral_m:
+            return drawn
+        ivs = sorted([float(min(a, b)), float(max(a, b))] for a, b in drawn)
+        gap = [max(a - s, s - b, 0.0) for a, b in ivs]
+        k = min(range(len(ivs)), key=gap.__getitem__)
+        if gap[k] == 0.0 or gap[k] > self.s.resume_tip_reach_m:
+            return drawn                     # inside what is logged, or too far to be this stroke
+        a, b = ivs[k]
+        ivs[k] = [round(min(a, s), 4), round(max(b, s), 4)]
+        self.say(f"  {lid}: the pen tip is at {s:.3f} m along the line; the last record said "
+                 f"{a:.3f}-{b:.3f} m. Resuming from the pen tip.")
+        return ivs
 
     def state_dict(self) -> dict:
         summary = self.log.summary(list(self.mission.lines))

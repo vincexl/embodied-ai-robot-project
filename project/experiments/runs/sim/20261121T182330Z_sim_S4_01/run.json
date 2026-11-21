@@ -1,0 +1,21 @@
+{
+  "run_id": "20261121T182330Z_sim_S4_01",
+  "mode": "sim",
+  "label": "S4_01",
+  "status": "invalid",
+  "started": "2026-11-21T18:23:30.731875+00:00",
+  "ended": null,
+  "git_commit": "",
+  "plan": "paper_test",
+  "plan_sha256": "de63f7dd7c42dfb2459f9b2dd5709c26e6772344396f1daa9b76c74e2ef9a499",
+  "scrap_reason": "stopped by W8 mid-run to change code (development run)",
+  "notes": "W8 development run on intermediate code; not part of the final gate.",
+  "mission_file_sha256": "5eaa436f4055d64fabc23b0b1526e1228c4336ed70afb4ded0593f7339a0549d",
+  "scenario": "S4",
+  "adapter": "live",
+  "requirements": [
+    "SF-3",
+    "SF-4",
+    "PL-2"
+  ]
+}

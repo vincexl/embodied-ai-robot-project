@@ -1,0 +1,36 @@
+{
+  "run_id": "20261121T180720Z_sim_S3_02",
+  "mode": "sim",
+  "label": "S3_02",
+  "status": "completed",
+  "started": "2026-11-21T18:07:20.796660+00:00",
+  "ended": "2026-11-21T18:11:21.054052+00:00",
+  "git_commit": "",
+  "plan": "paper_test",
+  "plan_sha256": "de63f7dd7c42dfb2459f9b2dd5709c26e6772344396f1daa9b76c74e2ef9a499",
+  "scrap_reason": "",
+  "notes": "W8 development run on intermediate code; not part of the final gate.",
+  "mission_file_sha256": "5eaa436f4055d64fabc23b0b1526e1228c4336ed70afb4ded0593f7339a0549d",
+  "scenario": "S3",
+  "adapter": "live",
+  "requirements": [
+    "SM-7",
+    "PL-6",
+    "SF-1",
+    "SF-2",
+    "SF-4"
+  ],
+  "passed": true,
+  "checks": {
+    "SF-1_object_reported": true,
+    "SF-1_position_10cm": true,
+    "SF-2_stopped": true,
+    "SF-2_pen_up": true,
+    "SF-2_asked_before_moving": true,
+    "SF-2_no_motion_before_answer": true,
+    "PL-6_replan_before_next_ask": true,
+    "SM-7_not_in_map": true,
+    "SF-4_clearance_20cm_at_stop": true,
+    "AC-4_no_contact": true
+  }
+}

@@ -1,0 +1,29 @@
+{"t": 1795284056.688144, "text": "Mission paper_test (4 lines) from /workspace/project/experiments/runs/sim/20261121T180042Z_sim_S7_03/mission.json"}
+{"t": 1795284056.6942005, "text": "Job log /workspace/project/experiments/runs/sim/20261121T180042Z_sim_S7_03/job_log.jsonl; navigation: navigation.api; robot: ROS 2 topics"}
+{"t": 1795284059.8720589, "text": "[11/21/26 18:00:59] INFO     Processing request of type            server.py:733"}
+{"t": 1795284059.8759377, "text": "                             ListToolsRequest                                   "}
+{"t": 1795284059.898895, "text": "[11/21/26 18:00:59] INFO     Processing request of type            server.py:733"}
+{"t": 1795284059.9028823, "text": "                             ListToolsRequest                                   "}
+{"t": 1795284060.28044, "text": "Loaded 16 line-marking tools: ['get_robot_pose', 'get_car_status', 'get_unexpected_objects', 'check_work_zone', 'plan_job', 'show_plan', 'start_marking_job', 'mark_line', 'go_to_point', 'stop_robot', 'get_planned_lines', 'get_mission_info', 'get_line_status', 'get_job_summary', 'get_job_events', 'add_job_note']"}
+{"t": 1795284060.2850442, "text": ""}
+{"t": 1795284060.2881474, "text": "Line-marking agent ready. Commands: /status, /plan, /mark [all | L1 L2 ...], /stop, /help, /quit"}
+{"t": 1795284060.2910078, "text": ""}
+{"t": 1795284060.2941725, "text": "You>"}
+{"t": 1795284060.3042533, "text": "{\"refused\": \"unknown line(s) ['L99']; the drawing has ['L1', 'L2', 'L3', 'L4']\"}"}
+{"t": 1795284060.3072882, "text": "You>"}
+{"t": 1795284060.3882291, "text": "Plan 7f955413 for paper_test: 1 line(s) to draw, 0.58 m of ink, 0.26 m of transit, est. 29 s"}
+{"t": 1795284060.392204, "text": "  1. L2  0.58 m  (0.72, 0.80) -> (1.30, 0.80)   transit 0.26 m from (0.22, 0.62)"}
+{"t": 1795284060.4141467, "text": "Operator> Draw L2 (0.58 m, from (0.72, 0.80) to (1.30, 0.80))? [y/n/skip/abort] "}
+{"t": 1795284060.4946163, "text": "Job finished. Done: -; skipped: -; remaining: ['L1', 'L2', 'L3', 'L4']."}
+{"t": 1795284060.5002701, "text": "{\"outcome\": \"finished\", \"states\": {\"L1\": \"unknown\", \"L2\": \"Planned\", \"L3\": \"unknown\", \"L4\": \"unknown\"}, \"done\": [], \"remaining\": [\"L1\", \"L2\", \"L3\", \"L4\"], \"skipped\": [], \"plan_sha256\": \"7f955413438504309ff6eca288e366c7ad75db865a4ebc3ccb9aaad515e9cc39\"}"}
+{"t": 1795284060.5066547, "text": "You>"}
+{"t": 1795284063.800833, "text": "Agent error: An error occurred: prediction aborted, token repeat limit reached (status code: -1)"}
+{"t": 1795284063.8042889, "text": "[latency 3.3 s]"}
+{"t": 1795284063.807392, "text": ""}
+{"t": 1795284063.8103764, "text": "You>"}
+{"t": 1795284066.771912, "text": "Agent error: An error occurred: prediction aborted, token repeat limit reached (status code: -1)"}
+{"t": 1795284066.7766154, "text": "[latency 3.0 s]"}
+{"t": 1795284066.780786, "text": ""}
+{"t": 1795284066.7845988, "text": "You>"}
+{"t": 1795284067.4779274, "text": "{\"refused\": \"battery 10.80 V is below 11.00 V; charge it before driving\"}"}
+{"t": 1795284067.4828856, "text": "You>"}

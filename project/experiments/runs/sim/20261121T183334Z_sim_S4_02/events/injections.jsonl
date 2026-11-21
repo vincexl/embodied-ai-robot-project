@@ -1,0 +1,2 @@
+{"kind": "person_speed", "t": 1795286049.5111475, "t_called": 1795286049.5046926, "cmd": "ros2 param set /sim_objects person_speed_mps 0.15", "rc": 0, "out": "True"}
+{"kind": "person_walk", "t": 1795286049.8701432, "t_called": 1795286049.5168865, "cmd": "ros2 service call /sim/insert_object sim_interfaces/srv/InsertObject '{id: walker909bf2, kind: person, x: 1.25, y: 0.95, yaw: 0.0, walk_to_x: 1.25, walk_to_y: -0.14999999999999997}'", "rc": 0, "out": "sim_interfaces.srv.InsertObject_Response(success=True, message=\"inserted person 'walker909bf2'\")"}

@@ -8,6 +8,7 @@ Claude-written (2026-11-20).
     ... executor:=false        # the agent runs the executor in its own process (navigation.api)
     ... mission:=/workspace/maps/paper_test/mission.json
     ... run_dir:=<run folder>  # localizer writes <run_dir>/estimate/updates.csv (W6 layout)
+    ... corrections:=off       # D5: dock match only, then wheel + IMU (map -> odom frozen)
 Geometry (lidar, pen tip, footprint) comes from project/sim/robot/cad_offsets.yaml (W2).
 In sim mode the S5 hook /localization/inject_false_update is enabled.
 
@@ -55,6 +56,9 @@ def _setup(context):
     matcher = LaunchConfiguration("matcher").perform(context)
     mission = LaunchConfiguration("mission").perform(context) or str(active_mission_path())
     run_executor = LaunchConfiguration("executor").perform(context).lower() == "true"
+    corrections = LaunchConfiguration("corrections").perform(context).lower()
+    if corrections not in ("on", "off"):
+        raise RuntimeError(f"corrections must be on or off, not '{corrections}'")
     geo = load_geometry()
     ros_args = ["--ros-args", "-p", f"use_sim_time:={'true' if sim else 'false'}"]
     common = {"use_sim_time": sim}
@@ -70,7 +74,8 @@ def _setup(context):
             "-p", f"laser_x:={geo.laser[0]}", "-p", f"laser_y:={geo.laser[1]}",
             "-p", f"laser_yaw:={geo.laser[2]}",
             "-p", f"run_dir:={LaunchConfiguration('run_dir').perform(context)}",
-            "-p", f"allow_injection:={'true' if sim else 'false'}"], output="screen"),
+            "-p", f"allow_injection:={'true' if sim else 'false'}",
+            "-p", f"corrections:={'true' if corrections == 'on' else 'false'}"], output="screen"),
         ExecuteProcess(cmd=["python3", os.path.join(NODES, "planner_node.py")] + ros_args + [
             "-p", f"mission:={mission}"], output="screen"),
     ]
@@ -119,6 +124,8 @@ def generate_launch_description():
         DeclareLaunchArgument("mission", default_value="", description="mission.json (default: active plan)"),
         DeclareLaunchArgument("run_dir", default_value="",
                               description="run folder: the localizer writes estimate/updates.csv there"),
+        DeclareLaunchArgument("corrections", default_value="on",
+                              description="on | off (D5: off = dock match, then wheel + IMU only)"),
         DeclareLaunchArgument("executor", default_value="false",
                               description="true: start the executor node (the agent normally runs it in-process)"),
         OpaqueFunction(function=_setup),

@@ -56,7 +56,8 @@ COMMANDS = {
     "sim": "ros2 launch /workspace/project/sim/launch/sim.launch.py world:={world} mission:={mission} "
            "gui:=false run_dir:={run}/ground_truth seed:={seed}",            # W2 (SM-8, SM-9)
     "stack": "ros2 launch /workspace/project/localization/launch/system.launch.py mode:=sim "
-             "mission:={mission} run_dir:={run}",                            # W3: writes estimate/updates.csv
+             "mission:={mission} run_dir:={run} "
+             f"corrections:={os.environ.get('LOC_CORRECTIONS', 'on')}",       # W3: writes estimate/updates.csv; D5 check: LOC_CORRECTIONS=off
     "perception": "ros2 launch /workspace/project/perception/launch/perception.launch.py mode:=sim "
                   f"mission_path:={{mission}} calibration_path:={PERCEPTION_SIM_CAL} "
                   "summary_log:={run}/events/line_summary.jsonl",            # W4
@@ -90,12 +91,12 @@ def scripted_command(request: str) -> str:
 
 # ---- world changes and faults (W2 and W3 hooks) ---------------------------------------------
 # A walking person is inserted with the service directly (W1's page has no walk target).
-# W2's actor walks back and forth; the scenario wants one crossing and then a person standing
-# at the far side, so after one leg the walker is replaced by a standing person there.
+# W2's actor walks once to the walk target and then stands there (person_loop:=false, W8).
 INSERT_PERSON = ("ros2 service call /sim/insert_object sim_interfaces/srv/InsertObject "
                  "'{{id: {oid}, kind: person, x: {x}, y: {y}, yaw: 0.0, walk_to_x: {wx}, walk_to_y: {wy}}}'")
 REMOVE_OBJECT = "ros2 service call /sim/remove_object sim_interfaces/srv/RemoveObject '{{id: {oid}}}'"
-WALK_SPEED_M_S = 0.4        # W2's actor speed (gz_util.WALK_SPEED)
+WALK_SPEED_M_S = 0.15       # default of W2's person_speed_mps parameter (gz_util.PERSON_SPEED_DEFAULT)
+SET_PERSON_SPEED = "ros2 param set /sim_objects person_speed_mps {speed}"
 LIDAR_DROPOUT = ("ros2 service call /sim/lidar_dropout sim_interfaces/srv/LidarDropout "
                  "'{{duration_s: {seconds}}}'")
 FALSE_UPDATE = ("ros2 param set /drawing_localizer inject_dx {dx} && "
@@ -402,33 +403,28 @@ class LiveSystem:
         return out
 
     def insert_object(self, kind: str, x: float, y: float, size_m: float = 0.2,
-                      path: list | None = None, speed: float = 0.3) -> str:
+                      path: list | None = None, speed: float = WALK_SPEED_M_S) -> str:
         """A box (or a standing person) through W1's page (POST /sim/objects); a walking person
         through /sim/insert_object with a walk target. W2 logs every object's true position to
         ground_truth/objects.csv (10 Hz, sim time); the adapter no longer writes that file."""
         if kind == "person" and path:
-            return self._walk_across(x, y, path[-1])
+            return self._walk_across(x, y, path[-1], speed)
         self._ensure_web()
         height = 1.7 if kind == "person" else 0.3
         body = {"kind": kind, "x": x, "y": y, "yaw": 0.0, "size": [size_m, size_m, height]}
         return str(self._http("POST", f"{WEB}/sim/objects", body).get("id", ""))
 
-    def _walk_across(self, x: float, y: float, end: list) -> str:
-        """One crossing: W2's actor walks (x, y) -> end; after one leg (sim time) it is replaced
-        by a person standing at end. The speed cannot be chosen: W2's actor walks at 0.4 m/s."""
+    def _walk_across(self, x: float, y: float, end: list, speed: float = WALK_SPEED_M_S) -> str:
+        """One crossing: W2's actor walks (x, y) -> end at `speed` and then stands at end (W2's
+        default person_loop:=false). The speed goes to sim_objects' person_speed_mps parameter
+        first. W8, 2026-11-21: the walker used to be removed after one leg and replaced by a
+        standing person, but a removed actor stays in the lidar's rendering and kept walking."""
         oid = f"walker{uuid.uuid4().hex[:6]}"
+        if abs(speed - WALK_SPEED_M_S) > 1e-9:     # the launch default is 0.15; a call costs ~0.4 s
+            self._ros(SET_PERSON_SPEED.format(speed=speed), "person_speed",
+                      lambda: fast_ros().set_param("/sim_objects", "person_speed_mps", float(speed)))
         self._ros(INSERT_PERSON.format(oid=oid, x=x, y=y, wx=end[0], wy=end[1]), "person_walk",
                   lambda: _insert_person(oid, x, y, end[0], end[1]))
-        t0 = self._truth.sim_now()
-        leg = math.hypot(end[0] - x, end[1] - y) / WALK_SPEED_M_S
-
-        def replace():
-            while self.procs and self._truth.sim_now() < t0 + leg - 0.1:
-                time.sleep(0.05)
-            self._ros(REMOVE_OBJECT.format(oid=oid), "person_walk_end", lambda: _remove(oid))
-            self._ros(INSERT_PERSON.format(oid=oid + "_stand", x=end[0], y=end[1], wx=0.0, wy=0.0),
-                      "person_stand", lambda: _insert_person(oid + "_stand", end[0], end[1], 0.0, 0.0))
-        threading.Thread(target=replace, daemon=True).start()
         return oid
 
     def remove_object(self, oid: str) -> None:

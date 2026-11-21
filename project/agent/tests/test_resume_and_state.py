@@ -22,7 +22,7 @@ def test_running_line_at_startup_goes_to_the_operator(harness):
     h.log.set_state("L1", "Running", progress_m=0.45)   # the process died here
     fresh = h.make_runner()
     fresh.resolve_running_lines()
-    assert h.op.prompts[1].startswith("L1 was Running when the agent last stopped (last recorded 0.45 m)")
+    assert h.op.prompts[1].startswith("L1 was Running when the agent last stopped (last recorded 0.45 m drawn)")
     assert h.log.state("L1") == "Aborted"
     assert h.log.events("startup")[0]["decision"] == "resume"
     fresh.make_plan()
@@ -117,3 +117,18 @@ def test_show_plan_reports_next_line(harness):
     h.runner.run_job()
     out = car_tools.show_plan.invoke({})
     assert out["next_line"] == "L4" and "L1" not in out["remaining_in_plan"]
+
+
+def test_camera_summary_uses_only_pen_down_frames():
+    """Live trace 2026-11-21: L2-L4 read max 27 mm / mean 5 deg because frames from the
+    transit and the turn after pen-up (pen up, other ink in view) were averaged in (W8)."""
+    from job_runner import camera_summary
+    frames = [{"present": True, "offset_mm": 0.3, "angle_deg": 0.1, "pen_state": 1},
+              {"present": True, "offset_mm": -0.5, "angle_deg": -0.1, "pen_state": 1},
+              {"present": False, "offset_mm": None, "angle_deg": None, "pen_state": 1},
+              {"present": True, "offset_mm": 26.9, "angle_deg": 12.0, "pen_state": 0},
+              {"present": True, "offset_mm": 20.0, "angle_deg": 8.0, "pen_state": 2}]
+    s = camera_summary(frames)
+    assert s["frames"] == 3 and s["max_abs_offset_mm"] == 0.5 and s["mean_angle_deg"] == 0.0
+    assert camera_summary([{"present": True, "offset_mm": 1.0, "angle_deg": 0.0}])["frames"] == 1
+    assert camera_summary(frames[3:])["frames"] == 0

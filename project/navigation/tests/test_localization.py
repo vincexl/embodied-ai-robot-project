@@ -154,3 +154,46 @@ def test_default_geometry_is_the_cad_table():
         pytest.skip("cad_offsets.yaml not in this checkout")
     g = load_geometry()
     assert g.laser[0] == 0.0731 and g.pen == (0.1635, 0.0) and len(g.footprint) == 8
+
+
+# ── D5 (W8, 2026-11-21): corrections off = dock match, then wheel + IMU only ──
+from navigation.localizer import LocalizerParams  # noqa: E402
+
+
+def _off_localizer():
+    loc = GlobalLocalizer(segments_array([((0, 0), (1, 0))]), LocalizerParams(corrections=False))
+    loc.set_pose((1.0, 1.0, 0.0), (0.0, 0.0, 0.0), 10.0, sigma_xy=0.004)   # the dock match
+    return loc
+
+
+def test_corrections_off_fuses_nothing_after_the_dock_match():
+    loc = _off_localizer()
+    d = loc.fuse((1.03, 1.0, 0.0), np.eye(3) * 1e-6, True, "", (0.0, 0.0, 0.0), 10.1)
+    assert not d["accepted"] and d["reason"] == "corrections off"
+    assert loc.x == (1.0, 1.0, 0.0) and loc.n_rejected == 0 and loc.n_accepted == 0
+    assert loc.state == "ok"                      # never "lost" from refused fixes
+
+
+def test_corrections_off_pose_is_the_dock_match_composed_with_odometry():
+    loc = _off_localizer()
+    (x, y, th), P = loc.global_pose((0.5, 0.0, math.radians(90)), t=12.0)
+    assert (round(x, 6), round(y, 6)) == (1.5, 1.0) and abs(th - math.radians(90)) < 1e-9
+    assert loc.map_to_odom() == (1.0, 1.0, 0.0)  # frozen
+    assert math.isclose(math.sqrt(P[0, 0]), 0.004, rel_tol=1e-6)   # the dock match's sigma
+
+
+def test_corrections_off_health_is_ok_and_says_so():
+    loc = _off_localizer()
+    loc.global_pose((2.0, 0.0, 0.0), t=30.0)     # 2 m driven, odometry still flowing
+    h = loc.health(30.2)
+    assert h["state"] == "ok" and h["corrections"] == "off"
+    assert abs(h["last_update_age_s"] - 0.2) < 1e-6 and abs(h["last_lidar_fix_age_s"] - 20.2) < 1e-6
+    assert h["sigma_xy_m"] < 0.01                 # the executor's LC-5 gate still accepts it
+    assert h["sigma_xy_dead_reckoning_m"] > 0.03  # 2 % of 2 m: reported, not hidden
+    assert loc.health(31.5)["state"] == "stale"  # odometry silent for over 1 s: LC-4 still applies
+
+
+def test_corrections_on_is_the_default():
+    loc = GlobalLocalizer(segments_array([((0, 0), (1, 0))]))
+    loc.set_pose((1.0, 1.0, 0.0), (0.0, 0.0, 0.0), 10.0)
+    assert loc.health(10.1)["corrections"] == "on" and "sigma_xy_dead_reckoning_m" not in loc.health(10.1)

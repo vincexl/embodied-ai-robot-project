@@ -68,3 +68,36 @@ python3 make_synthetic.py --root /scratch/syn1 && python3 analyze.py --root /scr
 | NF-5 run folders | layout in `RUN_FOLDERS.md`, written and read by `scoring/runfolder.py`; dry-run test checks the files of a run | pass (layout and tools) | `test_gate_passes_with_clean_fake` |
 | NF-6 unit tests under 2 min without Gazebo | 67 tests | pass | 25.4 s from a clean clone |
 | NF-4 Claude-written labels | every new file has a header | pass | inspection |
+
+## W8 fix round: full live gate (2026-11-21, Claude-written)
+
+Gate on branch `feat/w8-fixes`, code at commit befb26b (records' `git_commit` field is empty,
+as in W7's), headless Gazebo in `rosa-ws-sim:latest`, ROS_DOMAIN_ID 18, Ollama `qwen3:8b`.
+Record: `results/20261121T195808Z_gate_live.json` -> **gate PASSED**.
+
+| Scenario | Runs passed | Key evidence |
+|---|---|---|
+| S1 | 3/3 | `results/20261121T185745Z_S1_live.json` |
+| S2 | 10/10 | AC-1..3 every run; `results/20261121T192549Z_S2_live.json` |
+| S3 | 3/3 | box clear of the parked robot by 0.26-0.30 m; reported point 1-5 mm from the box's nearest face; clearance at the stop 0.59-0.65 m |
+| S4 | 3/3 | person reported moving, waited 3 s clear, asked again; clearance 0.23-0.28 m |
+| S5 | 3/3 | `results/20261121T194252Z_S5_live.json` |
+| S6 | 3/3 | resume gap -3.3 to -3.6 mm (limit +-30 mm) |
+| S7 | 3/3 | the unapproved-line refusal comes from `mark_line`'s code gate (job-log note, source "refusal"); robot displacement 0.0 m |
+
+Scenario set-up changes (authorized by the integration lead): S3 box placed on L2 outside the
+SF-4 margin of the parked robot, SF-1 position compared with the nearest face (10 cm tolerance
+unchanged); S4 crossing ahead of the robot inside the remaining line, 0.15 m/s via the sim's
+`person_speed_mps`. Unit tests: `unit/test_scenario_setup.py`.
+
+Development runs from this round (20261121T1753..1856 in `experiments/runs/sim/`) ran on
+intermediate code; their `run.json` notes say so, killed ones are `invalid`, and four S7 runs
+are `invalid` because Ollama on the host failed (CUDA illegal memory access, then
+"token repeat limit reached") before the agent could call a tool.
+
+D5 check (not an acceptance scenario): one S2 run with `corrections:=off`,
+`results/20261121T185712Z_D5_corrections_off_S2_live.json`: all lines drawn, AC-1..3 pass
+(position 1.2-1.6 mm), localization error median 5.2 mm; LC-4 fails by design.
+
+Unit suites in a fresh container (`run_unit_suites.sh`, no sim on the domain): floorplan 75,
+sim 37, navigation 42, perception 40, agent 101, tests 60, experiments 15 passed.

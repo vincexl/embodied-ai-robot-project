@@ -1,0 +1,1 @@
+{"t": 1795284730.3585033, "http": "POST http://localhost:8080/sim/objects", "body": {"kind": "box", "x": 0.7803512232992381, "y": 0.8, "yaw": 0.0, "size": [0.2, 0.2, 0.3]}, "reply": {"ok": true, "id": "obj3", "kind": "box", "x": 0.7803512232992381, "y": 0.8, "yaw": 0.0, "size": [0.2, 0.2, 0.3], "message": "inserted box 'obj3'"}}

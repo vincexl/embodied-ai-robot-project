@@ -18,7 +18,10 @@ Service types: W1's InsertObject/RemoveObject (contract 6.1: id, kind, x, y, yaw
 size_y, size_z, walk_to_x, walk_to_y; reply success, message), package sim_interfaces.
 Objects are never added to the map or mission (they are "unexpected"). A box is a static
 model; a standing person is a static model with two legs, torso and head; a walking person
-is a Gazebo actor looping between (x, y) and (walk_to_x, walk_to_y) at 0.4 m/s. Its logged
+is a Gazebo actor walking from (x, y) to (walk_to_x, walk_to_y) once and then standing there
+(parameter person_loop:=true: back and forth, the earlier behaviour) at the ROS parameter
+person_speed_mps (default 0.15 m/s, S4's walking speed; W8 2026-11-21; it was a fixed
+0.4 m/s, and the frozen InsertObject.srv has no speed field). Its logged
 position comes from the same script Gazebo plays (gz_util.walk_position), started at the
 sim time the insert call returned (Gazebo starts it up to ~0.3 s earlier).
 """
@@ -37,7 +40,7 @@ from rclpy.node import Node
 from rclpy.qos import DurabilityPolicy, QoSProfile
 from std_msgs.msg import String
 
-from gz_util import (VALID_ID, WALK_SPEED, box_sdf, remove_entity, spawn_sdf,
+from gz_util import (PERSON_SPEED_DEFAULT, VALID_ID, box_sdf, valid_speed, remove_entity, spawn_sdf,
                      standing_person_sdf, walk_position, walking_person_sdf)
 
 DEFAULT_BOX = (0.2, 0.2, 0.3)
@@ -58,6 +61,9 @@ class ObjectsNode(Node):
         super().__init__("sim_objects")
         self.declare_parameter("world", "default")
         self.declare_parameter("run_dir", "/tmp/sim_run")
+        self.declare_parameter("person_speed_mps", PERSON_SPEED_DEFAULT)
+        # false (default): a walking person crosses once and then stands at walk_to (W8)
+        self.declare_parameter("person_loop", False)
         self.world = str(self.get_parameter("world").value)
         run_dir = str(self.get_parameter("run_dir").value)
         os.makedirs(run_dir, exist_ok=True)
@@ -81,6 +87,10 @@ class ObjectsNode(Node):
         self.create_service(RemoveObject, "/sim/remove_object", self.on_remove)
         self.publish()
         self.get_logger().info(f"Object services ready for world '{self.world}'")
+
+    def person_speed(self) -> float:
+        """Walking speed for the next actor, read at insert time so `ros2 param set` works."""
+        return valid_speed(float(self.get_parameter("person_speed_mps").value))
 
     def new_id(self, kind: str) -> str:
         while True:
@@ -119,14 +129,18 @@ class ObjectsNode(Node):
         else:
             obj["walk_to"] = [req.walk_to_x, req.walk_to_y]
             obj["path"] = [[req.x, req.y], [req.walk_to_x, req.walk_to_y]]
-            obj["speed"] = WALK_SPEED
-            sdf, gz_kind = walking_person_sdf(obj_id, req.x, req.y, req.walk_to_x, req.walk_to_y), "ACTOR"
+            speed = self.person_speed()
+            obj["speed"] = speed
+            obj["t_inserted"] = self.now()      # the script starts here (delay_start), see gz_util
+            obj["loop"] = bool(self.get_parameter("person_loop").value)
+            sdf, gz_kind = walking_person_sdf(obj_id, req.x, req.y, req.walk_to_x, req.walk_to_y,
+                                              speed, obj["t_inserted"], obj["loop"]), "ACTOR"
         ok, text = spawn_sdf(self.world, [sdf])
         if not ok:
             res.message = f"Gazebo refused to create '{obj_id}': {text[:200]}"
             return res
         obj["gz_kind"] = gz_kind
-        obj["t_inserted"] = self.now()
+        obj.setdefault("t_inserted", self.now())
         self.objects[obj_id] = obj
         self.write_log("insert", obj)
         self.publish()
@@ -161,7 +175,7 @@ class ObjectsNode(Node):
         if obj["path"] is None:
             return obj["x"], obj["y"]
         (x0, y0), (x1, y1) = obj["path"]
-        return walk_position(t - obj["t_inserted"], x0, y0, x1, y1, obj["speed"])
+        return walk_position(t - obj["t_inserted"], x0, y0, x1, y1, obj["speed"], obj.get("loop", True))
 
     def log_truth(self) -> None:
         """10 Hz: the true position of every object now in the world."""

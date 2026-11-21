@@ -1,0 +1,21 @@
+{"ts": "2026-11-21T18:31:26.730934+00:00", "kind": "plan", "plan_sha256": "042043c7f19838afacc34b6f8250f1b3468a4a93e28f470a8c090b597054b05f", "mission_sha256": "de63f7dd7c42dfb2459f9b2dd5709c26e6772344396f1daa9b76c74e2ef9a499", "order": ["L1"], "unplannable": [], "extra_obstacles": []}
+{"ts": "2026-11-21T18:31:26.742722+00:00", "kind": "state", "line_id": "L1", "outcome": "Planned", "progress_m": 0.0, "note": "", "plan_sha256": "042043c7f19838afacc34b6f8250f1b3468a4a93e28f470a8c090b597054b05f"}
+{"ts": "2026-11-21T18:31:26.810191+00:00", "kind": "answer", "line_id": "L1", "prompt": "Draw L1 (0.58 m, from (0.72, 0.45) to (1.30, 0.45))? [y/n/skip/abort]", "answer": "y", "plan_sha256": "042043c7f19838afacc34b6f8250f1b3468a4a93e28f470a8c090b597054b05f"}
+{"ts": "2026-11-21T18:31:26.820110+00:00", "kind": "state", "line_id": "L1", "outcome": "Approved", "progress_m": 0.0, "note": "operator answered y", "plan_sha256": "042043c7f19838afacc34b6f8250f1b3468a4a93e28f470a8c090b597054b05f"}
+{"ts": "2026-11-21T18:31:26.855544+00:00", "kind": "state", "line_id": "L1", "outcome": "Running", "progress_m": 0.0, "note": "", "plan_sha256": "042043c7f19838afacc34b6f8250f1b3468a4a93e28f470a8c090b597054b05f"}
+{"ts": "2026-11-21T18:31:41.461449+00:00", "kind": "progress", "line_id": "L1", "drawn_intervals": [[0.0, 0.002]]}
+{"ts": "2026-11-21T18:31:41.728518+00:00", "kind": "progress", "line_id": "L1", "drawn_intervals": [[0.0, 0.0132]]}
+{"ts": "2026-11-21T18:31:41.983978+00:00", "kind": "progress", "line_id": "L1", "drawn_intervals": [[0.0, 0.0268]]}
+{"ts": "2026-11-21T18:31:42.249840+00:00", "kind": "progress", "line_id": "L1", "drawn_intervals": [[0.0, 0.039]]}
+{"ts": "2026-11-21T18:31:42.507543+00:00", "kind": "progress", "line_id": "L1", "drawn_intervals": [[0.0, 0.0524]]}
+{"ts": "2026-11-21T18:31:42.775292+00:00", "kind": "progress", "line_id": "L1", "drawn_intervals": [[0.0, 0.0677]]}
+{"ts": "2026-11-21T18:31:43.033007+00:00", "kind": "progress", "line_id": "L1", "drawn_intervals": [[0.0, 0.0747]]}
+{"ts": "2026-11-21T18:31:43.290733+00:00", "kind": "progress", "line_id": "L1", "drawn_intervals": [[0.0, 0.0798]]}
+{"ts": "2026-11-21T18:31:43.553925+00:00", "kind": "progress", "line_id": "L1", "drawn_intervals": [[0.0, 0.0926]]}
+{"ts": "2026-11-21T18:31:43.811357+00:00", "kind": "progress", "line_id": "L1", "drawn_intervals": [[0.0, 0.1044]]}
+{"ts": "2026-11-21T18:31:44.067487+00:00", "kind": "progress", "line_id": "L1", "drawn_intervals": [[0.0, 0.1179]]}
+{"ts": "2026-11-21T18:31:44.325721+00:00", "kind": "progress", "line_id": "L1", "drawn_intervals": [[0.0, 0.1249]]}
+{"ts": "2026-11-21T18:31:44.597497+00:00", "kind": "progress", "line_id": "L1", "drawn_intervals": [[0.0, 0.1391]]}
+{"ts": "2026-11-21T18:31:44.855449+00:00", "kind": "progress", "line_id": "L1", "drawn_intervals": [[0.0, 0.1525]]}
+{"ts": "2026-11-21T18:31:44.988948+00:00", "kind": "state", "line_id": "L1", "outcome": "Aborted", "progress_m": 0.152, "note": "unexpected object; safety stop: stop requested by agent", "plan_sha256": "042043c7f19838afacc34b6f8250f1b3468a4a93e28f470a8c090b597054b05f", "accuracy": {"camera": {"frames": 32, "present_fraction": 0.281, "mean_abs_offset_mm": 0.25, "max_abs_offset_mm": 0.61, "mean_angle_deg": -0.81}, "line_check_summary": {"source": "downward_camera", "line_id": "L1", "start_stamp": 27.444, "end_stamp": 30.78, "travel_m": 0.1543, "frames": 32, "frames_present": 9, "present_fraction": 0.281, "max_missing_m": 0.0052, "missing_alarm": false, "offset_mm_mean": 0.22, "offset_mm_median": 0.15, "offset_mm_std": 0.24, "offset_mm_max_abs": 0.61, "angle_deg_mean": -0.814, "straightness_mm": 0.05, "straightness_rms_mm": 0.03, "measured_length_m": 0.0408}}, "drawn_intervals": [[0.0, 0.1525]], "abort_code": "safety_stop"}
+{"ts": "2026-11-21T18:31:56.028964+00:00", "kind": "object", "line_id": "L1", "object": {"id": "U1", "x": 1.15, "y": 0.753, "size_m": 0.168, "moving": true, "distance_m": 0.312}, "decision": "wait", "note": "moving"}

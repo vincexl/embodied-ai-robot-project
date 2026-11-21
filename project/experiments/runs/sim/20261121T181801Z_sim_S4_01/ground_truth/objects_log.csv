@@ -1,0 +1,4 @@
+t,t_wall,action,id,kind,x,y,yaw,sx,sy,sz,walk_to_x,walk_to_y
+30.822,1795285116.505,insert,walkerfdcda4,person,1.2500,1.0500,0.0000,,,,1.25,-0.14999999999999997
+38.338,1795285124.630,remove,walkerfdcda4,person,1.2500,1.0500,0.0000,,,,1.25,-0.14999999999999997
+38.604,1795285124.978,insert,walkerfdcda4_stand,person,1.2500,-0.1500,0.0000,,,,,

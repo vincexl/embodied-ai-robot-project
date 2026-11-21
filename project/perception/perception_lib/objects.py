@@ -11,7 +11,8 @@ Claude-written (2026-11-20). One call per lidar scan:
 4. Clusters are tracked from scan to scan by nearest centroid. A track seen in
    `confirm_scans` consecutive scans is an unexpected object; inside the 20 cm
    safety margin, `margin_confirm_scans` scans are enough (SF-4).
-5. A track whose centroid moves faster than `moving_speed_mps` is a person (SF-3).
+5. A track whose centroid moves faster than `moving_speed_mps` over a full window of
+   `moving_window_scans` scans is a person (SF-3).
 6. Only objects in the planned path corridor ahead (footprint + 20 cm, up to
    0.6 m beyond the front) or inside the safety margin anywhere are reported.
 7. The stop request is on while anything is reported, for `clear_hold_s` after
@@ -44,8 +45,14 @@ class DetectorConfig:
     confirm_scans: int = 3             # SF-1
     margin_confirm_scans: int = 1      # SF-4: inside the margin, stop on the first scan
     max_missed_scans: int = 3          # a confirmed track survives short dropouts
-    moving_speed_mps: float = 0.15     # centroid speed that makes a track a person
-    moving_window_scans: int = 3
+    # A person: the centroid moves faster than moving_speed_mps, judged over a full window of
+    # moving_window_scans scans (1 s). W8, 2026-11-21: it was 0.15 m/s over 3 scans (0.2 s),
+    # so a 3 cm shift of a static box's visible-face centroid while the robot drove past it
+    # latched the box as a person in live S3 (replay of run 20261121T180720Z_sim_S3_02), and
+    # S4's person walks at 0.15 m/s, the old threshold itself. Over 1 s the box's centroid
+    # moved < 8 cm in the replays; the walking person moves 15 cm.
+    moving_speed_mps: float = 0.08
+    moving_window_scans: int = 10
     # While the robot turns faster than this, a static object's centroid seems to move (the
     # scan is not de-skewed and the pose lags the sweep): in sim a box was latched as a person
     # at a 0.6 rad/s turn. Centroid speeds are not judged then (W7, 2026-11-21).
@@ -212,7 +219,7 @@ class UnexpectedObjectDetector:
         if track.hits >= needed:
             track.confirmed = True
         hist = list(track.history)[-cfg.moving_window_scans:]
-        if len(hist) >= 2:
+        if len(hist) >= max(cfg.moving_window_scans, 2):      # a full window, not 2 noisy scans
             dt = hist[-1][0] - hist[0][0]
             if dt > 1e-3:
                 speed = float(np.hypot(*(hist[-1][1] - hist[0][1]))) / dt
