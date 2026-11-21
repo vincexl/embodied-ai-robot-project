@@ -178,8 +178,13 @@ def walk_position(t: float, x0: float, y0: float, x1: float, y1: float,
 
 
 def walking_person_sdf(name: str, x0: float, y0: float, x1: float, y1: float,
-                       speed: float = WALK_SPEED) -> str:
-    """A Gazebo actor walking back and forth between two points (looping script)."""
+                       speed: float = WALK_SPEED, start_s: float = 0.0) -> str:
+    """A Gazebo actor walking back and forth between two points (looping script).
+
+    Gazebo plays an actor's script on the world's sim time, not from the moment the actor is
+    created: an actor spawned at sim time 30.8 s started 13 s into its 17.6 s loop, walking the
+    other way from where objects.csv said (live S4, W8 2026-11-21). delay_start = start_s (the
+    sim time of the insert) makes the script start at the insert, as walk_position assumes."""
     wps = walk_waypoints(x0, y0, x1, y1, speed)
     waypoints = "".join(f"<waypoint><time>{t:.2f}</time><pose>{px:.4f} {py:.4f} 1.0 0 0 {yaw:.4f}</pose></waypoint>"
                         for t, px, py, yaw in wps)
@@ -188,7 +193,7 @@ def walking_person_sdf(name: str, x0: float, y0: float, x1: float, y1: float,
             f"<skin><filename>file://{mesh}</filename><scale>1.0</scale></skin>"
             f"<animation name='walking'><filename>file://{mesh}</filename>"
             f"<interpolate_x>true</interpolate_x></animation>"
-            f"<script><loop>true</loop><delay_start>0</delay_start><auto_start>true</auto_start>"
+            f"<script><loop>true</loop><delay_start>{max(start_s, 0.0):.3f}</delay_start><auto_start>true</auto_start>"
             f"<trajectory id='0' type='walking'>{waypoints}</trajectory></script></actor></sdf>")
 
 

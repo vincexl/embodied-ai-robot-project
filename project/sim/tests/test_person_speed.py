@@ -33,4 +33,10 @@ def test_walk_takes_distance_over_speed():
 
 def test_actor_script_uses_the_given_speed():
     sdf = walking_person_sdf("p1", 0.0, 0.0, 1.2, 0.0, 0.15)
-    assert "<time>8.00</time>" in sdf
+    assert "<time>8.00</time>" in sdf and "<delay_start>0.000</delay_start>" in sdf
+
+
+def test_actor_script_starts_at_the_insert_time():
+    """Gazebo runs the script on world sim time; delay_start puts its start at the insert."""
+    sdf = walking_person_sdf("p1", 0.0, 0.0, 1.2, 0.0, 0.15, start_s=30.782)
+    assert "<delay_start>30.782</delay_start>" in sdf

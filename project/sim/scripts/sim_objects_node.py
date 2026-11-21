@@ -128,14 +128,15 @@ class ObjectsNode(Node):
             obj["path"] = [[req.x, req.y], [req.walk_to_x, req.walk_to_y]]
             speed = self.person_speed()
             obj["speed"] = speed
+            obj["t_inserted"] = self.now()      # the script starts here (delay_start), see gz_util
             sdf, gz_kind = walking_person_sdf(obj_id, req.x, req.y, req.walk_to_x, req.walk_to_y,
-                                              speed), "ACTOR"
+                                              speed, obj["t_inserted"]), "ACTOR"
         ok, text = spawn_sdf(self.world, [sdf])
         if not ok:
             res.message = f"Gazebo refused to create '{obj_id}': {text[:200]}"
             return res
         obj["gz_kind"] = gz_kind
-        obj["t_inserted"] = self.now()
+        obj.setdefault("t_inserted", self.now())
         self.objects[obj_id] = obj
         self.write_log("insert", obj)
         self.publish()
