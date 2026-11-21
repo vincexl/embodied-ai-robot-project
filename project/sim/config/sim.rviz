@@ -1,0 +1,79 @@
+# RViz layout for the simulation (SM-1). Claude-written, 2026-11-20.
+# Fixed frame "map" needs the localizer (map -> odom); without it, switch to "odom".
+Panels:
+  - Class: rviz_common/Displays
+    Name: Displays
+Visualization Manager:
+  Class: ""
+  Global Options:
+    Background Color: 48; 48; 48
+    Fixed Frame: map
+    Frame Rate: 15
+  Displays:
+    - Class: rviz_default_plugins/Grid
+      Name: Grid
+      Enabled: true
+      Cell Size: 0.1
+      Plane Cell Count: 40
+      Value: true
+    - Class: rviz_default_plugins/RobotModel
+      Name: RobotModel
+      Enabled: true
+      Description Source: Topic
+      Description Topic:
+        Value: /robot_description
+      Value: true
+    - Class: rviz_default_plugins/TF
+      Name: TF
+      Enabled: true
+      Show Names: false
+      Marker Scale: 0.2
+      Value: true
+    - Class: rviz_default_plugins/LaserScan
+      Name: Scan
+      Enabled: true
+      Topic:
+        Value: /scan
+        Reliability Policy: Best Effort
+      Size (m): 0.01
+      Color Transformer: FlatColor
+      Color: 255; 60; 60
+      Value: true
+    - Class: rviz_default_plugins/MarkerArray
+      Name: PenTrace
+      Enabled: true
+      Topic:
+        Value: /sim/pen_trace
+      Value: true
+    - Class: rviz_default_plugins/MarkerArray
+      Name: JobPlan
+      Enabled: true
+      Topic:
+        Value: /job/plan
+      Value: true
+    - Class: rviz_default_plugins/Odometry
+      Name: Localized
+      Enabled: true
+      Topic:
+        Value: /odometry/global
+      Keep: 1
+      Value: true
+    - Class: rviz_default_plugins/Image
+      Name: DownCamera
+      Enabled: true
+      Topic:
+        Value: /camera/down/image
+        Reliability Policy: Best Effort
+      Value: true
+  Tools:
+    - Class: rviz_default_plugins/MoveCamera
+  Views:
+    Current:
+      Class: rviz_default_plugins/TopDownOrtho
+      Name: Current View
+      Scale: 300
+      X: 1.0
+      Y: 0.75
+Window Geometry:
+  Width: 900
+  Height: 700

@@ -1,0 +1,82 @@
+# Robot geometry for the simulation and the static transforms (SM-2, section 6.1).
+# Claude-written, 2026-11-20. Read by linemarker.urdf.xacro and by the sim nodes.
+#
+# Frame: base_link = midpoint between the two drive-wheel centres (axle centre),
+# x forward, y left, z up, metres. Floor is at z = -wheel_radius.
+#
+# Source: Onshape document "EN.665.715 Robot Car", assembly "Robot Car - Full Build"
+# (workspace 2fd772920d37c5322cda3d0d, element 7483ab7ec7e1f56dd106bee1), read on
+# 2026-11-20 through the REST API (assembly definition + per-part bounding boxes).
+# Onshape assembly axes: X = robot left, -Y = robot forward, Z = up. Axle centre in
+# assembly coordinates: (0, 26.0, -11.25) mm. Conversion used for every number below:
+#   x_base = 26.0 - Y_asm,  y_base = X_asm,  z_base = Z_asm + 11.25   (mm)
+# project/sim/README.md has the table with each value's source and status.
+
+wheels:
+  # Calibrated values (project/docs/CALIBRATION.md) override CAD (CAD: 0.0669 m, 0.1265 m).
+  diameter: 0.0659
+  radius: 0.03295
+  track: 0.1338
+  width: 0.0242            # tyre width, module 6 CAD
+  counts_per_rev: 4320     # encoders.h: 12 PPR x 90 gear ratio x 4 edges
+
+lidar:                     # RPLIDAR C1, frame "laser"; x/y = spin axis, z = scan plane
+  x: 0.0731                # CAD (spin axis of the C1 mesh). Older CAD gave 0.061.
+  y: 0.0
+  z: 0.094                 # scan plane: earlier measurement (beam ~0.127 m above floor);
+                           # current CAD puts the C1 base at 0.083 and its top at 0.125
+  yaw: 0.0                 # CAD: C1 part x axis points forward
+
+imu:                       # BNO055, frame "imu_link". Not in the current CAD.
+  x: 0.0                   # localization.launch.py defaults (Module 8)
+  y: 0.0
+  z: 0.04
+
+camera_down:               # ESP32-CAM looking straight down, frame "camera_down"
+  x: 0.0396                # CAD: centre of the ESP32-CAM tray (board itself not in CAD)
+  y: 0.0
+  z: 0.0143                # CAD: tray floor; lens assumed there, facing the floor
+  pitch: 1.5708            # camera optical axis = base_link -z (straight down)
+  height_above_floor: 0.0472   # z + wheel radius
+  horizontal_fov: 1.05     # rad (~60 deg), OV2640 stock lens, not measured
+  width: 320
+  height: 240
+  rate: 10.0
+
+pen_tip:                   # Sharpie tip, frame "pen_tip"
+  x: 0.1635                # CAD: Sharpie axis
+  y: 0.0
+  z_down: -0.03295         # on the floor when down (= -wheel radius)
+  z_up_cad: -0.0200        # as modelled in CAD (pen up): 13.5 mm above the floor
+
+caster:                    # ball caster; not in the current CAD
+  x: 0.111                 # module 6 tape measurement
+  radius: 0.02225
+
+chassis:                   # main plate, CAD
+  x_min: -0.0814
+  x_max: 0.1296
+  half_width: 0.074
+  plate_z: 0.0113          # plate bottom (0.0143 = top)
+  plate_thickness: 0.003
+  deck_z: 0.0433           # upper deck plate bottom
+  top_z: 0.1246            # top of the lidar = highest point
+
+# Outline for collision checks (convex hull is not used: the pen stage sticks out in
+# front, offset to the right). Counter-clockwise, metres, base_link frame.
+footprint:
+  - [-0.0814, -0.0774]
+  - [0.1296, -0.0774]
+  - [0.1296, -0.0301]
+  - [0.1794, -0.0301]
+  - [0.1794, 0.0124]
+  - [0.1296, 0.0124]
+  - [0.1296, 0.0774]
+  - [-0.0814, 0.0774]
+
+mass:
+  total: 0.75              # PLACEHOLDER: weigh the car. CAD sum is 0.124 kg because most
+                           # bought parts have no material (lidar is a mesh, motors are empty).
+  cad_sum: 0.124
+  cog_x: 0.0625            # CAD centre of mass (of the parts that have material)
+  cog_z: 0.0223

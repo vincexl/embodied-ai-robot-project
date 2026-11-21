@@ -1,0 +1,14 @@
+<?xml version="1.0"?>
+<!-- Service types for the simulation's object insertion (SM-7). Claude-written, 2026-11-20. -->
+<package format="3">
+  <name>sim_interfaces</name>
+  <version>0.1.0</version>
+  <description>Services /sim/insert_object and /sim/remove_object of the line-marking robot simulation.</description>
+  <maintainer email="noreply@example.com">rosa-ws</maintainer>
+  <license>MIT</license>
+  <buildtool_depend>ament_cmake</buildtool_depend>
+  <buildtool_depend>rosidl_default_generators</buildtool_depend>
+  <exec_depend>rosidl_default_runtime</exec_depend>
+  <member_of_group>rosidl_interface_packages</member_of_group>
+  <export><build_type>ament_cmake</build_type></export>
+</package>

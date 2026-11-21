@@ -13,14 +13,15 @@ Layers:
   BOUNDARY         the paper outline 2.0 x 1.5 m; the robot must stay inside it (SF-7).
                    It is not a wall: nothing stands there, so the lidar does not see it.
   EQUIPMENT        4 boxes, 0.25 m tall (XDATA OBJHEIGHT), taped to the paper. Two are turned
-                   (25 and -20 deg) so the lidar always sees faces in more than two directions (RW-2).
-  PLANNED_MARKING  4 lines, 0.55 to 0.85 m: two parallel, one diagonal, one at right angles
+                   (20 and 25 deg) so the lidar always sees faces in more than two directions (RW-2).
+  PLANNED_MARKING  4 lines, 0.53 to 0.67 m: two parallel, one diagonal, one at right angles
   ROBOT_START      dock pose (0.22, 0.62), heading +x
   REFERENCE_MARKS  4 marks R1..R4, 5 cm in from each corner (ground truth for section 4)
   COLUMNS, WALLS   present but empty (there are none on the paper)
 
 Clearances (checked by the validator on every conversion): every line is at least 0.15 m
-from every box and from the paper edge; the robot footprint is about 0.20 x 0.18 m.
+from every box and from the paper edge. W3's planner (CAD footprint, pen 0.1635 m ahead of
+the axle) plans all four lines with a 0.15 m approach; see project/floorplan/VERIFICATION.md.
 """
 from __future__ import annotations
 
@@ -34,16 +35,19 @@ PAPER_W, PAPER_H = 2.0, 1.5
 BOX_HEIGHT = 0.25                     # at least 0.20 m so the lidar (beam ~0.127 m) sees it
 # (id, center x, center y, size along x, size along y, rotation deg)
 BOXES = [
-    ("BOX1", 0.24, 1.29, 0.24, 0.18, 0.0),
-    ("BOX2", 1.76, 1.28, 0.24, 0.18, 25.0),
-    ("BOX3", 1.76, 0.21, 0.24, 0.18, 0.0),
-    ("BOX4", 0.24, 0.22, 0.24, 0.18, -20.0),
+    ("BOX1", 0.20, 1.32, 0.20, 0.16, 20.0),
+    ("BOX2", 1.80, 1.30, 0.20, 0.16, 25.0),
+    ("BOX3", 1.84, 0.17, 0.16, 0.18, 0.0),
+    ("BOX4", 0.20, 0.18, 0.20, 0.16, 0.0),
 ]
+# Pen-tip coordinates. The pen is 0.1635 m AHEAD of the axle (W2's CAD offsets) and the robot
+# turns in place on the axle, so each line needs about 0.31 m of open axis behind its start
+# (0.1635 + 0.15 approach) with a 0.19 m turning circle there clear of boxes and paper edge.
 LINES = [
-    ("L1", (0.45, 0.45), (1.30, 0.45)),   # 0.85 m, along x
-    ("L2", (0.45, 0.80), (1.30, 0.80)),   # 0.85 m, parallel to L1
-    ("L3", (0.50, 1.08), (1.25, 1.25)),   # 0.77 m, diagonal (about 13 deg)
-    ("L4", (1.55, 0.50), (1.55, 1.05)),   # 0.55 m, along y
+    ("L1", (0.72, 0.45), (1.30, 0.45)),   # 0.58 m, along x
+    ("L2", (0.72, 0.80), (1.30, 0.80)),   # 0.58 m, parallel to L1
+    ("L3", (0.70, 1.10), (1.35, 1.25)),   # 0.67 m, diagonal (about 13 deg)
+    ("L4", (1.55, 0.55), (1.55, 1.08)),   # 0.53 m, along y
 ]
 DOCK = (0.22, 0.62, 0.0)              # x, y, heading deg
 REF_INSET = 0.05
