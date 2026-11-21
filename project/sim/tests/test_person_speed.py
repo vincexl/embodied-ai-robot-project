@@ -48,4 +48,4 @@ def test_walk_once_then_stand():
     assert walk_position(4.0, 0.0, 0.0, 1.2, 0.0, 0.15, loop=False) == pytest.approx((0.6, 0.0))
     assert walk_position(30.0, 0.0, 0.0, 1.2, 0.0, 0.15, loop=False) == pytest.approx((1.2, 0.0))
     sdf = walking_person_sdf("p1", 0.0, 0.0, 1.2, 0.0, 0.15, start_s=5.0, loop=False)
-    assert "<loop>false</loop>" in sdf and sdf.count("<waypoint>") == 2
+    assert sdf.count("<waypoint>") == 3 and "<time>3608.00</time>" in sdf

@@ -3,7 +3,7 @@
 
 Claude-written, 2026-11-20. Pass rule: 3 of 3 runs.
 
-When L1 has been drawn to TRIGGER_M, a person (radius 0.15 m) starts 0.6 m to the
+When L1 has been drawn to TRIGGER_M, a person (radius 0.15 m) starts 0.5 m to the
 side of the line, AHEAD_M ahead of the robot's axle in its direction of travel
 (so on the part of L1 still to be drawn), and walks across at 0.15 m/s (slow,
 so it is still in the path when the operator answers) to 0.6 m on the other
@@ -13,7 +13,11 @@ along the line's own direction, beyond the detector's reach (footprint front
 0.4 m/s whatever the scenario asked; the person was never reported. The walk now
 starts at 0.05 m instead of 0.3 m: on the 0.58 m live L1 only 0.44 m of line was
 left ahead of the axle at 0.3 m, less than the ~0.55 m a stop with 20 cm to spare
-needs (footprint front 0.18 m + 0.20 m + the person's radius). The scripted operator answers the
+needs (footprint front 0.18 m + 0.20 m + the person's radius). The walk starts
+0.5 m to the side (just outside the detector's corridor) so the robot is stopped
+within ~0.5 s instead of driving on ~0.16 m while the person walked the first
+0.25 m; it ends 0.6 m on the other side, where the robot passes it later with
+more than 20 cm to spare. The scripted operator answers the
 object question with "wait" and approves the resume.
 
 Checks: the object is reported as moving; the pen is up and the robot stopped
@@ -34,7 +38,9 @@ from scenarios.scripted_operator import Rule, ScriptedOperator  # noqa: E402
 from scoring import runfolder as rf  # noqa: E402
 
 CORRIDOR = 0.10 + 0.10 + 0.15     # footprint half-width + 10 cm + person radius
-AHEAD_M = 0.62                     # crossing point ahead of the axle when the walk starts
+AHEAD_M = 0.65                     # crossing point ahead of the axle when the walk starts
+START_SIDE_M = 0.50                # the walk starts this far to the side of the line ...
+END_SIDE_M = 0.60                  # ... and ends (standing) this far on the other side
 TRIGGER_M = 0.05                   # L1 drawn this far when the person starts walking
 SPEED = 0.15                       # m/s, the scenario's walking speed (sim person_speed_mps)
 
@@ -68,7 +74,7 @@ class S4(Scenario):
             x, y, yaw = sysm.true_pose()
             c = crossing_point(p0, u, length, x, y, yaw)
             crossing.update(axle=[x, y], yaw=yaw, at=c.tolist())
-            start, end = c + 0.6 * n, c - 0.6 * n
+            start, end = c + START_SIDE_M * n, c - END_SIDE_M * n
             sysm.insert_object("person", float(start[0]), float(start[1]), size_m=0.3,
                                path=[end.tolist()], speed=SPEED)
 

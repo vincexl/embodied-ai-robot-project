@@ -140,6 +140,7 @@ def standing_person_sdf(name: str, x: float, y: float, yaw: float) -> str:
 
 WALK_SPEED = 0.4        # m/s, a slow walk
 WALK_TURN_S = 0.8       # s to turn round at each end
+WALK_HOLD_S = 3600.0    # a "walk once" actor stands at its end this long
 # Default of sim_objects' person_speed_mps parameter: S4's slow crossing (W8, 2026-11-21).
 # WALK_SPEED stays the default of the helpers below for callers that pass no speed.
 PERSON_SPEED_DEFAULT = 0.15
@@ -161,8 +162,8 @@ def walk_waypoints(x0: float, y0: float, x1: float, y1: float, speed: float = WA
     back_yaw = out_yaw + math.pi
     t_walk = max(dist / speed, 0.5)
     turn = WALK_TURN_S
-    if not loop:
-        return [(0.0, x0, y0, out_yaw), (t_walk, x1, y1, out_yaw)]
+    if not loop:            # walk out, then stand at the end for WALK_HOLD_S (see walking_person_sdf)
+        return [(0.0, x0, y0, out_yaw), (t_walk, x1, y1, out_yaw), (t_walk + WALK_HOLD_S, x1, y1, out_yaw)]
     return [(0.0, x0, y0, out_yaw), (t_walk, x1, y1, out_yaw), (t_walk + turn, x1, y1, back_yaw),
             (2 * t_walk + turn, x0, y0, back_yaw), (2 * t_walk + 2 * turn, x0, y0, out_yaw)]
 
@@ -188,9 +189,11 @@ def walking_person_sdf(name: str, x0: float, y0: float, x1: float, y1: float,
     created: an actor spawned at sim time 30.8 s started 13 s into its 17.6 s loop, walking the
     other way from where objects.csv said (live S4, W8 2026-11-21). delay_start = start_s (the
     sim time of the insert) makes the script start at the insert, as walk_position assumes.
-    loop=False: one crossing, then the actor stands at (x1, y1). (Removing an actor does not
-    take it out of the lidar's rendering in Fortress: a removed looping actor went on walking
-    through every later scan in live S4, W8.)"""
+    loop=False: one crossing, then the actor stands at (x1, y1) for WALK_HOLD_S. (Removing an
+    actor does not take it out of the lidar's rendering in Fortress: a removed looping actor
+    went on walking through every later scan in live S4, W8.) The SDF script still loops, with
+    the long stand as its last waypoint: with <loop>false</loop> and two waypoints the lidar
+    saw the actor's legs stop 30 cm into the walk while the script went on (live S4, W8)."""
     wps = walk_waypoints(x0, y0, x1, y1, speed, loop)
     waypoints = "".join(f"<waypoint><time>{t:.2f}</time><pose>{px:.4f} {py:.4f} 1.0 0 0 {yaw:.4f}</pose></waypoint>"
                         for t, px, py, yaw in wps)
@@ -199,7 +202,7 @@ def walking_person_sdf(name: str, x0: float, y0: float, x1: float, y1: float,
             f"<skin><filename>file://{mesh}</filename><scale>1.0</scale></skin>"
             f"<animation name='walking'><filename>file://{mesh}</filename>"
             f"<interpolate_x>true</interpolate_x></animation>"
-            f"<script><loop>{'true' if loop else 'false'}</loop><delay_start>{max(start_s, 0.0):.3f}</delay_start><auto_start>true</auto_start>"
+            f"<script><loop>true</loop><delay_start>{max(start_s, 0.0):.3f}</delay_start><auto_start>true</auto_start>"
             f"<trajectory id='0' type='walking'>{waypoints}</trajectory></script></actor></sdf>")
 
 
