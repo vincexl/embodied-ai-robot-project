@@ -89,7 +89,8 @@ def setup(context):
                ("slip_std", arg("slip_std")), ("seed", arg("seed"))),
         script("sim_sensor_relay.py", sim_time, ("hfov", offsets["camera_down"]["horizontal_fov"])),
         script("sim_truth_node.py", sim_time, ("run_dir", run_dir), ("world", world), ("offsets", offsets_file)),
-        script("sim_objects_node.py", sim_time, ("run_dir", run_dir), ("world", world)),
+        script("sim_objects_node.py", sim_time, ("run_dir", run_dir), ("world", world),
+               ("person_speed_mps", arg("person_speed_mps"))),
         # Put the robot on its dock once the world is loaded
         TimerAction(period=4.0, actions=[Node(
             package="ros_gz_sim", executable="create", output="screen",
@@ -124,6 +125,8 @@ def generate_launch_description() -> LaunchDescription:
         DeclareLaunchArgument("slip_std", default_value="0.005",
                               description="Wheel slip noise per 20 ms update (odometry noise)"),
         DeclareLaunchArgument("seed", default_value="0"),
+        DeclareLaunchArgument("person_speed_mps", default_value="0.15",
+                              description="Walking speed of inserted persons (S4: 0.15 m/s)"),
         DeclareLaunchArgument("use_sim_time", default_value="true",
                               description="Sim nodes on Gazebo's /clock, like system.launch.py mode:=sim"),
         OpaqueFunction(function=setup),

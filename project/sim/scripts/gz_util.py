@@ -140,6 +140,16 @@ def standing_person_sdf(name: str, x: float, y: float, yaw: float) -> str:
 
 WALK_SPEED = 0.4        # m/s, a slow walk
 WALK_TURN_S = 0.8       # s to turn round at each end
+# Default of sim_objects' person_speed_mps parameter: S4's slow crossing (W8, 2026-11-21).
+# WALK_SPEED stays the default of the helpers below for callers that pass no speed.
+PERSON_SPEED_DEFAULT = 0.15
+
+
+def valid_speed(speed: float) -> float:
+    """An actor speed kept between 0.05 and 2 m/s; a bad value falls back to the default."""
+    if not math.isfinite(speed) or speed <= 0.0:
+        return PERSON_SPEED_DEFAULT
+    return min(max(speed, 0.05), 2.0)
 
 
 def walk_waypoints(x0: float, y0: float, x1: float, y1: float,
