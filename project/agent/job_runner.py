@@ -62,6 +62,7 @@ class Settings:
     wait_recheck_s: float = 10.0
     poll_s: float = 0.05
     stop_join_s: float = 5.0                # how long the executor may take to return after stop()
+    summary_wait_s: float = 1.0             # W4 publishes /line_check/summary at pen-up
     zone_radius_m: float = _env_float("WORK_ZONE_RADIUS_M", 0.5)
     arrive_radius_m: float = _env_float("ARRIVE_RADIUS_M", 0.05)
 
@@ -107,6 +108,7 @@ class JobRunner:
         self.current_line: str | None = None
         self.extra_obstacles: list[dict] = []
         self.last_object_event: dict | None = None
+        self.job_state = "idle"     # idle, planned, waiting_for_operator, running, stopped, finished, aborted
         self._lock = threading.Lock()           # one job or line at a time
 
     # ── safety gates ─────────────────────────────────────────────────────
@@ -221,6 +223,8 @@ class JobRunner:
             except TransitionError:
                 pass                                 # Done or Running lines keep their state
         self.plan, self.plan_sha = plan, sha
+        if self.job_state in ("idle", "finished", "aborted"):
+            self.job_state = "planned"
         self.publish_state()
         return plan
 
@@ -306,6 +310,7 @@ class JobRunner:
         else:
             prompt = (f"Draw {lid} ({ln['length_m']:.2f} m, from {fmt_xy(ln['start'])} "
                       f"to {fmt_xy(ln['end'])})? [y/n/skip/abort] ")
+        self._set_job_state("waiting_for_operator")
         answer = self.ask_choice(prompt, {"y": "y", "yes": "y", "n": "n", "no": "n",
                                           "s": "skip", "skip": "skip", "a": "abort", "abort": "abort"})
         self.log.record_answer(lid, prompt.strip(), answer, self.plan_sha)
@@ -336,19 +341,33 @@ class JobRunner:
             self.sleep(self.s.poll_s)
         return False
 
+    def _set_job_state(self, state: str) -> None:
+        if state != self.job_state:
+            self.job_state = state
+            self.publish_state()
+
+    def _person_hint(self) -> str:
+        """W4's estimate from /safety/status of when the path will be clear, if it has one."""
+        status, _ = self.io.safety_status()
+        if status and status.get("person_clear_in_s") is not None:
+            return f" The detector expects it clear in {float(status['person_clear_in_s']):.1f} s."
+        return ""
+
     def handle_object(self, lid: str, obj: dict) -> str:
         """Ask the operator about an object; returns 'wait', 'plan', 'skip' or 'abort'."""
         self.stop("unexpected object")
+        self._set_job_state("stopped")
         while True:
             moving = bool(obj.get("moving"))
             if moving:
                 self.say(f"A moving object (a person?) is in the path: {self.object_text(obj)} "
                          f"Robot stopped, pen up. Waiting until the path is clear for "
-                         f"{self.s.person_clear_s:.0f} s...")
+                         f"{self.s.person_clear_s:.0f} s...{self._person_hint()}")
                 if self.wait_until_clear(self.s.person_clear_s, self.s.person_timeout_s):
                     self.say(f"The path has been clear for {self.s.person_clear_s:.0f} s.")
                 else:
                     self.say(f"Still not clear after {self.s.person_timeout_s:.0f} s.")
+            self._set_job_state("waiting_for_operator")
             prompt = (f"{self.object_text(obj)} [w]ait and recheck / [p]lan around it / "
                       f"[s]kip this line / [a]bort job ")
             decision = self.ask_choice(prompt, {"w": "wait", "wait": "wait", "p": "plan",
@@ -414,8 +433,10 @@ class JobRunner:
     def _run_line(self, lid: str, ln: dict) -> dict:
         self.log.set_state(lid, "Running", plan_sha256=self.plan_sha)
         self.current_line = lid
+        self._set_job_state("running")
         self.publish_state()
         self.io.start_line_check()
+        started = self.clock()
         box: dict = {}
 
         def work():
@@ -452,19 +473,34 @@ class JobRunner:
             self.stop("unexpected object")      # make sure, whatever the executor did
         camera = camera_summary(self.io.stop_line_check())
         result["camera"] = camera
+        line_check = self._wait_line_summary(started)
+        if line_check is not None:
+            result["line_check_summary"] = line_check
         if result["status"] == "done":
             accuracy = {k: result[k] for k in ("end_error_m", "lateral_rms_mm", "lateral_max_mm",
                                                "heading_error_deg") if k in result}
+            measured = {"executor": accuracy, "camera": camera, "line_check_summary": line_check}
             self.log.set_state(lid, "Done", progress_m=ln["length_m"], plan_sha256=self.plan_sha,
-                               accuracy={"executor": accuracy, "camera": camera},
-                               sensor_reading=json.dumps({"executor": accuracy, "camera": camera}))
+                               accuracy=measured, sensor_reading=json.dumps(measured))
         else:
             self.log.set_state(lid, "Aborted", progress_m=float(result.get("progress_m", 0.0)),
                                note=result.get("reason", ""), plan_sha256=self.plan_sha,
-                               accuracy={"camera": camera})
+                               accuracy={"camera": camera, "line_check_summary": line_check})
         self.current_line = None
         self.publish_state()
         return result
+
+    def _wait_line_summary(self, started: float) -> dict | None:
+        """W4's /line_check/summary for this line: the first one received after the line
+        started. It comes at pen-up, so allow summary_wait_s after the executor returns."""
+        deadline = self.clock() + self.s.summary_wait_s
+        while True:
+            summary, received = self.io.line_summary()
+            if summary is not None and received is not None and received >= started:
+                return summary
+            if self.clock() >= deadline:
+                return None
+            self.sleep(self.s.poll_s)
 
     # ── the whole job ────────────────────────────────────────────────────
     def run_job(self, line_ids: list[str] | None = None) -> dict:
@@ -538,6 +574,8 @@ class JobRunner:
         return "continue"
 
     def _job_report(self, outcome: str) -> dict:
+        self._set_job_state("finished" if outcome == "finished" else "aborted"
+                            if outcome.startswith("aborted") else "stopped")
         summary = self.log.summary(list(self.mission.lines))
         report = {"outcome": outcome, "states": summary["states"], "done": summary["done"],
                   "remaining": summary["remaining"], "skipped": summary["skipped"],
@@ -571,11 +609,20 @@ class JobRunner:
         for u in (self.plan or {}).get("unplannable", []):
             if states.get(u["id"]) not in ("Done", "Skipped"):
                 states[u["id"]] = "Unplannable"
-        return {"plan": self.mission.name, "mission_sha256": self.mission.sha256,
-                "plan_sha256": self.plan_sha, "order": (self.plan or {}).get("order", []),
-                "current_line": self.current_line, "states": states,
-                "robot_pose": self.io.pose(), "last_object_event": self.last_object_event
-                or summary["last_object_event"], "stamp": time.time()}
+        latest = self.log.latest()
+        order = (self.plan or {}).get("order", [])
+        ids = order + [i for i in self.mission.lines if i not in order]
+        lines = [{"id": i, "status": states.get(i, "unknown"),
+                  "progress_m": latest.get(i, {}).get("progress_m", 0.0),
+                  "length_m": self.mission.lines[i]["length_m"]} for i in ids]
+        # Keys W1's job page shows: plan, state, current_line, pose, last_object_event,
+        # lines[{id, status}]. "states" (a dict) is kept for scripts.
+        return {"plan": self.mission.name, "state": self.job_state,
+                "current_line": self.current_line, "pose": self.io.pose(),
+                "last_object_event": self.last_object_event or summary["last_object_event"],
+                "lines": lines, "states": states, "order": order,
+                "mission_sha256": self.mission.sha256, "plan_sha256": self.plan_sha,
+                "stamp": time.time()}
 
     def publish_state(self) -> None:
         try:

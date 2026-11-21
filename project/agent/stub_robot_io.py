@@ -29,6 +29,8 @@ class StubRobotIO:
         self._objects_until: float | None = None        # clock time the scripted object clears
         self.scenario: dict[str, dict] = {}             # line_id -> {"object": {...}, "clear_after_s": s}
         self.line_checks: list[dict] = []
+        self.summary: tuple[dict, float] | None = None   # (W4 line summary, clock time)
+        self.safety: dict | None = None                  # W4 /safety/status
         self.stop_calls = 0
         self.published_states: list[dict] = []
 
@@ -84,6 +86,12 @@ class StubRobotIO:
 
     def stop_line_check(self) -> list[dict]:
         return list(self.line_checks)
+
+    def line_summary(self) -> tuple[dict | None, float | None]:
+        return self.summary if self.summary else (None, None)
+
+    def safety_status(self) -> tuple[dict | None, float | None]:
+        return (dict(self.safety), 0.0) if self.safety is not None else (None, None)
 
     def stop_motion(self) -> None:
         self.stop_calls += 1

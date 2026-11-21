@@ -144,6 +144,9 @@ class StubNav:
             self.io.line_checks = [{"present": True, "offset_mm": 0.8, "angle_deg": 0.1},
                                    {"present": True, "offset_mm": -1.1, "angle_deg": -0.2},
                                    {"present": True, "offset_mm": 0.4, "angle_deg": 0.0}]
+            # what W4's line_check_node publishes on /line_check/summary at pen-up
+            self.io.summary = ({"frames": 3, "present_fraction": 1.0, "max_missing_m": 0.0,
+                                "source": "stub"}, self.io.clock())
         return {"line_id": line_id, "status": "done", "progress_m": line["length_m"],
                 "reason": "", "end_error_m": 0.004, "lateral_rms_mm": 1.1,
                 "lateral_max_mm": 2.3, "heading_error_deg": 0.2, "source": "stub_nav"}

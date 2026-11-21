@@ -106,6 +106,14 @@ def test_person_is_waited_out_for_3_s_then_operator_is_asked(harness):
     assert h.log.events("object")[0]["note"] == "moving"
 
 
+def test_person_message_uses_the_detector_estimate(harness):
+    h = harness(["y", "y", "y", "y", "a"])
+    _l2_object(h, PERSON, clear_after_s=2.0)
+    h.io.safety = {"stop": True, "reason": "person in path", "person_clear_in_s": 4.5}
+    h.runner.run_job()
+    assert "expects it clear in 4.5 s" in h.text()
+
+
 def test_object_already_present_before_a_line_starts(harness):
     h = harness(["y", "a"])
     h.io.set_objects([dict(OBJ)])

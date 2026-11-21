@@ -78,3 +78,21 @@ def test_pose_status_objects_are_read(ros):
     assert pose["std_m"] == 0.01
     assert io.status()["battery_mv"] == 12100
     assert io.objects()[0][0]["id"] == "o"
+
+
+def test_line_summary_and_safety_status_are_read(ros):
+    from rclpy.qos import DurabilityPolicy, QoSProfile, ReliabilityPolicy
+    from std_msgs.msg import String
+    io, peer = ros
+    latched = QoSProfile(depth=1, reliability=ReliabilityPolicy.RELIABLE,
+                         durability=DurabilityPolicy.TRANSIENT_LOCAL)
+    summary = peer.create_publisher(String, "/line_check/summary", latched)
+    safety = peer.create_publisher(String, "/safety/status", 10)
+    time.sleep(0.5)
+    for _ in range(3):
+        summary.publish(String(data=json.dumps({"present_fraction": 0.98})))
+        safety.publish(String(data=json.dumps({"stop": True, "reason": "person", "person_clear_in_s": 2.5})))
+        time.sleep(0.1)
+    assert _spin_until(peer, lambda: io.line_summary()[0] and io.safety_status()[0])
+    assert io.line_summary()[0]["present_fraction"] == 0.98
+    assert io.safety_status()[0]["person_clear_in_s"] == 2.5

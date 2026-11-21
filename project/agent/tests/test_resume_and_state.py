@@ -58,8 +58,13 @@ def test_job_state_is_published_with_the_contract_fields(harness):
     states = h.io.published_states
     assert any(s["current_line"] == "L1" for s in states)
     last = states[-1]
-    for key in ("plan", "plan_sha256", "current_line", "states", "robot_pose", "last_object_event"):
+    for key in ("plan", "state", "current_line", "pose", "last_object_event", "lines", "plan_sha256"):
         assert key in last
+    assert {"id": "L1", "status": "Done"}.items() <= last["lines"][0].items() or \
+        any(ln["id"] == "L1" and ln["status"] == "Done" for ln in last["lines"])
+    assert last["state"] == "aborted"
+    assert any(s["state"] == "running" for s in states)
+    assert any(s["state"] == "waiting_for_operator" for s in states)
     assert last["plan"] == "paper_test_fixture"
     assert last["last_object_event"]["decision"] == "abort"
     assert last["states"]["L2"] == "Aborted" and last["states"]["L1"] == "Done"
@@ -80,7 +85,16 @@ def test_done_line_records_accuracy_from_executor_and_camera(harness):
     assert rec["accuracy"]["executor"]["lateral_rms_mm"] == 1.1
     assert rec["accuracy"]["camera"]["frames"] == 3
     assert rec["accuracy"]["camera"]["present_fraction"] == 1.0
+    assert rec["accuracy"]["line_check_summary"]["source"] == "stub"     # W4's /line_check/summary
     assert rec["progress_m"] == 1.0
+
+
+def test_old_line_summary_is_not_taken_for_this_line(harness):
+    h = harness(["y"])
+    h.io.summary = ({"source": "an earlier line"}, h.clock() - 10.0)
+    h.stub.results["L1"] = [{"line_id": "L1", "status": "done", "progress_m": 1.0}]
+    h.runner.run_job(["L1"])
+    assert h.log.latest()["L1"]["accuracy"]["line_check_summary"] is None
 
 
 def test_work_zone_uses_the_live_pose(harness):

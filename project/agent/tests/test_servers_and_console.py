@@ -96,3 +96,41 @@ def test_console_scripted_operator_defaults_to_abort():
     c = Console(color=False, answers=["y"])
     assert c.ask("Draw L1? ") == "y"
     assert c.ask("Draw L2? ") == "abort"
+
+
+def test_active_plan_json_selects_the_mission(tmp_path, monkeypatch):
+    import json as _json
+    import mission as mission_mod
+    monkeypatch.delenv("MISSION_JSON", raising=False)
+    monkeypatch.delenv("JOB_DIR", raising=False)
+    maps = tmp_path / "maps"
+    (maps / "paper_test").mkdir(parents=True)
+    shutil.copy(FIXTURE, maps / "paper_test" / "mission.json")
+    (maps / "active_plan.json").write_text(_json.dumps(
+        {"name": "paper_test", "mode": "sim", "mission": "/elsewhere/mission.json"}))
+    monkeypatch.setattr(mission_mod, "REPO_ROOT", tmp_path)
+    assert mission_mod.active_mission_path() == maps / "paper_test" / "mission.json"
+
+
+def test_w1_paper_test_mission_loads_and_plans():
+    """W1's real maps/paper_test/mission.json, validated by floorplan.mission."""
+    from mission import REPO_ROOT, load_mission
+    from stub_nav import StubNav
+    path = REPO_ROOT / "maps" / "paper_test" / "mission.json"
+    if not path.exists():
+        pytest.skip("W1's paper_test plan is not in this checkout")
+    m = load_mission(path)
+    assert m.name == "paper_test" and len(m.lines) >= 4
+    plan = StubNav().plan_job(m.data, [], {}, [], None)
+    assert plan["order"], plan["unplannable"]
+
+
+def test_floorplan_validation_rejects_bad_mission(tmp_path):
+    import json as _json
+    from mission import MissionError, load_mission
+    data = _json.loads(FIXTURE.read_text())
+    data["units"] = "mm"
+    bad = tmp_path / "mission.json"
+    bad.write_text(_json.dumps(data))
+    with pytest.raises(MissionError):
+        load_mission(bad)

@@ -6,10 +6,13 @@ gives the tools one place to ask "is this line known?" and "is this point inside
 the drawing?" (SF-7). The drawing frame is the map frame (FP-7), so no offsets.
 
 Which job folder is active, first match wins:
-    MISSION_JSON   path to a mission.json
-    JOB_DIR        folder that holds mission.json (and job_log.jsonl)
-    maps/ACTIVE    a one-line text file with the plan name -> maps/<name>/mission.json
-    fixture        tests/fixtures/paper_test/mission.json (until W1 lands)
+    MISSION_JSON           path to a mission.json
+    JOB_DIR                folder that holds mission.json (and job_log.jsonl)
+    maps/active_plan.json  written by W1's "activate" button: {"name", "mode", "mission", ...}
+    fixture                tests/fixtures/paper_test/mission.json
+
+The file is validated with W1's floorplan.mission.load_mission() (the schema's
+owner) and then used here as a plain dict.
 """
 from __future__ import annotations
 
@@ -17,6 +20,7 @@ import hashlib
 import json
 import math
 import os
+import sys
 from pathlib import Path
 
 AGENT_DIR = Path(__file__).resolve().parent
@@ -35,12 +39,34 @@ def active_mission_path() -> Path:
         return Path(os.environ["MISSION_JSON"])
     if os.environ.get("JOB_DIR"):
         return Path(os.environ["JOB_DIR"]) / "mission.json"
-    active = REPO_ROOT / "maps" / "ACTIVE"
+    active = REPO_ROOT / "maps" / "active_plan.json"
     if active.exists():
-        name = active.read_text().strip()
-        if name:
-            return REPO_ROOT / "maps" / name / "mission.json"
+        try:
+            record = json.loads(active.read_text(encoding="utf-8"))
+        except json.JSONDecodeError as exc:
+            raise MissionError(f"{active} is not valid JSON: {exc}") from exc
+        mission = Path(record.get("mission") or "")
+        if record.get("mission") and mission.exists():
+            return mission
+        # the recorded path may come from another mount; the plan name is enough
+        return REPO_ROOT / "maps" / record["name"] / "mission.json"
     return FIXTURE
+
+
+def _validate_with_floorplan(path: Path) -> dict | None:
+    """W1's loader checks the schema; returns its normalised dict, or None if W1's
+    package is not importable (then only this module's lighter checks apply)."""
+    if str(REPO_ROOT / "project") not in sys.path:
+        sys.path.insert(0, str(REPO_ROOT / "project"))
+    try:
+        from floorplan.mission import MissionError as FloorplanError
+        from floorplan.mission import load_mission as fp_load
+    except ImportError:
+        return None
+    try:
+        return fp_load(path).to_dict()
+    except FloorplanError as exc:
+        raise MissionError(str(exc)) from exc
 
 
 class Mission:
@@ -91,7 +117,8 @@ def load_mission(path: Path | str | None = None) -> Mission:
         data = json.loads(raw)
     except json.JSONDecodeError as exc:
         raise MissionError(f"{path} is not valid JSON: {exc}") from exc
-    return Mission(data, path, hashlib.sha256(raw).hexdigest())
+    checked = _validate_with_floorplan(path)
+    return Mission(checked if checked is not None else data, path, hashlib.sha256(raw).hexdigest())
 
 
 def polyline_length(points: list[list[float]]) -> float:

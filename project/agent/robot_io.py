@@ -10,6 +10,8 @@ Reads (REQUIREMENTS 6.1):
     /pico/drive/status   Int32MultiArray        [drive 0/1/2, battery_mV, pen_state, pen_position]
     /objects/unexpected  std_msgs/String JSON   list of {id, x, y, size_m, moving, distance_m}
     /line_check          std_msgs/String JSON   {present, offset_mm, angle_deg, stamp}
+    /line_check/summary  std_msgs/String JSON   W4's per-line summary at pen-up (latched)
+    /safety/status       std_msgs/String JSON   W4's {stop, reason, person_clear_in_s, ...}
 Publishes:
     /pico/pen/cmd        Int32 (reliable)       0 = pen up, only from stop()
     /pico/cmd_vel        Twist (best effort)    zero velocity, only from stop()
@@ -43,6 +45,8 @@ class RobotIO(Protocol):
     def objects(self) -> tuple[list[dict], float | None]: ...   # (latest list, age_s or None)
     def start_line_check(self) -> None: ...
     def stop_line_check(self) -> list[dict]: ...
+    def line_summary(self) -> tuple[dict | None, float | None]: ...   # (summary, receive time)
+    def safety_status(self) -> tuple[dict | None, float | None]: ...  # (status, age_s)
     def stop_motion(self) -> None: ...          # zero cmd_vel and pen up
     def publish_job_state(self, state: dict) -> None: ...
 
@@ -72,6 +76,8 @@ class RosRobotIO:
         self._status: tuple | None = None        # (drive, mv, pen_state, pen_pos, t)
         self._objects: tuple[list, float] | None = None
         self._line_checks: list[dict] | None = None
+        self._summary: tuple[dict, float] | None = None
+        self._safety: tuple[dict, float] | None = None
 
         n = self.node
         n.create_subscription(Odometry, "/odometry/global", self._on_pose, 10)
@@ -81,6 +87,8 @@ class RosRobotIO:
         reliable = QoSProfile(depth=10, reliability=ReliabilityPolicy.RELIABLE)
         latched = QoSProfile(depth=1, reliability=ReliabilityPolicy.RELIABLE,
                              durability=DurabilityPolicy.TRANSIENT_LOCAL)
+        n.create_subscription(String, "/line_check/summary", self._on_summary, latched)
+        n.create_subscription(String, "/safety/status", self._on_safety, 10)
         self._pen_pub = n.create_publisher(Int32, "/pico/pen/cmd", reliable)
         self._vel_pub = n.create_publisher(Twist, "/pico/cmd_vel", qos_profile_sensor_data)
         self._state_pub = n.create_publisher(String, "/job/state", latched)
@@ -123,7 +131,34 @@ class RosRobotIO:
             except json.JSONDecodeError:
                 pass
 
+    def _on_summary(self, msg) -> None:
+        try:
+            data = json.loads(msg.data)
+        except json.JSONDecodeError:
+            return
+        with self._lock:
+            self._summary = (data, time.monotonic())
+
+    def _on_safety(self, msg) -> None:
+        try:
+            data = json.loads(msg.data)
+        except json.JSONDecodeError:
+            return
+        with self._lock:
+            self._safety = (data, time.monotonic())
+
     # ── RobotIO ─────────────────────────────────────────────────────────
+    def line_summary(self) -> tuple[dict | None, float | None]:
+        with self._lock:
+            return self._summary if self._summary else (None, None)
+
+    def safety_status(self) -> tuple[dict | None, float | None]:
+        with self._lock:
+            if self._safety is None:
+                return None, None
+            data, t = self._safety
+        return data, round(time.monotonic() - t, 2)
+
     def pose(self) -> dict | None:
         with self._lock:
             if self._pose is None:

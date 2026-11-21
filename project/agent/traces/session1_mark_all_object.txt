@@ -1,0 +1,17 @@
+# ReAct trace, 2026-11-21 07:44:22, model qwen3:8b (temperature 0), stub robot + stub_nav, scenario object
+
+Mission paper_test_fixture (4 lines) from /workspace/project/agent/tests/fixtures/paper_test/mission.json
+Job log /tmp/trace_job/job_log.jsonl; navigation: stub_nav; robot: stub (no ROS)
+Loaded 16 line-marking tools: ['get_robot_pose', 'get_car_status', 'get_unexpected_objects', 'check_work_zone', 'plan_job', 'show_plan', 'start_marking_job', 'mark_line', 'go_to_point', 'stop_robot', 'get_planned_lines', 'get_mission_info', 'get_line_status', 'get_job_summary', 'get_job_events', 'add_job_note']
+
+You> mark all the lines
+Agent error: An error occurred: Server disconnected without sending a response.
+[latency 20.9 s]
+
+You> what is left?
+Agent error: An error occurred: All connection attempts failed
+[latency 0.0 s]
+
+You> which line is next and is the robot in the zone?
+Agent error: An error occurred: All connection attempts failed
+[latency 0.0 s]
