@@ -125,4 +125,26 @@ def test_paper_test_plan_result(paper, geo):
     """Record what the planner makes of W1's real plan (see VERIFICATION.md)."""
     plan = Planner(paper, geo).plan()
     assert set(plan["order"]) | {u["line_id"] for u in plan["unplannable"]} == {ln.id for ln in paper.lines}
-    assert len(plan["order"]) >= 3
+    assert len(plan["order"]) == 4, plan["unplannable"]      # W1 moved L4: all four plan
+
+
+def test_pl6_unexpected_objects_get_20cm_from_the_footprint(paper, geo):
+    """SF-4 / PL-6: after add_obstacles the plan keeps the footprint >= 0.20 m from the object."""
+    from navigation.planner import _convex_hull, polygon_distance
+    base = Planner(paper, geo).plan()
+    lid, st = _strokes(base)[1]
+    leg = st["transit"]["path"]
+    mid = ((leg[0][0] + leg[-1][0]) / 2, (leg[0][1] + leg[-1][1]) / 2)
+    pl = Planner(paper, geo, extra=[{"id": "X1", "x": mid[0], "y": mid[1], "size_m": 0.05}])
+    plan = pl.plan()
+    poly = pl.obstacles[-1].polygon
+    for _l, s in _strokes(plan):
+        path = [tuple(p) for p in s["transit"]["path"]]
+        for a, b in zip(path, path[1:]):
+            # circumscribed circle + 20 cm, except where a leg starts/ends nearer (not the case here)
+            assert segment_polygon_distance(a, b, poly) >= geo.radius + 0.20 - 1e-6
+        h = math.radians(s["heading_deg"])
+        hull = _convex_hull(pl.footprint_at(tuple(s["approach"]["base_start"]), h)
+                            + pl.footprint_at(tuple(s["draw"]["base_end"]), h))
+        assert polygon_distance(hull, poly) >= 0.20 - 1e-6
+    assert set(plan["order"]) | {u["line_id"] for u in plan["unplannable"]} == {ln.id for ln in paper.lines}

@@ -107,7 +107,8 @@ left out. `partial` (`{id: [[from_m, to_m], ...]}`, the drawn intervals the
 executor reports) is resumed from where it stopped. Lines that cannot be
 reached or drawn are listed in `unplannable` with the reason (PL-7). Inserted
 objects (PL-6): `extra=[{"id","x","y","size_m"}]` (the `/objects/unexpected`
-format) or `{"id","polygon"}`.
+format) or `{"id","polygon"}`. They get 0.20 m from the footprint everywhere,
+in transits, turns, approach and drawing (`object_margin_m`, SF-4).
 
 ### Plan JSON (`format: "w3-job-plan/1"`; also on `/job/plan_json`)
 
@@ -210,7 +211,9 @@ node or the in-process API, not both.
 | `/scan`, `/odometry/filtered` | LaserScan, Odometry | in | localizer |
 | `/odometry/global` | Odometry (map) | out | localizer; covariance from the filter |
 | `/localization/health` | String JSON, 5 Hz | out | see above (W5: show/refuse on it) |
-| `/localization/events` | String JSON | out | start-up result, every rejected fix |
+| `/localization/events` | String JSON | out | start-up result; every lidar update (`"event": "update"` or `"rejected"`, with t, x, y, yaw_deg, dx, dy, dyaw_deg, residual_m, innovation, reason) |
+| `<run_dir>/estimate/updates.csv` | CSV | out | same updates, launch arg `run_dir:=` (W6 run folders) |
+| `/localization/inject_false_update` | std_srvs/Trigger | srv | S5 hook, sim mode only: one fix offset by params `inject_dx`, `inject_dy`, `inject_dyaw_deg` (default 0.5 m), through the normal gate |
 | `/localization/initialize` | std_srvs/Trigger | srv | redo LC-2 |
 | `/job/plan`, `/job/plan_json`, `/job/plan_text` | MarkerArray, String | out | latched |
 | `/job/plan_request` | String JSON | in | planner node: `{"done", "partial", "extra_obstacles"}` |

@@ -101,6 +101,22 @@ class InitResult:
     details: list[dict] = field(default_factory=list)
 
 
+UPDATE_COLUMNS = ["t", "accepted", "x", "y", "yaw", "dx", "dy", "dyaw", "residual_m",
+                  "gate_dist_m", "gate_dyaw_deg", "reason"]
+
+
+def update_row(d: dict) -> dict:
+    """One decision -> one row of <run_dir>/estimate/updates.csv (W6's RUN_FOLDERS.md:
+    t, accepted (1/0), dx, dy, dyaw = jump from the prediction; plus the measured pose,
+    the ICP residual, the gate distance and the reason). Angles in radians, except
+    gate_dyaw_deg."""
+    return {"t": d["t"], "accepted": 1 if d.get("accepted") else 0,
+            "x": d.get("x"), "y": d.get("y"), "yaw": round(math.radians(d.get("yaw_deg", 0.0)), 5),
+            "dx": d.get("dx"), "dy": d.get("dy"), "dyaw": round(math.radians(d.get("dyaw_deg", 0.0)), 5),
+            "residual_m": d.get("residual_m"), "gate_dist_m": d.get("innovation_m"),
+            "gate_dyaw_deg": d.get("innovation_deg"), "reason": d.get("reason", "")}
+
+
 class GlobalLocalizer:
     def __init__(self, segs: np.ndarray, params: LocalizerParams | None = None) -> None:
         self.segs = segs
@@ -209,6 +225,13 @@ class GlobalLocalizer:
         self.last_match = m
         return self.fuse(m.pose, m.cov, m.ok, m.reason, odom_at_scan, t, m.summary())
 
+    def inject_false_update(self, dx: float, dy: float, dyaw: float, odom_at: Pose, t: float) -> dict:
+        """Scenario S5 hook (sim only): one confident fix offset from the prediction."""
+        xp, _ = self.predict(odom_at)
+        meas = (xp[0] + dx, xp[1] + dy, wrap(xp[2] + dyaw))
+        return self.fuse(meas, np.diag([1e-6, 1e-6, 1e-6]), True, "", odom_at, t,
+                         {"source": "injected", "rms_m": 0.0})
+
     def fuse(self, meas: Pose, cov: np.ndarray, ok: bool, why: str, odom_at: Pose, t: float,
              summary: dict | None = None) -> dict:
         """Gate and fuse one map-pose measurement (ICP, or AMCL in the fallback mode)."""
@@ -219,8 +242,12 @@ class GlobalLocalizer:
         nu = np.array([meas[0] - xp[0], meas[1] - xp[1], wrap(meas[2] - xp[2])])
         dxy = float(math.hypot(nu[0], nu[1]))
         dyaw = float(abs(nu[2]))
-        decision = {"t": round(t, 3), "match": summary or {}, "innovation_m": round(dxy, 4),
-                    "innovation_deg": round(math.degrees(dyaw), 2)}
+        decision = {"t": round(t, 3), "x": round(meas[0], 4), "y": round(meas[1], 4),
+                    "yaw_deg": round(math.degrees(meas[2]), 3),
+                    "dx": round(float(nu[0]), 4), "dy": round(float(nu[1]), 4),
+                    "dyaw_deg": round(math.degrees(float(nu[2])), 3),
+                    "residual_m": (summary or {}).get("rms_m"), "match": summary or {},
+                    "innovation_m": round(dxy, 4), "innovation_deg": round(math.degrees(dyaw), 2)}
         reason = ""
         if not ok:
             reason = f"no fix: {why}"

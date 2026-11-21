@@ -55,6 +55,10 @@ class Stub(Node):
         from navigation.ros_io import LATCHED
         self.create_subscription(String, "/job/plan_json", lambda m: setattr(self, "plan", json.loads(m.data)), LATCHED)
         self.create_subscription(String, "/nav/result", lambda m: setattr(self, "result", json.loads(m.data)), 10)
+        self.events = []
+        self.create_subscription(String, "/localization/events", lambda m: self.events.append(json.loads(m.data)), 50)
+        from std_srvs.srv import Trigger
+        self.inject = self.create_client(Trigger, "/localization/inject_false_update")
         self.create_timer(0.1, self.pub_scan)
         self.create_timer(0.02, self.pub_50hz)
         self.create_timer(1.0, lambda: self.status_pub.publish(Int32MultiArray(data=[0, 12000, 0, 0])))
@@ -114,6 +118,25 @@ def main() -> int:
     spin_until(lambda: node.plan is not None, 10.0)
     check("/job/plan_json", node.plan is not None and node.plan.get("order"),
           None if node.plan is None else {"order": node.plan["order"], "unplannable": node.plan["unplannable"]})
+    ups = [e for e in node.events if e.get("event") == "update"]
+    check("/localization/events has every update", len(ups) > 10 and "dx" in ups[-1] and "residual_m" in ups[-1],
+          ups[-1] if ups else None)
+    import os
+    run_dir = os.environ.get("SMOKE_RUN_DIR")
+    if run_dir:
+        path = os.path.join(run_dir, "estimate", "updates.csv")
+        rows = open(path).read().splitlines() if os.path.exists(path) else []
+        check("updates.csv written", len(rows) > 10 and rows[0].startswith("t,accepted,x,y,yaw,dx,dy,dyaw"),
+              f"{len(rows)} lines; {rows[:2]}")
+    from std_srvs.srv import Trigger
+    fut = node.inject.call_async(Trigger.Request())
+    spin_until(lambda: fut.done(), 5.0)
+    expect_ok = os.environ.get("SMOKE_EXPECT_INJECT") == "1"
+    r = fut.result() if fut.done() else None
+    if expect_ok:
+        check("S5 inject: 50 cm fix gated", r is not None and r.success and '"accepted": false' in r.message, r)
+    else:
+        check("inject refused outside sim mode", r is not None and not r.success, r)
     time.sleep(1.0)
     node.exec_pub.publish(String(data="L1"))
     spin_until(lambda: node.result is not None, 10.0)
