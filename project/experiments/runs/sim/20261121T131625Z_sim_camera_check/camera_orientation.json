@@ -1,0 +1,18 @@
+{
+  "truth_before": null,
+  "truth_after": null,
+  "turn_deg_true": null,
+  "frames": 30,
+  "frames_with_ink": 30,
+  "offset_mm_median": -0.589,
+  "angle_deg_median": 0.1395,
+  "ink_y_minus_line_mm_median": -0.5999999999999894,
+  "reference": "planned line",
+  "orientation_ok": true,
+  "truth_after_from_ground_truth_csv": {
+    "x": 1.07379,
+    "y": 0.44949,
+    "yaw_deg": 10.055982262341079
+  },
+  "note": "truth_before/after are null: the first script version subscribed /sim/ground_truth with reliable QoS (fixed since); the pose comes from W2 ground_truth.csv instead. A left-right mirror would show about 20 deg."
+}

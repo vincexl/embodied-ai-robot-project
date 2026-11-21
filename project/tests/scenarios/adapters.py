@@ -429,7 +429,11 @@ class LiveSystem:
 
 
 HEALTH_ECHO = "ros2 topic echo --once --full-length /localization/health std_msgs/msg/String"
-LEFTOVERS = "pkill -9 -f 'ign gazebo'; pkill -9 -f parameter_bridge; pkill -9 -f 'ros2 bag record'"
+# The [x] keeps pkill from matching the shell that runs it.
+LEFTOVERS = ("pkill -9 -f '[i]gn gazebo'; pkill -9 -f '[p]arameter_bridge'; pkill -9 -f '[r]os2 bag record'; "
+             "pkill -9 -f '[e]kf_node'; pkill -9 -f '[r]obot_state_publisher'; pkill -9 -f '[a]gent/agent.py'; "
+             "pkill -9 -f '[p]roject/(sim/scripts|navigation/nodes|perception/scripts|localization/scripts)'; "
+             "pkill -9 -f '[r]ecorder_node.py'; true")
 
 
 def _answers(url: str) -> bool:
