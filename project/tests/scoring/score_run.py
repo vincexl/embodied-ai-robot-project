@@ -45,7 +45,7 @@ def score_sim(run: str, mission: dict) -> dict:
     xy, t, down, ids = rf.read_pen_trace(run)
     out: dict = {"lines": lines.score_trace(xy, mission, down, t, ids) if len(xy) else
                  {"lines": [], "all_passed": False, "stray_strokes": 0, "note": "no pen trace"}}
-    gt = rf.read_csv_array(os.path.join(run, rf.GT_POSE), ["t", "x", "y", "yaw"])
+    gt = rf.read_gt_pose(run)
     est = rf.read_csv_array(os.path.join(run, rf.EST_POSE), ["t", "x", "y", "yaw"])
     upd = rf.read_csv_array(os.path.join(run, rf.EST_UPDATES), ["t", "accepted"])
     if len(gt) and len(est):
@@ -92,8 +92,19 @@ def score_run(run: str) -> dict:
     path = os.path.join(run, rf.SCORE)
     os.makedirs(os.path.dirname(path), exist_ok=True)
     with open(path, "w") as fh:
-        json.dump(out, fh, indent=2, default=_json_default)
+        json.dump(_strict(out), fh, indent=2, default=_json_default)
     return out
+
+
+def _strict(o):
+    """NaN -> null, so score.json is strict JSON."""
+    if isinstance(o, dict):
+        return {k: _strict(v) for k, v in o.items()}
+    if isinstance(o, (list, tuple)):
+        return [_strict(v) for v in o]
+    if isinstance(o, (float, np.floating)) and not math.isfinite(float(o)):
+        return None
+    return o
 
 
 def _json_default(o):

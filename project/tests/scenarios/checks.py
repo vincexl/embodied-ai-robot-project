@@ -18,7 +18,7 @@ def events(run: str) -> list[dict]:
 
 
 def gt_pose(run: str) -> np.ndarray:
-    return rf.read_csv_array(os.path.join(run, rf.GT_POSE), ["t", "x", "y", "yaw"])
+    return rf.read_gt_pose(run)
 
 
 def pen_trace(run: str):

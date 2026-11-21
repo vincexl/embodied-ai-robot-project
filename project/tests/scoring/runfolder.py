@@ -171,8 +171,38 @@ def append_jsonl(path: str, rec: dict) -> None:
         fh.write(json.dumps(rec) + "\n")
 
 
+W2_TRUTH = "ground_truth/ground_truth.csv"   # W2's sim_truth_node: t_wall,t_sim,x,y,yaw,pen_x,pen_y,pen_state
+W2_PEN_DOWN = 1                                # pen_state 1 = down (2 = moving does not draw)
+
+
+def _w2_rows(run: str) -> list[dict]:
+    return read_csv_rows(os.path.join(run, W2_TRUTH))
+
+
+def read_gt_pose(run: str) -> np.ndarray:
+    """Gazebo's true base_link pose, N x (t, x, y, yaw), on the sim clock.
+
+    W6 layout ground_truth/pose.csv if present, else W2's ground_truth.csv (t = t_sim)."""
+    path = os.path.join(run, GT_POSE)
+    if os.path.exists(path):
+        return read_csv_array(path, ["t", "x", "y", "yaw"])
+    rows = _w2_rows(run)
+    return np.array([[float(r["t_sim"]), float(r["x"]), float(r["y"]), float(r["yaw"])]
+                     for r in rows]).reshape(-1, 4)
+
+
 def read_pen_trace(run: str):
-    """(xy N x 2, t, pen_down, line_ids or None) from ground_truth/pen_trace.csv."""
+    """(xy N x 2, t, pen_down, line_ids or None) of the pen tip.
+
+    W6 layout ground_truth/pen_trace.csv (t,x,y,pen_down[,line_id]) if present; else
+    W2's ground_truth.csv, whose pen_x, pen_y, pen_state columns at 50 Hz carry the
+    sim clock. (W2's own pen_trace.csv has wall time only, so it is not used for timing.)"""
+    if not os.path.exists(os.path.join(run, GT_PEN)) and _w2_rows(run):
+        rows = _w2_rows(run)
+        xy = np.array([[float(r["pen_x"]), float(r["pen_y"])] for r in rows])
+        t = np.array([float(r["t_sim"]) for r in rows])
+        down = np.array([int(float(r["pen_state"])) == W2_PEN_DOWN for r in rows])
+        return xy, t, down, None
     rows = read_csv_rows(os.path.join(run, GT_PEN))
     if not rows:
         return np.zeros((0, 2)), np.zeros(0), np.zeros(0, bool), None

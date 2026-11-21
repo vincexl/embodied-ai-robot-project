@@ -51,8 +51,8 @@ PLANS = {
 # ---- INTEGRATION: processes, started in this order. {run}, {mission}, {world}, {job_log}
 # are filled in. Each runs in its own process group so shutdown can stop it cleanly.
 COMMANDS = {
-    "sim": "ros2 launch /workspace/project/sim/launch/sim.launch.py world:={world} gui:=false "
-           "gt_log_dir:={run}/ground_truth",                          # W2 (SM-8, SM-9)
+    "sim": "ros2 launch /workspace/project/sim/launch/sim.launch.py world:={world} mission:={mission} "
+           "gui:=false run_dir:={run}/ground_truth",                  # W2 (SM-8, SM-9)
     "stack": "ros2 launch /workspace/project/navigation/launch/navigation.launch.py "
              "mission:={mission} mode:=sim update_log:={run}/estimate/updates.csv",   # W3
     "perception": "ros2 launch /workspace/project/perception/launch/perception.launch.py mode:=sim",  # W4
@@ -267,7 +267,22 @@ class LiveSystem:
         body = {"kind": kind, "x": x, "y": y, "yaw": 0.0, "size": [size_m, size_m, height]}
         if path:                                  # INTEGRATION: not accepted by the service yet
             body["path"], body["speed"] = path, speed
-        return str(self._http("POST", f"{WEB}/sim/objects", body).get("id", ""))
+        oid = str(self._http("POST", f"{WEB}/sim/objects", body).get("id", ""))
+        # W2 does not log object positions; a static object is where it was put (sim clock time
+        # from the last ground-truth row). A walking person needs W2 to log its track (S4).
+        gt = rf.read_gt_pose(self.run_dir)
+        t_sim = float(gt[-1, 0]) if len(gt) else 0.0
+        path_csv = os.path.join(self.run_dir, "ground_truth/objects.csv")
+        new = not os.path.exists(path_csv)
+        os.makedirs(os.path.dirname(path_csv), exist_ok=True)
+        with open(path_csv, "a") as fh:
+            if new:
+                fh.write("t,id,x,y,radius_m
+")
+            for t in (t_sim, 1e9):                # static: the same place until the end of the run
+                fh.write(f"{t:.3f},{oid},{x:.4f},{y:.4f},{size_m / 2:.4f}
+")
+        return oid
 
     def remove_object(self, oid: str) -> None:
         self._http("DELETE", f"{WEB}/sim/objects/{oid}")
@@ -282,8 +297,7 @@ class LiveSystem:
         self._ros(SET_BATTERY.format(mv=mv))
 
     def true_pose(self) -> tuple:
-        rows = rf.read_csv_rows(os.path.join(self.run_dir, rf.GT_POSE))
-        if not rows:
+        gt = rf.read_gt_pose(self.run_dir)
+        if not len(gt):
             return (float("nan"),) * 3
-        r = rows[-1]
-        return float(r["x"]), float(r["y"]), float(r["yaw"])
+        return float(gt[-1, 1]), float(gt[-1, 2]), float(gt[-1, 3])
