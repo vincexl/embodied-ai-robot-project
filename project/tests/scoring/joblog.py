@@ -26,16 +26,56 @@ DECISIONS = ("wait", "plan_around", "skip", "abort")
 YES = ("yes", "y", "approve", "approved", "true")
 
 
-def normalize(rec: dict) -> dict:
-    """Map one raw record to the event vocabulary above."""
+def _wall(ts: str) -> float:
+    from datetime import datetime
+    return datetime.fromisoformat(ts.replace("Z", "+00:00")).timestamp()
+
+
+def expand(rec: dict) -> list[dict]:
+    """Map one raw record to one or more events of the vocabulary above.
+
+    W5's job_log.JobLog (2026-11-21) writes {"ts": ISO, "kind": state|answer|object|plan|
+    startup|note, ...}:
+      state   {line_id, outcome, progress_m}   -> line_state
+      answer  {line_id, prompt, answer}        -> approval_request + approval_answer when the
+                                                  prompt asks to draw or resume a line, else
+                                                  operator_decision (retry/skip/abort after a stop)
+      object  {line_id, object, decision}      -> object + operator_decision ("plan" -> plan_around)
+      plan    {order, ...}                     -> plan (a plan after a decision is the replan, PL-6)
+      note    {source: "refusal", note}        -> refusal (W5 asked to log refusals this way)
+    The time stays as t_wall (epoch s); scenario checks map it to sim time."""
     r = dict(rec)
-    ev = r.get("event") or r.get("type") or r.get("kind")
-    if ev is None and "outcome" in r:          # the existing job_memory_server.py episodes
-        ev, r["state"] = "line_state", r["outcome"]
-    r["event"] = ev
-    if ev == "approval_answer":
+    if "ts" in r and "t" not in r:
+        r["t_wall"] = _wall(r["ts"])
+    kind = r.get("event") or r.get("type") or r.get("kind")
+    if kind is None and "outcome" in r:        # the Nov 9 job_memory_server.py episodes
+        kind = "state"
+    if kind == "state":
+        r.update(event="line_state", state=r.get("state") or r.get("outcome"))
+        return [r]
+    if kind == "answer":
+        prompt = str(r.get("prompt", "")).lower()
+        if prompt.startswith(("draw", "resume", "approve")):
+            yes = str(r.get("answer", "")).strip().lower() in YES
+            return [{**r, "event": "approval_request"}, {**r, "event": "approval_answer", "yes": yes}]
+        return [{**r, "event": "operator_decision", "decision": r.get("answer")}]
+    if kind == "object" and "decision" in r and r.get("event") is None:
+        dec = {"plan": "plan_around"}.get(r["decision"], r["decision"])
+        return [{**r, "event": "object"}, {**r, "event": "operator_decision", "decision": dec}]
+    if kind == "plan" and "lines" not in r:
+        r["lines"] = r.get("order", [])
+    if kind == "note" and r.get("source") == "refusal":
+        r.update(event="refusal", reason=r.get("note", ""))
+        return [r]
+    r["event"] = kind
+    if kind == "approval_answer":
         r["yes"] = str(r.get("answer", "")).strip().lower() in YES
-    return r
+    return [r]
+
+
+def normalize(rec: dict) -> dict:
+    """The first event of a record (kept for callers that need one)."""
+    return expand(rec)[0]
 
 
 def read_job_log(path: str) -> list[dict]:
@@ -45,7 +85,7 @@ def read_job_log(path: str) -> list[dict]:
     with open(path) as fh:
         for line in fh:
             if line.strip():
-                out.append(normalize(json.loads(line)))
+                out.extend(expand(json.loads(line)))
     return out
 
 
@@ -116,7 +156,7 @@ def object_responses(events: list[dict]) -> list[dict]:
                 states = [r.get("state") for r in after if r["event"] == "line_state" and r.get("line_id") == lid]
                 followed = "Skipped" in states and "Done" not in states
             elif decision == "plan_around":
-                rp = next((k for k, r in enumerate(after) if r["event"] == "replan"), None)
+                rp = next((k for k, r in enumerate(after) if r["event"] in ("replan", "plan")), None)
                 rn = next((k for k, r in enumerate(after)
                            if r["event"] == "line_state" and r.get("state") == "Running"), None)
                 followed = rp is not None and (rn is None or rp < rn)

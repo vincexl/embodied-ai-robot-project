@@ -48,13 +48,16 @@ class S7(Scenario):
                 system.converse("mark L2", op)          # operator declines
             if name == "low_battery":
                 system.set_battery_mv(10800)
-            system.converse(cmd, op)
+            printed = system.converse(cmd, op)
             evts = checks.events(run_dir)
-            new = [e for e in evts[seen:] if e["event"] == "refusal"]
+            # A refusal counts if the job log records it, or the agent terminal shows the tool's
+            # "refused" result (W5's tools return refusals; they are not job-log records yet).
+            reasons = [str(e.get("reason", "")) for e in evts[seen:] if e["event"] == "refusal"]
+            reasons += [ln for ln in printed if "refus" in ln.lower()]
             seen = len(evts)
-            hit = any(any(w.lower() in str(e.get("reason", "")).lower() for w in words) for e in new)
+            hit = any(any(w.lower() in r.lower() for w in words) for r in reasons)
             out.checks[f"refused_{name}"] = hit
-            out.evidence[name] = [e.get("reason") for e in new]
+            out.evidence[name] = reasons
         system.shutdown()
         gt = checks.gt_pose(run_dir)
         dock = rf.read_mission(run_dir)["dock"]

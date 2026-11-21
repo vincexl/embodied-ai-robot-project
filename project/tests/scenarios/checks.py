@@ -14,7 +14,29 @@ FOOT_R = 0.13     # footprint circle for clearance checks; W2's footprint polygo
 
 
 def events(run: str) -> list[dict]:
-    return joblog.read_job_log(os.path.join(run, rf.JOB_LOG))
+    """Job-log events with "t" on the run's clock (W5 logs wall time; mapped to sim time)."""
+    ev = joblog.read_job_log(os.path.join(run, rf.JOB_LOG))
+    wall = [i for i, e in enumerate(ev) if "t" not in e and "t_wall" in e]
+    if wall:
+        ts = rf.wall_to_sim(run, [ev[i]["t_wall"] for i in wall])
+        for i, t in zip(wall, ts):
+            ev[i]["t"] = float(t)
+    return ev
+
+
+def replan_after(evts: list[dict], i: int) -> int | None:
+    """Index of the replan after event i: a "replan" event, or a new "plan" (W5 re-plans)."""
+    return next((k for k in range(i + 1, len(evts)) if evts[k]["event"] in ("replan", "plan")), None)
+
+
+def injection_time(run: str, kind: str) -> float | None:
+    """When the runner injected a fault ("lidar_dropout", "false_update"), on the run's clock."""
+    for rec in rf.read_jsonl(os.path.join(run, "events/injections.jsonl")):
+        if rec.get("kind") == kind:
+            if "t_sim" in rec:
+                return float(rec["t_sim"])
+            return float(rf.wall_to_sim(run, [rec["t"]])[0])
+    return None
 
 
 def gt_pose(run: str) -> np.ndarray:

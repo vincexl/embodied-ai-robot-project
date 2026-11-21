@@ -175,3 +175,27 @@ def test_abort_followed():
     log = [ev(event="object", object={}), ev(event="operator_decision", decision="abort"),
            ev(event="line_state", line_id="L3", state="Running")]
     assert not joblog.object_responses(log)[0]["decision_followed"]
+
+
+def test_w5_job_log_records_expand():
+    recs = [{"ts": "2026-11-21T10:00:00+00:00", "kind": "plan", "order": ["L1", "L2"]},
+            {"ts": "2026-11-21T10:00:05+00:00", "kind": "answer", "line_id": "L1",
+             "prompt": "Draw L1 (0.85 m, from (0.45, 0.45) to (1.30, 0.45))? [y/n/skip/abort]", "answer": "y"},
+            {"ts": "2026-11-21T10:00:05+00:00", "kind": "state", "line_id": "L1", "outcome": "Approved"},
+            {"ts": "2026-11-21T10:00:06+00:00", "kind": "state", "line_id": "L1", "outcome": "Running"},
+            {"ts": "2026-11-21T10:00:20+00:00", "kind": "object", "line_id": "L1", "object": {"id": "o1"},
+             "decision": "plan"},
+            {"ts": "2026-11-21T10:00:21+00:00", "kind": "plan", "order": ["L1", "L2"]},
+            {"ts": "2026-11-21T10:00:22+00:00", "kind": "answer", "line_id": "L1",
+             "prompt": "Resume L1 from 0.30 m? [y/n/skip/abort]", "answer": "y"},
+            {"ts": "2026-11-21T10:00:23+00:00", "kind": "state", "line_id": "L1", "outcome": "Running"},
+            {"ts": "2026-11-21T10:00:40+00:00", "kind": "note", "line_id": "", "source": "refusal",
+             "note": "battery below 11.0 V"}]
+    ev = [e for r in recs for e in joblog.expand(r)]
+    names = [e["event"] for e in ev]
+    assert names.count("approval_request") == 2 and names.count("operator_decision") == 1
+    assert ev[1]["t_wall"] == pytest.approx(1795255205.0, abs=1e-6)
+    assert joblog.check_approvals(ev)["ac6_passed"]
+    resp = joblog.object_responses(ev)[0]
+    assert resp["decision"] == "plan_around" and resp["correct"]       # the new plan is the replan
+    assert len(joblog.refusals(ev)) == 1

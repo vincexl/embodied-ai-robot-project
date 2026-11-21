@@ -43,12 +43,24 @@ class Trigger:
 
     def __init__(self, when, action, once: bool = True):
         self.when, self.action, self.once, self.fired = when, action, once, False
+        self.fire_at = None     # live adapter: set when a delayed condition has matched
+
+
+DRAW_SPEED_M_S = 0.05   # NV-4 default; used when the log has no progress records
 
 
 def progress_at_least(line_id: str, metres: float):
-    """Trigger condition: the line has been drawn to at least `metres`."""
-    return lambda r: (r.get("event") == "line_progress" and r.get("line_id") == line_id
-                      and float(r.get("progress_m", 0)) >= metres)
+    """Trigger condition: the line has been drawn to at least `metres`.
+
+    Matches a line_progress record when the log has them (the fake). W5's log has no
+    progress records during a line, so the condition also carries running_delay_s:
+    the live adapter fires that long after the line's Running record."""
+    def when(r):
+        return (r.get("event") == "line_progress" and r.get("line_id") == line_id
+                and float(r.get("progress_m", 0)) >= metres)
+    when.line_id = line_id
+    when.running_delay_s = metres / DRAW_SPEED_M_S
+    return when
 
 
 class Scenario:

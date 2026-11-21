@@ -161,11 +161,17 @@ class FakeSystem:
     def remove_object(self, oid: str) -> None:
         self.objects.pop(oid, None)
 
+    def _injected(self, kind: str, **info) -> None:
+        rf.append_jsonl(os.path.join(self.run_dir, "events/injections.jsonl"),
+                        {"kind": kind, "t_sim": round(self.t, 3), **info})
+
     def lidar_dropout(self, duration_s: float) -> None:
+        self._injected("lidar_dropout", seconds=duration_s)
         self.dropout_until = self.t + duration_s
         self.dropout_start = self.t
 
     def false_update(self, offset_m: float) -> None:
+        self._injected("false_update", offset_m=offset_m)
         accept = self.faults.get("accept_false_update", False)
         self.upd.append([round(self.t, 3), 1 if accept else 0, offset_m, 0.0, 0.0])
         if accept:

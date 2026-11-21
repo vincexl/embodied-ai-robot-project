@@ -72,7 +72,7 @@ class S3(Scenario):
         moved = checks.first_motion_after(gt, t_obj + 0.5)
         out.checks["SF-2_no_motion_before_answer"] = (dec_i is not None and
                                                       (moved is None or moved >= float(evts[dec_i]["t"])))
-        rep_i = checks.first(evts, event="replan")
+        rep_i = checks.replan_after(evts, dec_i) if dec_i is not None else None
         nxt = next((k for k in range(dec_i + 1, len(evts)) if evts[k]["event"] == "approval_request"), None) \
             if dec_i is not None else None
         out.checks["PL-6_replan_before_next_ask"] = (rep_i is not None and dec_i is not None and rep_i > dec_i

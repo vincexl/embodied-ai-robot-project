@@ -49,8 +49,9 @@ class S5(Scenario):
         out = RunOutcome(run_dir)
         # The dropout began at the trigger record (the L1 progress record at >= 0.3 m) plus the
         # adapter's injection latency (0 for the fake; a ros2 CLI call takes about a second).
+        # Prefer the injection log's own time; else the trigger record plus the adapter's latency.
         lag = getattr(system, "inject_latency_s", 0.0)
-        t_drop = lag + next(float(e["t"]) for e in evts if e["event"] == "line_progress"
+        t_drop = checks.injection_time(run_dir, "lidar_dropout") or lag + next(float(e["t"]) for e in evts if e["event"] == "line_progress"
                             and e.get("line_id") == "L1" and float(e["progress_m"]) >= 0.3)
         gap_i = checks.first(evts, event="localization_gap")
         out.checks["LC-4_gap_reported"] = gap_i is not None
@@ -75,7 +76,7 @@ class S5(Scenario):
             if e["event"] == "line_state":
                 states[e["line_id"]] = e["state"]
         out.checks["LC-4_line_finished_after"] = states.get("L1") == "Done"
-        t_false = lag + next(float(e["t"]) for e in evts if e["event"] == "line_progress"
+        t_false = checks.injection_time(run_dir, "false_update") or lag + next(float(e["t"]) for e in evts if e["event"] == "line_progress"
                              and e.get("line_id") == "L2" and float(e["progress_m"]) >= 0.3)
         near = upd[np.abs(upd[:, 0] - t_false) < 0.5 + lag]
         big = near[np.hypot(near[:, 2], near[:, 3]) > 0.4]

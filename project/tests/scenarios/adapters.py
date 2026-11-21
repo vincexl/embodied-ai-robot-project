@@ -32,7 +32,7 @@ import urllib.request
 import uuid
 
 from scoring import runfolder as rf
-from scoring.joblog import normalize
+from scoring.joblog import expand
 
 from .scripted_operator import Question
 
@@ -234,19 +234,33 @@ class LiveSystem:
 
     def _check_triggers(self, triggers, seen: int) -> int:
         recs = rf.read_jsonl(os.path.join(self.run_dir, rf.JOB_LOG))
-        for rec in recs[seen:]:
-            rec = normalize(rec)
-            for trig in triggers:
-                if not (trig.fired and trig.once) and trig.when(rec):
-                    trig.fired = True
-                    trig.action(self)
+        now = time.time()
+        for raw in recs[seen:]:
+            for rec in expand(raw):
+                for trig in triggers:
+                    if trig.fired and trig.once:
+                        continue
+                    if trig.when(rec):
+                        trig.fired = True
+                        trig.action(self)
+                    delay = getattr(trig.when, "running_delay_s", None)
+                    if (delay is not None and trig.fire_at is None and rec.get("event") == "line_state"
+                            and rec.get("state") == "Running" and rec.get("line_id") == trig.when.line_id):
+                        trig.fire_at = now + delay
+        for trig in triggers:
+            if trig.fire_at is not None and not trig.fired and now >= trig.fire_at:
+                trig.fired = True
+                trig.action(self)
         return len(recs)
 
     # ---- world changes and faults -------------------------------------------------------------
-    def _ros(self, cmd: str) -> str:
+    def _ros(self, cmd: str, kind: str = "") -> str:
+        t0 = time.time()
         r = subprocess.run(cmd, shell=True, capture_output=True, text=True, timeout=60)
+        # t = when the call returned (the fault is in effect by then); t is wall time.
         rf.append_jsonl(os.path.join(self.run_dir, "events/injections.jsonl"),
-                        {"t": time.time(), "cmd": cmd, "rc": r.returncode, "out": r.stdout[-500:]})
+                        {"kind": kind, "t": time.time(), "t_called": t0, "cmd": cmd, "rc": r.returncode,
+                         "out": r.stdout[-500:]})
         return r.stdout
 
     def _http(self, method: str, url: str, body: dict | None = None) -> dict:
@@ -288,13 +302,13 @@ class LiveSystem:
         self._http("DELETE", f"{WEB}/sim/objects/{oid}")
 
     def lidar_dropout(self, duration_s: float) -> None:
-        self._ros(LIDAR_DROPOUT.format(seconds=duration_s))
+        self._ros(LIDAR_DROPOUT.format(seconds=duration_s), "lidar_dropout")
 
     def false_update(self, offset_m: float) -> None:
-        self._ros(FALSE_UPDATE.format(dx=offset_m))
+        self._ros(FALSE_UPDATE.format(dx=offset_m), "false_update")
 
     def set_battery_mv(self, mv: int) -> None:
-        self._ros(SET_BATTERY.format(mv=mv))
+        self._ros(SET_BATTERY.format(mv=mv), "battery")
 
     def true_pose(self) -> tuple:
         gt = rf.read_gt_pose(self.run_dir)

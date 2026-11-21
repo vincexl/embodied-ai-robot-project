@@ -179,6 +179,17 @@ def _w2_rows(run: str) -> list[dict]:
     return read_csv_rows(os.path.join(run, W2_TRUTH))
 
 
+def wall_to_sim(run: str, t_wall):
+    """Map wall-clock times to the sim clock with W2's (t_wall, t_sim) pairs; identity without them."""
+    rows = _w2_rows(run)
+    t_wall = np.asarray(t_wall, float)
+    if not rows:
+        return t_wall
+    tw = np.array([float(r["t_wall"]) for r in rows])
+    ts = np.array([float(r["t_sim"]) for r in rows])
+    return np.interp(t_wall, tw, ts)
+
+
 def read_gt_pose(run: str) -> np.ndarray:
     """Gazebo's true base_link pose, N x (t, x, y, yaw), on the sim clock.
 
