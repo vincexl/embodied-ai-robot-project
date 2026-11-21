@@ -1,0 +1,18 @@
+{"t": 1795270855.8964348, "text": "Mission paper_test (4 lines) from /workspace/project/experiments/runs/sim/20261121T142042Z_sim_S4_01/mission.json"}
+{"t": 1795270855.9018033, "text": "Job log /workspace/project/experiments/runs/sim/20261121T142042Z_sim_S4_01/job_log.jsonl; navigation: navigation.api; robot: ROS 2 topics"}
+{"t": 1795270858.999174, "text": "[11/21/26 14:20:58] INFO     Processing request of type            server.py:733"}
+{"t": 1795270859.0021658, "text": "                             ListToolsRequest                                   "}
+{"t": 1795270859.0072927, "text": "[11/21/26 14:20:58] INFO     Processing request of type            server.py:733"}
+{"t": 1795270859.0112548, "text": "                             ListToolsRequest                                   "}
+{"t": 1795270859.386321, "text": "Loaded 16 line-marking tools: ['get_robot_pose', 'get_car_status', 'get_unexpected_objects', 'check_work_zone', 'plan_job', 'show_plan', 'start_marking_job', 'mark_line', 'go_to_point', 'stop_robot', 'get_planned_lines', 'get_mission_info', 'get_line_status', 'get_job_summary', 'get_job_events', 'add_job_note']"}
+{"t": 1795270859.3903947, "text": ""}
+{"t": 1795270859.393396, "text": "Line-marking agent ready. Commands: /status, /plan, /mark [all | L1 L2 ...], /stop, /help, /quit"}
+{"t": 1795270859.3961608, "text": ""}
+{"t": 1795270859.3991082, "text": "You>"}
+{"t": 1795270859.4601648, "text": "Plan 0eaa8ced for paper_test: 1 line(s) to draw, 0.58 m of ink, 0.25 m of transit, est. 28 s"}
+{"t": 1795270859.4683814, "text": "  1. L1  0.58 m  (0.72, 0.45) -> (1.30, 0.45)   transit 0.25 m from (0.22, 0.62)"}
+{"t": 1795270859.4815505, "text": "Operator> Draw L1 (0.58 m, from (0.72, 0.45) to (1.30, 0.45))? [y/n/skip/abort] "}
+{"t": 1795270889.979883, "text": "L1 done (0.58 m). Executor: {'end_error_m': 0.0002, 'lateral_rms_mm': 0.32}. Camera: {'frames': 281, 'present_fraction': 0.406, 'mean_abs_offset_mm': 0.27, 'max_abs_offset_mm': 0.77, 'mean_angle_deg': 0.05}"}
+{"t": 1795270890.0411782, "text": "Job finished. Done: ['L1']; skipped: -; remaining: ['L2', 'L3', 'L4']."}
+{"t": 1795270890.0571942, "text": "{\"outcome\": \"finished\", \"states\": {\"L1\": \"Done\", \"L2\": \"unknown\", \"L3\": \"unknown\", \"L4\": \"unknown\"}, \"done\": [\"L1\"], \"remaining\": [\"L2\", \"L3\", \"L4\"], \"skipped\": [], \"plan_sha256\": \"0eaa8ced95459526522f104d832ec0fb65565efb396724273a35967faccb9003\"}"}
+{"t": 1795270890.0710886, "text": "You>"}

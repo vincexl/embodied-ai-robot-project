@@ -78,6 +78,7 @@ class RosRobotIO:
         self._line_checks: list[dict] | None = None
         self._summary: tuple[dict, float] | None = None
         self._safety: tuple[dict, float] | None = None
+        self._rejections: list[dict] = []        # localizer updates its gate rejected (LC-3)
 
         n = self.node
         n.create_subscription(Odometry, "/odometry/global", self._on_pose, 10)
@@ -89,6 +90,7 @@ class RosRobotIO:
                              durability=DurabilityPolicy.TRANSIENT_LOCAL)
         n.create_subscription(String, "/line_check/summary", self._on_summary, latched)
         n.create_subscription(String, "/safety/status", self._on_safety, 10)
+        n.create_subscription(String, "/localization/events", self._on_loc_event, 50)
         self._pen_pub = n.create_publisher(Int32, "/pico/pen/cmd", reliable)
         self._vel_pub = n.create_publisher(Twist, "/pico/cmd_vel", qos_profile_sensor_data)
         self._state_pub = n.create_publisher(String, "/job/state", latched)
@@ -146,6 +148,21 @@ class RosRobotIO:
             return
         with self._lock:
             self._safety = (data, time.monotonic())
+
+    def _on_loc_event(self, msg) -> None:
+        try:
+            data = json.loads(msg.data)
+        except json.JSONDecodeError:
+            return
+        if data.get("event") == "rejected":
+            with self._lock:
+                self._rejections = (self._rejections + [data])[-50:]
+
+    def take_rejections(self) -> list[dict]:
+        """Localizer updates rejected by its gate since the last call (W7, 2026-11-21)."""
+        with self._lock:
+            out, self._rejections = self._rejections, []
+        return out
 
     # ── RobotIO ─────────────────────────────────────────────────────────
     def line_summary(self) -> tuple[dict | None, float | None]:

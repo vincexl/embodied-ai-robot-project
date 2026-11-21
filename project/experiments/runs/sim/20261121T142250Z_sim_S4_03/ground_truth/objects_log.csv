@@ -1,0 +1,4 @@
+t,t_wall,action,id,kind,x,y,yaw,sx,sy,sz,walk_to_x,walk_to_y
+35.176,1795271010.302,insert,walkercaff3c,person,1.6833,1.0496,0.0000,,,,1.68333,-0.15036
+37.996,1795271013.809,remove,walkercaff3c,person,1.6833,1.0496,0.0000,,,,1.68333,-0.15036
+38.218,1795271014.176,insert,walkercaff3c_stand,person,1.6833,-0.1504,0.0000,,,,,

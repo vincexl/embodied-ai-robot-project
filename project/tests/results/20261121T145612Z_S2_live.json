@@ -1,0 +1,104 @@
+{
+  "scenario": "S2",
+  "title": "Plan and draw all lines, no objects",
+  "requirements": [
+    "PL-1",
+    "PL-2",
+    "PL-3",
+    "NV-2",
+    "NV-3",
+    "NV-4",
+    "LC-6",
+    "AC-1",
+    "AC-2",
+    "AC-3",
+    "AG-3"
+  ],
+  "pass_rule": "9 of 10 runs pass",
+  "runs": 1,
+  "runs_passed": 1,
+  "passed": false,
+  "adapter": "live",
+  "git_commit": "",
+  "written": "2026-11-21T14:56:12.493462+00:00",
+  "details": [
+    {
+      "run_dir": "sim/20261121T145247Z_sim_S2_01",
+      "passed": true,
+      "checks": {
+        "AC-1_straightness": true,
+        "AC-2_position": true,
+        "AC-3_heading": true,
+        "all_lines_drawn": true,
+        "no_stray_ink": true,
+        "LC-6": true,
+        "LC-4": true,
+        "PL-1_plan_first": true,
+        "PL-2": true,
+        "PL-3_turns_pen_up": true,
+        "NV-4": true,
+        "AC-6": true,
+        "AG-3_one_ask_per_line": true
+      },
+      "evidence": {
+        "lines": [
+          {
+            "id": "L1",
+            "straightness_max_mm": 0.31991518448564776,
+            "straightness_rms_mm": 0.16887793758175668,
+            "position_error_mm": 1.7042593699317619,
+            "heading_error_deg": 0.015526475846718778
+          },
+          {
+            "id": "L2",
+            "straightness_max_mm": 0.6103738147797378,
+            "straightness_rms_mm": 0.22207243823087805,
+            "position_error_mm": 1.8389671013915059,
+            "heading_error_deg": 0.015251645601466635
+          },
+          {
+            "id": "L3",
+            "straightness_max_mm": 0.3433177175852925,
+            "straightness_rms_mm": 0.15895632479135,
+            "position_error_mm": 1.1261438629233897,
+            "heading_error_deg": 0.011550527182588985
+          },
+          {
+            "id": "L4",
+            "straightness_max_mm": 0.5703316157274428,
+            "straightness_rms_mm": 0.2769164265766707,
+            "position_error_mm": 2.2505554869853333,
+            "heading_error_deg": 0.057549146263001366
+          }
+        ],
+        "localization": {
+          "n": 2701,
+          "median_m": 0.002432488437793625,
+          "p95_m": 0.003968526174790796,
+          "max_m": 0.00455678066182613,
+          "heading_median_deg": 0.040107045659140486,
+          "heading_p95_deg": 0.07849521793300447,
+          "lc6_passed": true
+        },
+        "update_gaps_max_s": 0.14400000000000546,
+        "pen_resend_max_s": 0.5060000000000002,
+        "draw_speed": {
+          "median_m_s": 0.050000000000004444,
+          "nv4_passed": true
+        },
+        "approvals": {
+          "lines": 4,
+          "requests": 4,
+          "per_line": 1.0,
+          "by_line": {
+            "L1": 1,
+            "L4": 1,
+            "L2": 1,
+            "L3": 1
+          }
+        }
+      },
+      "error": ""
+    }
+  ]
+}

@@ -1,0 +1,16 @@
+{"t": 1795267828.1247976, "from": "agent", "kind": "approval", "line_id": "L1", "text": "Operator> Draw L1 (0.58 m, from (0.72, 0.45) to (1.30, 0.45))? [y/n/skip/abort] "}
+{"t": 1795267828.1247976, "from": "operator", "text": "yes"}
+{"t": 1795267854.2589002, "from": "agent", "kind": "resume", "line_id": "", "text": "Operator> [r]etry from there / [s]kip this line / [a]bort job "}
+{"t": 1795267854.2589002, "from": "operator", "text": "yes"}
+{"t": 1795267854.383189, "from": "agent", "kind": "approval", "line_id": "L1", "text": "Operator> Resume L1 from 0.51 m (0.07 m left, to (1.30, 0.45))? [y/n/skip/abort] "}
+{"t": 1795267854.383189, "from": "operator", "text": "yes"}
+{"t": 1795267855.561357, "from": "agent", "kind": "resume", "line_id": "", "text": "Operator> [r]etry from there / [s]kip this line / [a]bort job "}
+{"t": 1795267855.561357, "from": "operator", "text": "yes"}
+{"t": 1795267855.6791303, "from": "agent", "kind": "approval", "line_id": "L1", "text": "Operator> Draw L1 (0.58 m, from (0.72, 0.45) to (1.30, 0.45))? [y/n/skip/abort] "}
+{"t": 1795267855.6791303, "from": "operator", "text": "yes"}
+{"t": 1795267856.8490808, "from": "agent", "kind": "resume", "line_id": "", "text": "Operator> [r]etry from there / [s]kip this line / [a]bort job "}
+{"t": 1795267856.8490808, "from": "operator", "text": "yes"}
+{"t": 1795267856.9670236, "from": "agent", "kind": "approval", "line_id": "L1", "text": "Operator> Draw L1 (0.58 m, from (0.72, 0.45) to (1.30, 0.45))? [y/n/skip/abort] "}
+{"t": 1795267856.9670236, "from": "operator", "text": "yes"}
+{"t": 1795267890.7866964, "from": "agent", "kind": "approval", "line_id": "L2", "text": "Operator> Draw L2 (0.58 m, from (0.72, 0.80) to (1.30, 0.80))? [y/n/skip/abort] "}
+{"t": 1795267890.7866964, "from": "operator", "text": "yes"}

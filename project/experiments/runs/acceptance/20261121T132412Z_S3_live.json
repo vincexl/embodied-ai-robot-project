@@ -1,0 +1,54 @@
+{
+  "scenario": "S3",
+  "title": "Box inserted between jobs on a planned line",
+  "requirements": [
+    "SM-7",
+    "PL-6",
+    "SF-1",
+    "SF-2",
+    "SF-4"
+  ],
+  "pass_rule": "3 of 3 runs pass",
+  "runs": 1,
+  "runs_passed": 0,
+  "passed": false,
+  "adapter": "live",
+  "git_commit": "",
+  "written": "2026-11-21T13:24:12.248160+00:00",
+  "details": [
+    {
+      "run_dir": "sim/20261121T132033Z_sim_S3_01",
+      "passed": false,
+      "checks": {
+        "SF-1_object_reported": true,
+        "SF-1_position_10cm": false,
+        "SF-2_stopped": true,
+        "SF-2_pen_up": true,
+        "SF-2_asked_before_moving": true,
+        "SF-2_no_motion_before_answer": true,
+        "PL-6_replan_before_next_ask": true,
+        "SM-7_not_in_map": true,
+        "SF-4_clearance_20cm_at_stop": true,
+        "AC-4_no_contact": true
+      },
+      "evidence": {
+        "box": [
+          0.9214313740135895,
+          0.8
+        ],
+        "reported": {
+          "id": "U1",
+          "x": 1.023,
+          "y": 0.788,
+          "size_m": 0.202,
+          "moving": true,
+          "distance_m": 0.38
+        },
+        "clearance_at_stop_m": 0.46115489038275637,
+        "clearance_whole_run_m": 0.40900653345642723,
+        "decision": "plan_around"
+      },
+      "error": ""
+    }
+  ]
+}

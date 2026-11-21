@@ -55,11 +55,15 @@ class NavAdapter:
         self.name = name
 
     def plan_job(self, mission: dict, done: list[str], aborted: dict[str, float],
-                 extra_obstacles: list[dict], start_pose: dict | None = None) -> dict:
+                 extra_obstacles: list[dict], start_pose: dict | None = None,
+                 drawn_intervals: dict | None = None) -> dict:
         fn = self.backend.plan_job
         kwargs = {}
-        if "start_pose" in inspect.signature(fn).parameters:
+        params = inspect.signature(fn).parameters
+        if "start_pose" in params:
             kwargs["start_pose"] = start_pose
+        if "drawn_intervals" in params:
+            kwargs["drawn_intervals"] = drawn_intervals or {}
         plan = fn(mission, list(done), dict(aborted), list(extra_obstacles), **kwargs)
         missing = [k for k in PLAN_KEYS if k not in plan]
         if missing:
@@ -78,6 +82,11 @@ class NavAdapter:
 
     def stop(self) -> None:
         self.backend.stop()
+
+    def drawn_intervals(self, line_id: str) -> list | None:
+        """What is drawn of a line so far, while it runs; None if the backend cannot tell."""
+        fn = getattr(self.backend, "drawn_intervals", None)
+        return fn(line_id) if fn else None
 
     def can_go_to(self) -> bool:
         return hasattr(self.backend, "go_to")
@@ -153,9 +162,13 @@ class W3Backend:
         self.nav = navigator
 
     def plan_job(self, mission: dict, done: list[str], aborted: dict[str, float],
-                 extra_obstacles: list[dict], start_pose: dict | None = None) -> dict:
+                 extra_obstacles: list[dict], start_pose: dict | None = None,
+                 drawn_intervals: dict | None = None) -> dict:
         own = getattr(self.nav.executor, "partial", {}) or {}
-        partial = {lid: own.get(lid) or [[0.0, float(m)]] for lid, m in aborted.items()}
+        logged = drawn_intervals or {}
+        # After a restart the executor has no intervals of its own: use the job log's (a line
+        # drawn in reverse is not [0, m]). W7 integration, 2026-11-21.
+        partial = {lid: own.get(lid) or logged.get(lid) or [[0.0, float(m)]] for lid, m in aborted.items()}
         self.nav.restore(done=list(done), partial=partial)
         if extra_obstacles:
             # W3 takes the /objects/unexpected format and keeps the footprint 0.20 m away
@@ -170,6 +183,9 @@ class W3Backend:
 
     def stop(self) -> None:
         self.nav.stop("agent")
+
+    def drawn_intervals(self, line_id: str) -> list:
+        return self.nav.executor.drawn_intervals(line_id)
 
 
 def load_nav(backend: str | None = None, io=None, mission_path=None) -> NavAdapter:

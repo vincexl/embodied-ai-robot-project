@@ -1,0 +1,24 @@
+{
+  "scenario": "S5",
+  "title": "Lidar update dropped for 2 s, and a false update 50 cm off",
+  "requirements": [
+    "LC-3",
+    "LC-4"
+  ],
+  "pass_rule": "3 of 3 runs pass",
+  "runs": 1,
+  "runs_passed": 0,
+  "passed": false,
+  "adapter": "live",
+  "git_commit": "",
+  "written": "2026-11-21T13:42:48.910091+00:00",
+  "details": [
+    {
+      "run_dir": "sim/20261121T134150Z_sim_S5_01",
+      "passed": false,
+      "checks": {},
+      "evidence": {},
+      "error": "StopIteration()\nTraceback (most recent call last):\n  File \"/workspace/project/tests/scenarios/base.py\", line 106, in run_scenario\n    out = scenario.run_once(system, run_dir, i)\n  File \"/workspace/project/tests/scenarios/s5_localizer_faults.py\", line 79, in run_once\n    t_false = checks.injection_time(run_dir, \"false_update\") or lag + next(float(e[\"t\"]) for e in evts if e[\"event\"] == \"line_progress\"\nStopIteration\n"
+    }
+  ]
+}

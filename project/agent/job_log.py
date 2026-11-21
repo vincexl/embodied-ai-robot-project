@@ -101,6 +101,21 @@ class JobLog:
                 if r["outcome"] in ("Aborted", "Planned", "Approved")
                 and float(r.get("progress_m", 0.0)) > 0.0}
 
+    def drawn_intervals(self) -> dict[str, list]:
+        """Latest drawn intervals [[from_m, to_m], ...] per line that is not Done, from the
+        progress records written while a line runs and the Aborted records. A restart after a
+        crash resumes from them (AG-5, PL-5). W7 integration, 2026-11-21."""
+        out: dict[str, list] = {}
+        for rec in self.records():
+            lid = rec.get("line_id")
+            if rec["kind"] == "progress" and rec.get("drawn_intervals"):
+                out[lid] = rec["drawn_intervals"]
+            elif rec["kind"] == "state" and rec.get("outcome") == "Done":
+                out.pop(lid, None)
+            elif rec["kind"] == "state" and rec.get("drawn_intervals"):
+                out[lid] = rec["drawn_intervals"]
+        return out
+
     def events(self, kind: str, limit: int | None = None) -> list[dict]:
         found = [r for r in self.records() if r["kind"] == kind]
         return found[-limit:] if limit else found
@@ -149,6 +164,16 @@ class JobLog:
         return self._append({"kind": "plan", "plan_sha256": plan_sha256,
                              "mission_sha256": mission_sha256, "order": order,
                              "unplannable": unplannable, "extra_obstacles": extra_obstacles})
+
+    def record_rejection(self, line_id: str | None, event: dict) -> dict:
+        """A localizer update rejected by its gate while a line ran (LC-3): logged, not fused."""
+        keep = {k: event[k] for k in ("t", "dx", "dy", "dyaw_deg", "reason", "innovation") if k in event}
+        return self._append({"kind": "update_rejected", "line_id": line_id, **keep})
+
+    def record_progress(self, line_id: str, drawn_intervals: list) -> dict:
+        """How much of a Running line is drawn (about once a second): not a state change."""
+        return self._append({"kind": "progress", "line_id": line_id,
+                             "drawn_intervals": drawn_intervals})
 
     def record_startup(self, line_id: str, decision: str) -> dict:
         return self._append({"kind": "startup", "line_id": line_id, "decision": decision})

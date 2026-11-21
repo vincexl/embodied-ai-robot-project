@@ -104,6 +104,22 @@ class MotionExecutor:
         self.max_silence = 0.0
         self.trace: list[dict] = []                     # optional per-tick log (tests)
         self.record_trace = False
+        # The line being drawn and its stroke logs, readable from another thread while it
+        # runs (W7, 2026-11-21: the agent logs progress so a killed agent can resume, AG-5).
+        self.live: tuple[str, list] | None = None
+
+    def drawn_intervals(self, line_id: str, logs: list | None = None) -> list[list[float]]:
+        """Intervals [from_m, to_m] of the line drawn so far: earlier ones plus the strokes in
+        `logs` (default: the line being drawn now)."""
+        if logs is None:
+            live = self.live
+            logs = list(live[1]) if live and live[0] == line_id else []
+        intervals = [list(iv) for iv in self.partial.get(line_id, [])]
+        for lg in logs:
+            if lg.drawn_m > 0.001:
+                sign = 1.0 if lg.to_m >= lg.from_m else -1.0
+                intervals.append(sorted([lg.from_m, round(lg.from_m + sign * lg.drawn_m, 4)]))
+        return intervals
 
     # ----- small helpers -----------------------------------------------------
     def _pen(self, cmd: int) -> None:
@@ -292,6 +308,7 @@ class MotionExecutor:
             return {**base, "reason": f"not plannable: {reason}"}
         job = plan["jobs"][0]
         logs: list[StrokeLog] = []
+        self.live = (line_id, logs)
         self.max_silence = 0.0
         n_pen0 = len(self.pen_log)
         status, reason, code = "done", "", ""
@@ -307,11 +324,8 @@ class MotionExecutor:
         except Exception as exc:   # never leave the pen down or the wheels turning
             self._halt()
             status, reason, code = "aborted", f"internal error: {exc!r}", "internal"
-        intervals = list(self.partial.get(line_id, []))
-        for lg in logs:
-            if lg.drawn_m > 0.001:
-                sign = 1.0 if lg.to_m >= lg.from_m else -1.0
-                intervals.append(sorted([lg.from_m, round(lg.from_m + sign * lg.drawn_m, 4)]))
+        self.live = None
+        intervals = self.drawn_intervals(line_id, logs)
         if status == "done":
             self.done.add(line_id)
             self.partial.pop(line_id, None)

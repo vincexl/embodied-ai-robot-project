@@ -79,6 +79,7 @@ class ObjectDetectorNode(Node):
 
         self.pose: Pose2D | None = None
         self.pose_stamp: float | None = None
+        self.turn_rate = 0.0                  # robot yaw rate from the pose's twist (rad/s)
         self.path = None
         self.stop = True                      # until the first scan says otherwise
         self.last_status: dict = {"stop": True, "reason": "starting"}
@@ -100,6 +101,7 @@ class ObjectDetectorNode(Node):
         p = msg.pose.pose.position
         self.pose = Pose2D(p.x, p.y, yaw_from_quaternion(q.x, q.y, q.z, q.w))
         self.pose_stamp = stamp_s(msg.header)
+        self.turn_rate = float(msg.twist.twist.angular.z)
 
     def on_path(self, msg: PathMsg) -> None:
         self.path = path_points(msg)
@@ -108,7 +110,7 @@ class ObjectDetectorNode(Node):
         self.last_scan_wall = self.get_clock().now()
         out = self.detector.process_scan(stamp_s(msg.header), msg.ranges, msg.angle_min,
                                          msg.angle_increment, self.pose, self.pose_stamp,
-                                         self.path)
+                                         self.path, self.turn_rate)
         self.pub_objects.publish(String(data=json.dumps(out.objects)))
         self.last_status = {"stop": out.stop, "reason": out.reason, "stamp": stamp_s(msg.header),
                             "objects": len(out.objects), **out.status}

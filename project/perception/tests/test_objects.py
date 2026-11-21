@@ -241,3 +241,24 @@ def test_offsets_yaml_aliases(tmp_path):
     assert off.pen_tip.x == pytest.approx(-0.09)
     assert off.camera_down.x == pytest.approx(0.0396)         # fallback kept
     assert off.footprint.x_max == pytest.approx(0.12) and off.footprint.half_width == 0.1
+
+
+def _turning_box(det, give_rate: bool):
+    """Robot turns in place at 0.6 rad/s; the pose used for the scan lags more and more
+    (as the unskewed sweep and the pose latency do while the turn speeds up)."""
+    obj = (1.15, 0.95, 0.08)
+    out = None
+    for k in range(12):
+        yaw = 0.06 * k
+        true = Pose2D(START.x, START.y, yaw)
+        est = Pose2D(START.x, START.y, yaw - 0.012 * k)
+        out = run(det, true, [obj], 0.1 * k, pose_est=est) if not give_rate else \
+            det.process_scan(0.1 * k, scan(true, BOXES + ROOM, [obj], (OFF.lidar.x, OFF.lidar.y), 0.0),
+                             ANGLE_MIN, ANGLE_INC, est, 0.1 * k, None, 0.6)
+    return [t.moving for t in det.tracks]
+
+
+def test_static_box_seen_while_turning_is_not_a_person():
+    """Live S3 (W7, 2026-11-21): a box was latched as a person during a 0.6 rad/s turn."""
+    assert any(_turning_box(make_detector(), give_rate=False))     # the effect, without the rate
+    assert not any(_turning_box(make_detector(), give_rate=True))

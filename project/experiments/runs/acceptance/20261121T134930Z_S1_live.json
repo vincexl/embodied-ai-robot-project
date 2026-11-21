@@ -1,0 +1,115 @@
+{
+  "scenario": "S1",
+  "title": "Upload and convert the test plan and the factory plan",
+  "requirements": [
+    "FP-1",
+    "FP-2",
+    "FP-3",
+    "FP-4",
+    "FP-5",
+    "FP-6",
+    "FP-7"
+  ],
+  "pass_rule": "3 of 3 runs pass",
+  "runs": 3,
+  "runs_passed": 3,
+  "passed": true,
+  "adapter": "live",
+  "git_commit": "",
+  "written": "2026-11-21T13:49:30.412756+00:00",
+  "details": [
+    {
+      "run_dir": "sim/20261121T134925Z_sim_S1_01",
+      "passed": true,
+      "checks": {
+        "paper_test_converted": true,
+        "paper_test_files": true,
+        "paper_test_mission_contract": true,
+        "paper_test_grid_1cm": true,
+        "factory_floor_converted": true,
+        "factory_floor_files": true,
+        "factory_floor_mission_contract": true,
+        "factory_floor_grid_1cm": true,
+        "no_units_refused": true
+      },
+      "evidence": {
+        "paper_test": {
+          "errors": [],
+          "warnings": [],
+          "problems": []
+        },
+        "factory_floor": {
+          "errors": [],
+          "warnings": [],
+          "problems": []
+        },
+        "no_units": [
+          "{\"level\": \"error\", \"code\": \"no_units\", \"message\": \"The drawing has no units ($INSUNITS is unset). In AutoCAD run UNITS and set Insertion scale to Meters, Centimeters or Millimeters.\"}"
+        ]
+      },
+      "error": ""
+    },
+    {
+      "run_dir": "sim/20261121T134927Z_sim_S1_02",
+      "passed": true,
+      "checks": {
+        "paper_test_converted": true,
+        "paper_test_files": true,
+        "paper_test_mission_contract": true,
+        "paper_test_grid_1cm": true,
+        "factory_floor_converted": true,
+        "factory_floor_files": true,
+        "factory_floor_mission_contract": true,
+        "factory_floor_grid_1cm": true,
+        "no_units_refused": true
+      },
+      "evidence": {
+        "paper_test": {
+          "errors": [],
+          "warnings": [],
+          "problems": []
+        },
+        "factory_floor": {
+          "errors": [],
+          "warnings": [],
+          "problems": []
+        },
+        "no_units": [
+          "{\"level\": \"error\", \"code\": \"no_units\", \"message\": \"The drawing has no units ($INSUNITS is unset). In AutoCAD run UNITS and set Insertion scale to Meters, Centimeters or Millimeters.\"}"
+        ]
+      },
+      "error": ""
+    },
+    {
+      "run_dir": "sim/20261121T134928Z_sim_S1_03",
+      "passed": true,
+      "checks": {
+        "paper_test_converted": true,
+        "paper_test_files": true,
+        "paper_test_mission_contract": true,
+        "paper_test_grid_1cm": true,
+        "factory_floor_converted": true,
+        "factory_floor_files": true,
+        "factory_floor_mission_contract": true,
+        "factory_floor_grid_1cm": true,
+        "no_units_refused": true
+      },
+      "evidence": {
+        "paper_test": {
+          "errors": [],
+          "warnings": [],
+          "problems": []
+        },
+        "factory_floor": {
+          "errors": [],
+          "warnings": [],
+          "problems": []
+        },
+        "no_units": [
+          "{\"level\": \"error\", \"code\": \"no_units\", \"message\": \"The drawing has no units ($INSUNITS is unset). In AutoCAD run UNITS and set Insertion scale to Meters, Centimeters or Millimeters.\"}"
+        ]
+      },
+      "error": ""
+    }
+  ]
+}

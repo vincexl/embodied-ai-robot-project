@@ -62,9 +62,12 @@ class S6(Scenario):
         parts = per_line.get(KILL_LINE, [])
         ok = False
         if len(parts) == 2:
-            s_end_first = float(np.max((parts[0] - p0) @ u))
-            s_start_second = float(np.min((parts[1] - p0) @ u))
-            gap = s_start_second - s_end_first
+            # The planner may draw a line in either direction (W3 picks the nearer end), so the
+            # gap is between the two strokes' intervals along the line, whichever way they ran
+            # (negative = overlap). For a forward line it is the same as before. W7, 2026-11-21.
+            a0, a1 = float(np.min((parts[0] - p0) @ u)), float(np.max((parts[0] - p0) @ u))
+            b0, b1 = float(np.min((parts[1] - p0) @ u)), float(np.max((parts[1] - p0) @ u))
+            gap = max(b0 - a1, a0 - b1)
             ok = -0.03 <= gap <= 0.03
             out.evidence["resume_gap_m"] = gap
         out.checks["PL-5_resumed_where_stopped"] = ok

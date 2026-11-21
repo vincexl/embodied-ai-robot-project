@@ -1,0 +1,39 @@
+{"t": 1795270660.7392297, "text": "Mission paper_test (4 lines) from /workspace/project/experiments/runs/sim/20261121T141726Z_sim_S3_01/mission.json"}
+{"t": 1795270660.7448392, "text": "Job log /workspace/project/experiments/runs/sim/20261121T141726Z_sim_S3_01/job_log.jsonl; navigation: navigation.api; robot: ROS 2 topics"}
+{"t": 1795270664.0857096, "text": "[11/21/26 14:17:44] INFO     Processing request of type            server.py:733"}
+{"t": 1795270664.09115, "text": "                             ListToolsRequest                                   "}
+{"t": 1795270664.13912, "text": "[11/21/26 14:17:44] INFO     Processing request of type            server.py:733"}
+{"t": 1795270664.1427932, "text": "                             ListToolsRequest                                   "}
+{"t": 1795270664.5311284, "text": "Loaded 16 line-marking tools: ['get_robot_pose', 'get_car_status', 'get_unexpected_objects', 'check_work_zone', 'plan_job', 'show_plan', 'start_marking_job', 'mark_line', 'go_to_point', 'stop_robot', 'get_planned_lines', 'get_mission_info', 'get_line_status', 'get_job_summary', 'get_job_events', 'add_job_note']"}
+{"t": 1795270664.5349026, "text": ""}
+{"t": 1795270664.5384924, "text": "Line-marking agent ready. Commands: /status, /plan, /mark [all | L1 L2 ...], /stop, /help, /quit"}
+{"t": 1795270664.5415754, "text": ""}
+{"t": 1795270664.5447464, "text": "You>"}
+{"t": 1795270664.608059, "text": "Plan cc928edd for paper_test: 1 line(s) to draw, 0.58 m of ink, 0.25 m of transit, est. 28 s"}
+{"t": 1795270664.6120696, "text": "  1. L1  0.58 m  (0.72, 0.45) -> (1.30, 0.45)   transit 0.25 m from (0.22, 0.62)"}
+{"t": 1795270664.6313343, "text": "Operator> Draw L1 (0.58 m, from (0.72, 0.45) to (1.30, 0.45))? [y/n/skip/abort] "}
+{"t": 1795270694.4674404, "text": "L1 done (0.58 m). Executor: {'end_error_m': 0.0004, 'lateral_rms_mm': 0.31}. Camera: {'frames': 282, 'present_fraction': 0.408, 'mean_abs_offset_mm': 0.27, 'max_abs_offset_mm': 0.77, 'mean_angle_deg': 0.11}"}
+{"t": 1795270694.5183024, "text": "Job finished. Done: ['L1']; skipped: -; remaining: ['L2', 'L3', 'L4']."}
+{"t": 1795270694.5218787, "text": "{\"outcome\": \"finished\", \"states\": {\"L1\": \"Done\", \"L2\": \"unknown\", \"L3\": \"unknown\", \"L4\": \"unknown\"}, \"done\": [\"L1\"], \"remaining\": [\"L2\", \"L3\", \"L4\"], \"skipped\": [], \"plan_sha256\": \"cc928edd7644ad794132704352cb2819aef458851c229f475de3efeec2ca0d64\"}"}
+{"t": 1795270694.5259008, "text": "You>"}
+{"t": 1795270695.2256665, "text": "Plan f9324a76 for paper_test: 3 line(s) to draw, 1.78 m of ink, 1.14 m of transit, est. 1 min 40 s"}
+{"t": 1795270695.2301347, "text": "  1. L4  0.53 m  (1.55, 0.55) -> (1.55, 1.08)   transit 0.47 m from (1.14, 0.45)"}
+{"t": 1795270695.2340095, "text": "  2. L2  0.58 m  (0.72, 0.80) -> (1.30, 0.80)   transit 0.13 m from (1.55, 0.92)"}
+{"t": 1795270695.2386222, "text": "  3. L3  0.67 m  (0.70, 1.10) -> (1.35, 1.25)   transit 0.54 m from (0.88, 0.80)"}
+{"t": 1795270695.2434592, "text": "  already done: L1"}
+{"t": 1795270695.2695863, "text": "Operator> Draw L4 (0.53 m, from (1.55, 0.55) to (1.55, 1.08))? [y/n/skip/abort] "}
+{"t": 1795270695.4235291, "text": "Operator> Unexpected object at (0.97, 0.74), 0.29 m wide, 0.17 m ahead. [w]ait and recheck / [p]lan around it / [s]kip this line / [a]bort job "}
+{"t": 1795270695.710525, "text": "Plan changed:"}
+{"t": 1795270695.714476, "text": "  - order L4 -> L2 -> L3  became  -"}
+{"t": 1795270695.7178657, "text": "  - L2 is no longer plannable: forward: the line crosses unexpected:U1; reverse: the line crosses unexpected:U1"}
+{"t": 1795270695.7209272, "text": "  - L3 is no longer plannable: forward: approach and draw: the robot body would pass 16.5 cm from unexpected:U1 (need 20 cm); reverse: approach and draw: the robot body would pass 16.5 cm from unexpected:U1 (need 20 cm)"}
+{"t": 1795270695.7250931, "text": "  - L4 is no longer plannable: forward: no room to turn at (1.14, 0.45): 6.4 cm from unexpected:U1; reverse: no room to turn at (1.14, 0.45): 6.4 cm from unexpected:U1"}
+{"t": 1795270695.7289476, "text": "  - est. time 1 min 40 s -> 0 s"}
+{"t": 1795270695.733199, "text": "Plan adabf18d for paper_test: 0 line(s) to draw, 0.00 m of ink, 0.00 m of transit, est. 0 s"}
+{"t": 1795270695.7389255, "text": "  not plannable: L2 - forward: the line crosses unexpected:U1; reverse: the line crosses unexpected:U1"}
+{"t": 1795270695.7445116, "text": "  not plannable: L3 - forward: approach and draw: the robot body would pass 16.5 cm from unexpected:U1 (need 20 cm); reverse: approach and draw: the robot body would pass 16.5 cm from unexpected:U1 (need 20 cm)"}
+{"t": 1795270695.7508273, "text": "  not plannable: L4 - forward: no room to turn at (1.14, 0.45): 6.4 cm from unexpected:U1; reverse: no room to turn at (1.14, 0.45): 6.4 cm from unexpected:U1"}
+{"t": 1795270695.755805, "text": "  already done: L1"}
+{"t": 1795270695.772428, "text": "Job finished. Done: ['L1']; skipped: -; remaining: ['L2', 'L3', 'L4']."}
+{"t": 1795270695.7764366, "text": "{\"outcome\": \"finished\", \"states\": {\"L1\": \"Done\", \"L2\": \"Planned\", \"L3\": \"Planned\", \"L4\": \"Approved\"}, \"done\": [\"L1\"], \"remaining\": [\"L2\", \"L3\", \"L4\"], \"skipped\": [], \"plan_sha256\": \"adabf18d7763aa13981508477449a9315bd075f2c69257faecadf971519e1dac\"}"}
+{"t": 1795270695.7794747, "text": "You>"}

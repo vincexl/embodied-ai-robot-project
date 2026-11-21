@@ -1,0 +1,17 @@
+{"t": 1795272705.6770606, "text": "Mission paper_test (4 lines) from /workspace/project/experiments/runs/sim/20261121T145131Z_sim_S2_01/mission.json"}
+{"t": 1795272705.6837766, "text": "Job log /workspace/project/experiments/runs/sim/20261121T145131Z_sim_S2_01/job_log.jsonl; navigation: navigation.api; robot: ROS 2 topics"}
+{"t": 1795272708.9134338, "text": "[11/21/26 14:51:48] INFO     Processing request of type            server.py:733"}
+{"t": 1795272708.9172866, "text": "                             ListToolsRequest                                   "}
+{"t": 1795272708.930859, "text": "[11/21/26 14:51:48] INFO     Processing request of type            server.py:733"}
+{"t": 1795272708.9347863, "text": "                             ListToolsRequest                                   "}
+{"t": 1795272709.2998872, "text": "Loaded 16 line-marking tools: ['get_robot_pose', 'get_car_status', 'get_unexpected_objects', 'check_work_zone', 'plan_job', 'show_plan', 'start_marking_job', 'mark_line', 'go_to_point', 'stop_robot', 'get_planned_lines', 'get_mission_info', 'get_line_status', 'get_job_summary', 'get_job_events', 'add_job_note']"}
+{"t": 1795272709.3041499, "text": ""}
+{"t": 1795272709.3082263, "text": "Line-marking agent ready. Commands: /status, /plan, /mark [all | L1 L2 ...], /stop, /help, /quit"}
+{"t": 1795272709.311933, "text": ""}
+{"t": 1795272709.314888, "text": "You>"}
+{"t": 1795272721.648549, "text": "Thought: Okay, the operator wants to mark all the lines. Let me start by checking what tools tools"}
+{"t": 1795272721.65407, "text": "Agent error: An error occurred: an error was encountered while running the model: CUDA error"}
+{"t": 1795272721.658693, "text": "CUDA error: unknown error (status code: -1)"}
+{"t": 1795272721.6647553, "text": "[latency 12.3 s]"}
+{"t": 1795272721.6700778, "text": ""}
+{"t": 1795272721.6752455, "text": "You>"}

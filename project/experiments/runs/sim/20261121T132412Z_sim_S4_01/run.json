@@ -1,0 +1,32 @@
+{
+  "run_id": "20261121T132412Z_sim_S4_01",
+  "mode": "sim",
+  "label": "S4_01",
+  "status": "invalid",
+  "started": "2026-11-21T13:24:12.590134+00:00",
+  "ended": "2026-11-21T13:25:40.719892+00:00",
+  "git_commit": "",
+  "plan": "paper_test",
+  "plan_sha256": "de63f7dd7c42dfb2459f9b2dd5709c26e6772344396f1daa9b76c74e2ef9a499",
+  "scrap_reason": "",
+  "notes": "W7: the agent unit tests (test_ros_io publishes a fake /objects/unexpected and pose) ran on the same ROS domain during this run; the S4 job log shows the fake object (id o at 1,1). Not a valid acceptance run.",
+  "mission_file_sha256": "5eaa436f4055d64fabc23b0b1526e1228c4336ed70afb4ded0593f7339a0549d",
+  "scenario": "S4",
+  "adapter": "live",
+  "requirements": [
+    "SF-3",
+    "SF-4",
+    "PL-2"
+  ],
+  "passed": false,
+  "checks": {
+    "SF-1_person_reported": true,
+    "SF-3_reported_moving": false,
+    "SF-3_pen_up": true,
+    "SF-3_stopped": true,
+    "SF-3_waited_3s_clear": false,
+    "SF-3_asked_before_going_on": true,
+    "SF-4_clearance_20cm": true,
+    "line_finished": true
+  }
+}

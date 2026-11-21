@@ -1,0 +1,62 @@
+[INFO] [launch]: All log files can be found below /root/.ros/log/2026-11-21-13-16-26-214691-774803a10238-1399
+[INFO] [launch]: Default logging verbosity is set to INFO
+[sim.launch] world 'paper_test' from /workspace/maps/paper_test/world.sdf; dock (0.22, 0.62, 0.000 rad); run folder /workspace/project/experiments/runs/sim/20261121T131625Z_sim_camera_check/ground_truth
+[INFO] [ign-1]: process started with pid [1402]
+[INFO] [robot_state_publisher-2]: process started with pid [1404]
+[INFO] [parameter_bridge-3]: process started with pid [1406]
+[INFO] [python3-4]: process started with pid [1408]
+[INFO] [python3-5]: process started with pid [1410]
+[INFO] [python3-6]: process started with pid [1412]
+[INFO] [python3-7]: process started with pid [1414]
+[robot_state_publisher-2] [WARN] [1795266986.562572138] [kdl_parser]: The root link base_link has an inertia specified in the URDF, but KDL does not support a root link with an inertia.  As a workaround, you can add an extra dummy link to your URDF.
+[robot_state_publisher-2] [INFO] [1795266986.562675816] [robot_state_publisher]: got segment base_link
+[robot_state_publisher-2] [INFO] [1795266986.562740401] [robot_state_publisher]: got segment camera_down
+[robot_state_publisher-2] [INFO] [1795266986.562745433] [robot_state_publisher]: got segment camera_down_link
+[robot_state_publisher-2] [INFO] [1795266986.562749091] [robot_state_publisher]: got segment caster_link
+[robot_state_publisher-2] [INFO] [1795266986.562752659] [robot_state_publisher]: got segment imu_link
+[robot_state_publisher-2] [INFO] [1795266986.562755534] [robot_state_publisher]: got segment laser
+[robot_state_publisher-2] [INFO] [1795266986.562758516] [robot_state_publisher]: got segment left_wheel_link
+[robot_state_publisher-2] [INFO] [1795266986.562761617] [robot_state_publisher]: got segment pen_tip
+[robot_state_publisher-2] [INFO] [1795266986.562764585] [robot_state_publisher]: got segment right_wheel_link
+[python3-4] [INFO] [1795266987.423558237] [sim_pico]: Simulated Pico ready: /pico/* topics as on the car
+[python3-7] [INFO] [1795266987.427074475] [sim_objects]: Object services ready for world 'paper_test'
+[python3-6] [INFO] [1795266987.451948811] [sim_truth]: Logging ground truth and pen trace to /workspace/project/experiments/runs/sim/20261121T131625Z_sim_camera_check/ground_truth
+[parameter_bridge-3] [INFO] [1795266987.576183626] [ros_gz_bridge]: Creating GZ->ROS Bridge: [/clock (ignition.msgs.Clock) -> /clock (rosgraph_msgs/msg/Clock)] (Lazy 0)
+[parameter_bridge-3] [INFO] [1795266987.578503213] [ros_gz_bridge]: Creating ROS->GZ Bridge: [/sim/cmd_vel_gz (geometry_msgs/msg/Twist) -> /sim/gz/cmd_vel (ignition.msgs.Twist)] (Lazy 0)
+[parameter_bridge-3] [INFO] [1795266987.580297417] [ros_gz_bridge]: Creating GZ->ROS Bridge: [/sim/gz/joint_states (ignition.msgs.Model) -> /sim/joint_states (sensor_msgs/msg/JointState)] (Lazy 0)
+[parameter_bridge-3] [INFO] [1795266987.581739843] [ros_gz_bridge]: Creating GZ->ROS Bridge: [/sim/gz/imu (ignition.msgs.IMU) -> /sim/imu_raw (sensor_msgs/msg/Imu)] (Lazy 0)
+[parameter_bridge-3] [INFO] [1795266987.582694244] [ros_gz_bridge]: Creating GZ->ROS Bridge: [/sim/gz/scan (ignition.msgs.LaserScan) -> /sim/scan_raw (sensor_msgs/msg/LaserScan)] (Lazy 0)
+[parameter_bridge-3] [INFO] [1795266987.583909943] [ros_gz_bridge]: Creating GZ->ROS Bridge: [/sim/gz/camera_down (ignition.msgs.Image) -> /sim/camera_down_raw (sensor_msgs/msg/Image)] (Lazy 0)
+[parameter_bridge-3] [INFO] [1795266987.585092949] [ros_gz_bridge]: Creating GZ->ROS Bridge: [/sim/gz/ground_truth (ignition.msgs.Odometry) -> /sim/ground_truth (nav_msgs/msg/Odometry)] (Lazy 0)
+[parameter_bridge-3] [INFO] [1795266988.738236295] [ros_gz_bridge]: Passing message from ROS geometry_msgs/msg/Twist to Gazebo gz.msgs.Twist (showing msg only once per type)
+[python3-4] [INFO] [1795266989.539319357] [sim_pico]: pen homed: top edge found, position set to 0
+[INFO] [create-8]: process started with pid [1585]
+[create-8] [INFO] [1795266990.570364878] [ros_gz_sim]: Waiting messages on topic [robot_description].
+[create-8] [INFO] [1795266990.785199642] [ros_gz_sim]: Requested creation of entity.
+[create-8] [INFO] [1795266990.785311218] [ros_gz_sim]: OK creation of entity.
+[INFO] [create-8]: process has finished cleanly [pid 1585]
+[ign-1] [1;33m[Wrn] [Ogre2Camera.cc:390] [0m[1;33mOgre2Camera::SetVisibilityMask: Mask bits [0m[1;33mc0000000[0m[1;33m are set but will be ignored as they conflict with the [0m[1;33mreserved bits used internally by the ogre2 backend.[0m[1;33m[0m
+[ign-1] [1;33m[Wrn] [Ogre2RenderTarget.cc:574] [0m[1;33mAnti-aliasing level of '[0m[1;33m2[0m[1;33m' [0m[1;33mis not supported; valid FSAA levels are: [0m[1;33m[ 0 4 ][0m[1;33m. Setting to 0[0m[1;33m[0m
+[python3-4] [INFO] [1795267034.618158058] [sim_pico]: pen down at position 60
+[python3-4] [INFO] [1795267050.180971143] [sim_pico]: pen up at position 0
+[ERROR] [python3-7]: process has died [pid 1414, exit code -9, cmd 'python3 /workspace/project/sim/scripts/sim_objects_node.py --ros-args -p use_sim_time:=true -p run_dir:=/workspace/project/experiments/runs/sim/20261121T131625Z_sim_camera_check/ground_truth -p world:=paper_test'].
+[ERROR] [python3-5]: process has died [pid 1410, exit code -9, cmd 'python3 /workspace/project/sim/scripts/sim_sensor_relay.py --ros-args -p use_sim_time:=true -p hfov:=1.05'].
+[ERROR] [python3-6]: process has died [pid 1412, exit code -9, cmd 'python3 /workspace/project/sim/scripts/sim_truth_node.py --ros-args -p use_sim_time:=true -p run_dir:=/workspace/project/experiments/runs/sim/20261121T131625Z_sim_camera_check/ground_truth -p world:=paper_test -p offsets:=/workspace/project/sim/robot/cad_offsets.yaml'].
+[ERROR] [python3-4]: process has died [pid 1408, exit code -9, cmd 'python3 /workspace/project/sim/scripts/sim_pico_node.py --ros-args -p use_sim_time:=true -p track:=0.1338 -p slip_std:=0.005 -p seed:=0'].
+[ERROR] [robot_state_publisher-2]: process has died [pid 1404, exit code -9, cmd '/opt/ros/humble/lib/robot_state_publisher/robot_state_publisher --ros-args --params-file /tmp/launch_params_yd690zep'].
+[ERROR] [parameter_bridge-3]: process has died [pid 1406, exit code -9, cmd '/opt/ros/humble/lib/ros_gz_bridge/parameter_bridge --ros-args --params-file /tmp/launch_params_og7sz0hb'].
+[ERROR] [ign-1]: process has died [pid 1402, exit code -9, cmd 'ign gazebo -s -r -v 2 /workspace/project/experiments/runs/sim/20261121T131625Z_sim_camera_check/ground_truth/world.sdf'].
+ at (0.720, 0.450) -> draw 0.580 m at 0.0 deg -> pen up at (1.300, 0.450)
+[python3-4]   L4#0: transit 0.47 m (1 leg(s), 2 turn(s), pen up) -> approach 0.15 m on the line axis -> pen down at (1.550, 0.550) -> draw 0.530 m at 90.0 deg -> pen up at (1.550, 1.080)
+[python3-4]   L2#0: transit 0.13 m (1 leg(s), 2 turn(s), pen up) -> approach 0.15 m on the line axis -> pen down at (1.300, 0.800) -> draw 0.580 m at 180.0 deg -> pen up at (0.720, 0.800)
+[python3-4]   L3#0: transit 0.54 m (1 leg(s), 2 turn(s), pen up) -> approach 0.15 m on the line axis -> pen down at (0.700, 1.100) -> draw 0.667 m at 13.0 deg -> pen up at (1.350, 1.250)
+[python3-4] Total: draw 2.36 m, transit 1.39 m, 8 turns (666 deg), 3 crossing(s) of drawn lines, estimated time 2.1 min
+[python3-3] [INFO] [1795266999.093766914] [drawing_localizer]: Start pose matched to the drawing: (0.221, 0.620, 0.0 deg), sigma 3.0 mm
+[python3-1] [WARN] [1795266999.180732225] [unexpected_object_detector]: safety stop off: clear
+[python3-2] [INFO] [1795267049.460104610] [line_check]: line summary: {"source": "downward_camera", "line_id": "L1", "start_stamp": 44.444, "end_stamp": 57.8, "travel_m": 0.582, "frames": 133, "frames_present": 109, "present_fraction": 0.82, "max_missing_m": 0.0052, "missing_alarm": false, "offset_mm_mean": -0.22, "offset_mm_median": -0.2, "offset_mm_std": 0.3, "offset_mm_max_abs": 0.9, "angle_deg_mean": -0.061, "straightness_mm": 0.71, "straightness_rms_mm": 0.28, "measured_length_m": 0.4701}
+[ERROR] [python3-1]: process has died [pid 1735, exit code -9, cmd 'python3 /workspace/project/perception/scripts/object_detector_node.py --ros-args -p mission_path:='/workspace/project/experiments/runs/sim/20261121T131625Z_sim_camera_check/mission.json' -p use_sim_time:=true'].
+[ERROR] [python3-1]: process has died [pid 1808, exit code -9, cmd 'python3 /workspace/project/localization/scripts/odometry_node.py --ros-args -p use_sim_time:=true -p wheel_diameter:=0.0659 -p wheel_separation:=0.1338 -p linear_speed_std:=0.03 -p turn_rate_std:=0.10'].
+[ERROR] [ekf_node-2]: process has died [pid 1810, exit code -9, cmd '/opt/ros/humble/lib/robot_localization/ekf_node --ros-args -r __node:=ekf_filter_node --params-file /workspace/project/localization/config/ekf_odom.yaml --params-file /tmp/launch_params_my4spxfd'].
+[ERROR] [python3-2]: process has died [pid 1737, exit code -9, cmd 'python3 /workspace/project/perception/scripts/line_check_node.py --ros-args -p mission_path:='/workspace/project/experiments/runs/sim/20261121T131625Z_sim_camera_check/mission.json' -p calibration_path:='/workspace/project/perception/config/camera_down_sim.yaml' -p summary_log:='' -p use_sim_time:=true'].
+[ERROR] [python3-3]: process has died [pid 1812, exit code -9, cmd 'python3 /workspace/project/navigation/nodes/localizer_node.py --ros-args -p use_sim_time:=true -p mission:=/workspace/project/experiments/runs/sim/20261121T131625Z_sim_camera_check/mission.json -p matcher:=icp -p laser_x:=0.0731 -p laser_y:=0.0 -p laser_yaw:=0.0 -p run_dir:=/workspace/project/experiments/runs/sim/20261121T131625Z_sim_camera_check -p allow_injection:=true'].
+[ERROR] [python3-4]: process has died [pid 1814, exit code -9, cmd 'python3 /workspace/project/navigation/nodes/planner_node.py --ros-args -p use_sim_time:=true -p mission:=/workspace/project/experiments/runs/sim/20261121T131625Z_sim_camera_check/mission.json'].

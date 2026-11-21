@@ -46,6 +46,10 @@ class DetectorConfig:
     max_missed_scans: int = 3          # a confirmed track survives short dropouts
     moving_speed_mps: float = 0.15     # centroid speed that makes a track a person
     moving_window_scans: int = 3
+    # While the robot turns faster than this, a static object's centroid seems to move (the
+    # scan is not de-skewed and the pose lags the sweep): in sim a box was latched as a person
+    # at a 0.6 rad/s turn. Centroid speeds are not judged then (W7, 2026-11-21).
+    moving_max_turn_rate: float = 0.2  # rad/s
     corridor_extra_m: float = 0.20     # SF-1 (rev. 2026-11-21): footprint plus 20 cm, = SF-4
     lookahead_m: float = 0.60          # SF-1: up to 0.6 m ahead
     safety_margin_m: float = 0.20      # SF-4
@@ -219,8 +223,9 @@ class UnexpectedObjectDetector:
 
     def process_scan(self, stamp: float, ranges, angle_min: float, angle_inc: float,
                      pose: Pose2D | None, pose_stamp: float | None = None,
-                     path=None) -> DetectorOutput:
-        """Run one scan. stamp and pose_stamp are seconds on the same clock."""
+                     path=None, turn_rate: float = 0.0) -> DetectorOutput:
+        """Run one scan. stamp and pose_stamp are seconds on the same clock; turn_rate is the
+        robot's own yaw rate (rad/s), from the pose message's twist."""
         cfg = self.cfg
         if pose is None or (pose_stamp is not None and stamp - pose_stamp > cfg.max_pose_age_s):
             # Without a fresh pose the map cannot explain anything: stop.
@@ -230,6 +235,10 @@ class UnexpectedObjectDetector:
         mask = self.unexplained_mask(pts, r)
         clusters = [self.describe(c, pose, path) for c in self.cluster(pts[mask])]
         self._associate(clusters, stamp)
+        if abs(turn_rate) > cfg.moving_max_turn_rate:
+            for t in self.tracks:                 # speeds start again after the turn
+                while len(t.history) > 1:
+                    t.history.popleft()
 
         reported = []
         person_now = False

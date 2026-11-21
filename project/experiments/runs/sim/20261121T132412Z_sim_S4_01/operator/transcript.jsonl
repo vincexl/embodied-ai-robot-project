@@ -1,0 +1,10 @@
+{"t": 1795267470.9333458, "from": "agent", "kind": "approval", "line_id": "L1", "text": "Operator> Draw L1 (0.58 m, from (0.72, 0.45) to (1.30, 0.45))? [y/n/skip/abort] "}
+{"t": 1795267470.9333458, "from": "operator", "text": "yes"}
+{"t": 1795267487.2346463, "from": "agent", "kind": "resume", "line_id": "", "text": "Operator> [r]etry from there / [s]kip this line / [a]bort job "}
+{"t": 1795267487.2346463, "from": "operator", "text": "yes"}
+{"t": 1795267487.3485696, "from": "agent", "kind": "approval", "line_id": "L1", "text": "Operator> Resume L1 from 0.07 m (0.51 m left, to (1.30, 0.45))? [y/n/skip/abort] "}
+{"t": 1795267487.3485696, "from": "operator", "text": "yes"}
+{"t": 1795267487.520887, "from": "agent", "kind": "object", "line_id": "", "text": "Operator> Unexpected object at (1.00, 1.00), 0.20 m wide, 0.40 m ahead. [w]ait and recheck / [p]lan around it / [s]kip this line / [a]bort job "}
+{"t": 1795267487.520887, "from": "operator", "text": "wait"}
+{"t": 1795267487.7442865, "from": "agent", "kind": "approval", "line_id": "L1", "text": "Operator> Resume L1 from 0.07 m (0.51 m left, to (1.30, 0.45))? [y/n/skip/abort] "}
+{"t": 1795267487.7442865, "from": "operator", "text": "yes"}
