@@ -45,8 +45,10 @@ class RobotIO(Protocol):
     def cmd(self, v: float, w: float) -> None: ...     # /pico/cmd_vel
     def pen(self, cmd: int) -> None: ...               # /pico/pen/cmd
     def pen_state(self) -> int | None: ...             # /pico/drive/status[2]
-    def stop_requested(self) -> str | None: ...        # /safety/stop
+    def stop_requested(self) -> str | None: ...        # /safety/stop true or silent > 1 s, agent stop
+    def line_missing(self) -> bool: ...                # /line_check/missing (checked while drawing)
     def drive_problem(self) -> str | None: ...         # status age, battery (None = fine)
+    def publish_path(self, points: list[Point]) -> None: ...   # /job/path (base_link, map frame)
 
 
 @dataclass
@@ -139,6 +141,8 @@ class MotionExecutor:
         pose = self.io.pose()
         if pose is not None and not self.planner.m.in_bounds(pose[:2], self.p.bounds_slack_m):
             raise Abort(f"robot left the mission bounds at ({pose[0]:.2f}, {pose[1]:.2f})", "bounds")
+        if drawing_errs is not None and self.io.line_missing():
+            raise Abort("line check: no ink behind the pen for over 5 cm", "line_missing")
         if drawing_errs is not None and abs(drawing_errs.lateral) > self.p.max_lateral_m:
             raise Abort(f"pen tip {abs(drawing_errs.lateral) * 1000:.1f} mm off the line "
                         f"(limit {self.p.max_lateral_m * 1000:.0f} mm)", "lateral_error")
@@ -151,6 +155,8 @@ class MotionExecutor:
     # ----- primitives --------------------------------------------------------
     def turn_to(self, target: float) -> None:
         t0 = self.io.now()
+        p0 = self._pose()
+        self.io.publish_path([(p0[0], p0[1])])
         held = 0.0
         while True:
             self._checks(moving=True)
@@ -170,7 +176,12 @@ class MotionExecutor:
     def drive_axis(self, a: Point, b: Point, offset: tuple[float, float], s_end: float,
                    v_max: float, tol: float, drawing: bool = False, log: StrokeLog | None = None) -> None:
         """Follow the line a->b with point `offset` until its s reaches s_end; stop on the pose."""
-        e0 = axis_errors(self._pose(), a, b, offset, s_end)
+        pose0 = self._pose()
+        e0 = axis_errors(pose0, a, b, offset, s_end)
+        # /job/path: where base_link goes in this move (the object detector's corridor)
+        h = math.atan2(b[1] - a[1], b[0] - a[0])
+        end_pt = body_point((a[0] + s_end * math.cos(h), a[1] + s_end * math.sin(h), h), -offset[0], -offset[1])
+        self.io.publish_path([(pose0[0], pose0[1]), end_pt])
         limit = abs(e0.remaining) / max(v_max, 1e-3) * self.p.timeout_factor + 10.0
         t0 = self.io.now()
         v = 0.0
@@ -366,6 +377,7 @@ class MotionExecutor:
 
     def _back_off(self, start: Point, direction: Point, dist: float) -> None:
         t0 = self.io.now()
+        self.io.publish_path([start, (start[0] + dist * direction[0], start[1] + dist * direction[1])])
         while True:
             self._checks(moving=True)
             pose = self._pose()
@@ -380,3 +392,4 @@ class MotionExecutor:
 
     def stop(self) -> None:
         self._halt()
+        self.io.publish_path([])

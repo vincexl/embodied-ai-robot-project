@@ -90,8 +90,10 @@ def point_in_polygon(p: Point, poly: Sequence[Point]) -> bool:
 def polygon_edges(poly: Sequence[Point]) -> list[tuple[Point, Point]]:
     """Closed polygon -> its edges. A polygon whose last point repeats the first is fine."""
     pts = [tuple(p) for p in poly]
-    if len(pts) > 1 and pts[0] == pts[-1]:
+    if len(pts) > 2 and pts[0] == pts[-1]:
         pts = pts[:-1]
+    if len(pts) == 2:                 # a wall segment, not a closed polygon
+        return [(pts[0], pts[1])]
     return [(pts[i], pts[(i + 1) % len(pts)]) for i in range(len(pts))]
 
 

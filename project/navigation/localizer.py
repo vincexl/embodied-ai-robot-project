@@ -201,21 +201,29 @@ class GlobalLocalizer:
         return xp, P
 
     def update(self, points: np.ndarray, odom_at_scan: Pose, t: float) -> dict:
-        """Match one scan and fuse it if it passes the gate. Returns the decision for logging."""
+        """Match one scan (ICP from the prediction) and fuse it if it passes the gate."""
         if self.x is None:
             return {"accepted": False, "reason": "not initialized"}
-        xp, P = self.predict(odom_at_scan)
-        self.x, self.odom_ref, self.P = xp, odom_at_scan, P
+        xp, _ = self.predict(odom_at_scan)
         m = match(points, self.segs, xp, self.p.icp)
         self.last_match = m
-        nu = np.array([m.pose[0] - xp[0], m.pose[1] - xp[1], wrap(m.pose[2] - xp[2])])
+        return self.fuse(m.pose, m.cov, m.ok, m.reason, odom_at_scan, t, m.summary())
+
+    def fuse(self, meas: Pose, cov: np.ndarray, ok: bool, why: str, odom_at: Pose, t: float,
+             summary: dict | None = None) -> dict:
+        """Gate and fuse one map-pose measurement (ICP, or AMCL in the fallback mode)."""
+        if self.x is None:
+            return {"accepted": False, "reason": "not initialized"}
+        xp, P = self.predict(odom_at)
+        self.x, self.odom_ref, self.P = xp, odom_at, P
+        nu = np.array([meas[0] - xp[0], meas[1] - xp[1], wrap(meas[2] - xp[2])])
         dxy = float(math.hypot(nu[0], nu[1]))
         dyaw = float(abs(nu[2]))
-        decision = {"t": round(t, 3), "match": m.summary(), "innovation_m": round(dxy, 4),
+        decision = {"t": round(t, 3), "match": summary or {}, "innovation_m": round(dxy, 4),
                     "innovation_deg": round(math.degrees(dyaw), 2)}
         reason = ""
-        if not m.ok:
-            reason = f"no fix: {m.reason}"
+        if not ok:
+            reason = f"no fix: {why}"
         elif dxy > self.p.gate_xy_m or dyaw > math.radians(self.p.gate_yaw_deg):
             reason = (f"gated: {dxy * 100:.1f} cm / {math.degrees(dyaw):.1f} deg from the prediction "
                       f"(limit {self.p.gate_xy_m * 100:.0f} cm / {self.p.gate_yaw_deg:.0f} deg)")
@@ -227,8 +235,7 @@ class GlobalLocalizer:
             if self.consecutive_rejects >= self.p.max_consecutive_rejects:
                 self.state = "lost"
             return decision
-        S = P + m.cov
-        K = P @ np.linalg.inv(S)
+        K = P @ np.linalg.inv(P + cov)
         corr = K @ nu
         self.x = (xp[0] + corr[0], xp[1] + corr[1], wrap(xp[2] + corr[2]))
         self.P = (np.eye(3) - K) @ P

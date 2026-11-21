@@ -167,7 +167,10 @@ class Planner:
     def sweep_clear(self, b0: Point, b1: Point, heading: float, margin: float) -> tuple[bool, str]:
         """Straight move with fixed heading: convex hull of the footprint at both ends."""
         hull = _convex_hull(self.footprint_at(b0, heading) + self.footprint_at(b1, heading))
+        far = self.robot.radius + margin
         for ob in self.obstacles:
+            if segment_polygon_distance(b0, b1, ob.polygon) >= far:
+                continue          # cannot touch: farther than the footprint reaches
             d = polygon_distance(hull, ob.polygon)
             if d < margin:
                 return False, f"the robot body would pass {d * 100:.1f} cm from {ob.id} (need {margin * 100:.0f} cm)"
@@ -177,9 +180,13 @@ class Planner:
         """Turn in place from h0 to h1 (shortest way): footprint sampled every 5 deg."""
         dh = wrap(h1 - h0)
         n = max(1, int(abs(dh) / math.radians(5.0)) + 1)
+        near = [ob for ob in self.obstacles
+                if point_polygon_distance(base, ob.polygon) < self.robot.radius + margin]
         for k in range(n + 1):
+            if not near:
+                break
             fp = self.footprint_at(base, h0 + dh * k / n)
-            for ob in self.obstacles:
+            for ob in near:
                 d = polygon_distance(fp, ob.polygon)
                 if d < margin:
                     return False, f"no room to turn at ({base[0]:.2f}, {base[1]:.2f}): {d * 100:.1f} cm from {ob.id}"

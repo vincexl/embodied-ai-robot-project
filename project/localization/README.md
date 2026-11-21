@@ -1,6 +1,12 @@
 # Localization: wheels + IMU, with and without the lidar
 
-Final project code. Two position estimates run side by side:
+**Final system (2026-11-20, W3):** `launch/system.launch.py mode:=sim|real` starts the
+odometry node, the odom EKF (`config/ekf_odom.yaml`, unchanged) and the scan-to-drawing
+localizer, planner and executor from `project/navigation/` (see its README). The rest of
+this page is the earlier study setup with slam_toolbox (`localization.launch.py`), kept
+for the report's main study.
+
+Earlier study: two position estimates run side by side:
 
 | Estimate | Inputs | Output |
 |---|---|---|
@@ -11,7 +17,8 @@ Final project code. Two position estimates run side by side:
 config/ekf_odom.yaml       EKF without lidar (the Module 8 filter, unchanged)
 config/ekf_lidar.yaml      EKF with lidar: the same + pose0 = /pose from slam_toolbox
 config/slam_toolbox.yaml   scan matching; changes from Slamtec's defaults are marked
-launch/localization.launch.py   starts everything below on the real robot
+launch/system.launch.py         final system: odometry + EKF + drawing localizer + planner (Claude-written)
+launch/localization.launch.py   study setup: starts everything below on the real robot
 scripts/odometry_node.py   /pico/wheel_ticks -> /wheel/odom (from Module 8)
 scripts/move_test.py       drive straight / turn / square, steering by either estimate
 scripts/transforms.py      helper for move_test.py

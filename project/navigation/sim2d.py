@@ -231,12 +231,14 @@ class SimIO:
         self.faults = faults or Faults()
         self.stop_fn = stop_fn
         self.deskew = True
+        self.missing_fn: Callable[[float], bool] | None = None
+        self.paths: list[tuple[float, list[Point]]] = []
         self.buf = OdomBuffer()
         self._next_odom = 0.0
         self._next_scan = 0.0
         self.errors: list[dict] = []        # estimate vs truth at each scan
         self.decisions: list[dict] = []
-        self.cmds: list[tuple[float, float, float]] = []
+        self.cmds: list[tuple[float, float, float, int]] = []   # (t, v, w, pen state)
         self.buf.add(0.0, sim.odom)
 
     # RobotIO
@@ -297,7 +299,7 @@ class SimIO:
         return self.loc.health(self.sim.t)["state"]
 
     def cmd(self, v: float, w: float) -> None:
-        self.cmds.append((self.sim.t, v, w))
+        self.cmds.append((self.sim.t, v, w, self.sim.pen_state))
         self.sim.cmd(v, w)
 
     def pen(self, cmd: int) -> None:
@@ -311,6 +313,12 @@ class SimIO:
 
     def drive_problem(self) -> str | None:
         return None
+
+    def line_missing(self) -> bool:
+        return bool(self.missing_fn(self.sim.t)) if self.missing_fn else False
+
+    def publish_path(self, points: list[Point]) -> None:
+        self.paths.append((self.sim.t, list(points)))
 
     # helpers for tests
     def initialize(self, n: int | None = None):

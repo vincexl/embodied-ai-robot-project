@@ -6,7 +6,6 @@ landmark outlines; the paper's outline is not a wall and is not matched).
 """
 from __future__ import annotations
 
-import hashlib
 import json
 import math
 from dataclasses import dataclass, field
@@ -71,22 +70,27 @@ def _poly(raw: list) -> list[Point]:
 
 
 def load_mission(path: str | Path) -> Mission:
-    p = Path(path)
-    text = p.read_text()
-    d = json.loads(text)
-    sha = d.get("sha256") or hashlib.sha256(text.encode()).hexdigest()
-    dock = d["dock"]
-    b = d["bounds"]
-    return Mission(
-        plan=d.get("plan", p.stem), sha256=sha,
-        bounds=((float(b[0][0]), float(b[0][1])), (float(b[1][0]), float(b[1][1]))),
-        dock=(float(dock["x"]), float(dock["y"]), math.radians(float(dock.get("heading_deg", 0.0)))),
-        lines=[Line(str(ln["id"]), _poly(ln["points"])) for ln in d.get("lines", [])],
-        obstacles=[Obstacle(str(o["id"]), _poly(o["polygon"]), o.get("layer", "EQUIPMENT"),
-                            float(o.get("height_m", 0.3))) for o in d.get("obstacles", [])],
-        landmarks=[Obstacle(str(o["id"]), _poly(o["polygon"]), "COLUMNS",
-                            float(o.get("height_m", 0.3))) for o in d.get("landmarks", [])],
-        raw=d)
+    """Read mission.json with W1's reader (floorplan.mission, the contract owner) and
+    convert it to the navigation package's types.
+
+    A 2-point obstacle "polygon" is a wall segment (its edges() is that one segment).
+    COLUMNS appear both as obstacles and as landmarks: a landmark with the same
+    outline as an obstacle is kept once."""
+    import sys
+    if str(PROJECT_DIR) not in sys.path:
+        sys.path.insert(0, str(PROJECT_DIR))
+    from floorplan.mission import load_mission as fp_load   # noqa: E402
+    fm = fp_load(path)
+    obstacles = [Obstacle(o.id, [tuple(p) for p in o.polygon], o.layer, o.height_m)
+                 for o in fm.obstacles]
+    seen = {tuple(o.polygon) for o in fm.obstacles}
+    landmarks = [Obstacle(lm.id, [tuple(p) for p in lm.polygon], "COLUMNS")
+                 for lm in fm.landmarks if tuple(lm.polygon) not in seen]
+    return Mission(plan=fm.plan, sha256=fm.sha256, bounds=fm.bounds,
+                   dock=(fm.dock.x, fm.dock.y, fm.dock.heading_rad),
+                   lines=[Line(ln.id, [tuple(p) for p in ln.points]) for ln in fm.lines],
+                   obstacles=obstacles, landmarks=landmarks,
+                   raw=json.loads(Path(path).read_text(encoding="utf-8")))
 
 
 def extra_obstacles(items: list[dict] | None) -> list[Obstacle]:
