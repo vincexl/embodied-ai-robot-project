@@ -95,7 +95,8 @@ def scripted_command(request: str) -> str:
 INSERT_PERSON = ("ros2 service call /sim/insert_object sim_interfaces/srv/InsertObject "
                  "'{{id: {oid}, kind: person, x: {x}, y: {y}, yaw: 0.0, walk_to_x: {wx}, walk_to_y: {wy}}}'")
 REMOVE_OBJECT = "ros2 service call /sim/remove_object sim_interfaces/srv/RemoveObject '{{id: {oid}}}'"
-WALK_SPEED_M_S = 0.4        # W2's actor speed (gz_util.WALK_SPEED)
+WALK_SPEED_M_S = 0.15       # default of W2's person_speed_mps parameter (gz_util.PERSON_SPEED_DEFAULT)
+SET_PERSON_SPEED = "ros2 param set /sim_objects person_speed_mps {speed}"
 LIDAR_DROPOUT = ("ros2 service call /sim/lidar_dropout sim_interfaces/srv/LidarDropout "
                  "'{{duration_s: {seconds}}}'")
 FALSE_UPDATE = ("ros2 param set /drawing_localizer inject_dx {dx} && "
@@ -402,25 +403,28 @@ class LiveSystem:
         return out
 
     def insert_object(self, kind: str, x: float, y: float, size_m: float = 0.2,
-                      path: list | None = None, speed: float = 0.3) -> str:
+                      path: list | None = None, speed: float = WALK_SPEED_M_S) -> str:
         """A box (or a standing person) through W1's page (POST /sim/objects); a walking person
         through /sim/insert_object with a walk target. W2 logs every object's true position to
         ground_truth/objects.csv (10 Hz, sim time); the adapter no longer writes that file."""
         if kind == "person" and path:
-            return self._walk_across(x, y, path[-1])
+            return self._walk_across(x, y, path[-1], speed)
         self._ensure_web()
         height = 1.7 if kind == "person" else 0.3
         body = {"kind": kind, "x": x, "y": y, "yaw": 0.0, "size": [size_m, size_m, height]}
         return str(self._http("POST", f"{WEB}/sim/objects", body).get("id", ""))
 
-    def _walk_across(self, x: float, y: float, end: list) -> str:
-        """One crossing: W2's actor walks (x, y) -> end; after one leg (sim time) it is replaced
-        by a person standing at end. The speed cannot be chosen: W2's actor walks at 0.4 m/s."""
+    def _walk_across(self, x: float, y: float, end: list, speed: float = WALK_SPEED_M_S) -> str:
+        """One crossing: W2's actor walks (x, y) -> end at `speed`; after one leg (sim time) it is
+        replaced by a person standing at end. The speed goes to sim_objects' person_speed_mps
+        parameter first (W8, 2026-11-21; before that the actor always walked at 0.4 m/s)."""
         oid = f"walker{uuid.uuid4().hex[:6]}"
+        self._ros(SET_PERSON_SPEED.format(speed=speed), "person_speed",
+                  lambda: fast_ros().set_param("/sim_objects", "person_speed_mps", float(speed)))
         self._ros(INSERT_PERSON.format(oid=oid, x=x, y=y, wx=end[0], wy=end[1]), "person_walk",
                   lambda: _insert_person(oid, x, y, end[0], end[1]))
         t0 = self._truth.sim_now()
-        leg = math.hypot(end[0] - x, end[1] - y) / WALK_SPEED_M_S
+        leg = math.hypot(end[0] - x, end[1] - y) / speed
 
         def replace():
             while self.procs and self._truth.sim_now() < t0 + leg - 0.1:
