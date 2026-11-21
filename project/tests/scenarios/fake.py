@@ -76,7 +76,9 @@ class FakeSystem:
 
     # ---- plans -----------------------------------------------------------------------------
     def mission_path(self, plan: str) -> str:
-        return os.path.join(FIXTURES, "mission_paper_test.json")
+        """W1's paper test plan when it is in the checkout, else the W6 fixture."""
+        real = os.path.join(rf.PROJECT, os.pardir, "maps", "paper_test", "mission.json")
+        return os.path.abspath(real) if os.path.exists(real) else os.path.join(FIXTURES, "mission_paper_test.json")
 
     def dxf_path(self, plan: str) -> str:
         return f"<fake>/{plan}.dxf"
@@ -90,7 +92,7 @@ class FakeSystem:
             return {"ok": False, "errors": ["The drawing has no units ($INSUNITS is 0)."],
                     "warnings": [], "files": {}}
         os.makedirs(out_dir, exist_ok=True)
-        m = json.load(open(self.mission_path(name)))
+        m = rf.load_mission(self.mission_path(name))
         m["plan"] = name
         files = {"mission": os.path.join(out_dir, "mission.json"),
                  "map_yaml": os.path.join(out_dir, "map.yaml"),
@@ -106,7 +108,7 @@ class FakeSystem:
     # ---- lifecycle ---------------------------------------------------------------------------
     def start(self, run_dir: str, mission_path: str) -> None:
         self.run_dir = run_dir
-        self.mission = json.load(open(mission_path))
+        self.mission = rf.load_mission(mission_path)
         self.lines = {ln["id"]: ln for ln in self.mission["lines"]}
         d = self.mission["dock"]
         self.t = 0.0

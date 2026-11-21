@@ -9,6 +9,7 @@ import hashlib
 import json
 import os
 import subprocess
+import sys
 from datetime import datetime, timezone
 
 import numpy as np
@@ -72,10 +73,13 @@ def create_run(mode: str, label: str, mission_path: str | None, root: str | None
             "git_commit": git_commit(), "plan": None, "plan_sha256": None,
             "scrap_reason": "", "notes": ""}
     if mission_path:
-        with open(mission_path) as fh:
-            mission = json.load(fh)
+        mission = load_mission(mission_path)
         with open(os.path.join(path, MISSION), "w") as fh:
             json.dump(mission, fh, indent=2)
+        marks = reference_marks(mission_path)
+        if marks:
+            with open(os.path.join(path, "reference_marks.json"), "w") as fh:
+                json.dump({"plan": mission.get("plan"), "units": "m", "marks": marks}, fh, indent=2)
         info["plan"] = mission.get("plan")
         info["plan_sha256"] = mission.get("sha256")
         info["mission_file_sha256"] = sha256_file(mission_path)
@@ -101,10 +105,33 @@ def update_run_json(run: str, **changes) -> dict:
     return info
 
 
+def load_mission(path: str) -> dict:
+    """A mission as a dict, read through W1's floorplan.mission.load_mission() when it is on the
+    path (it checks section 6.3), else as plain JSON."""
+    try:
+        if PROJECT not in sys.path:
+            sys.path.append(PROJECT)
+        from floorplan.mission import load_mission as w1_load
+    except ImportError:
+        with open(path) as fh:
+            return json.load(fh)
+    return w1_load(path).to_dict()
+
+
 def read_mission(run_or_file: str) -> dict:
     path = run_or_file if run_or_file.endswith(".json") else os.path.join(run_or_file, MISSION)
-    with open(path) as fh:
-        return json.load(fh)
+    return load_mission(path)
+
+
+def reference_marks(mission_path: str) -> list[dict]:
+    """Reference marks of a plan: reference_marks.json beside mission.json (W1), else the
+    "reference_marks" key of a W6 fixture. Each mark is {"id", "x", "y"} in meters."""
+    side = os.path.join(os.path.dirname(os.path.abspath(mission_path)), "reference_marks.json")
+    if os.path.exists(side):
+        with open(side) as fh:
+            return json.load(fh)["marks"]
+    with open(mission_path) as fh:
+        return json.load(fh).get("reference_marks", [])
 
 
 def read_csv_array(path: str, columns: list[str]) -> np.ndarray:

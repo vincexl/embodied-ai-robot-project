@@ -37,7 +37,8 @@ from scoring.joblog import normalize
 from .scripted_operator import Question
 
 REPO = os.path.dirname(rf.PROJECT)
-WEB = os.environ.get("FLOORPLAN_URL", "http://localhost:8080")      # section 6.2
+WEB = os.environ.get("FLOORPLAN_URL", "http://localhost:8080")      # section 6.2, W1's FastAPI
+PLANS_DIR = os.environ.get("PLANS_DIR", os.path.join(REPO, "maps"))  # where W1's service writes plans
 
 # ---- INTEGRATION: plan files --------------------------------------------------------------
 PLANS = {
@@ -64,9 +65,9 @@ AGENT_ENV = {"JOB_LOG": "{job_log}", "OLLAMA_HOST": "http://host.docker.internal
              "PYTHONUNBUFFERED": "1"}
 
 # ---- INTEGRATION: services and topics for world changes and faults -------------------------
-INSERT_OBJECT = "ros2 service call /sim/insert_object {srv_type} '{req}'"   # SM-7
-REMOVE_OBJECT = "ros2 service call /sim/remove_object {srv_type} '{req}'"
-OBJECT_SRV_TYPE = "std_srvs/srv/Trigger"      # placeholder until W2 names its type
+# Objects go through W1's web service (POST /sim/objects -> /sim/insert_object, section 6.1).
+# A walking person needs a path, which neither the service nor InsertObject.srv has yet:
+# INTEGRATION: W2 must add one (or a fixed actor script) for S4.
 # A lidar dropout and a false update need hooks in W2 or W3 (not in the contract yet):
 LIDAR_DROPOUT = "ros2 topic pub --once /sim/lidar_fault std_msgs/msg/Float32 '{{data: {seconds}}}'"
 FALSE_UPDATE = ("ros2 topic pub --once /localization/test_offset geometry_msgs/msg/Point "
@@ -98,10 +99,7 @@ class LiveSystem:
 
     # ---- plans -----------------------------------------------------------------------------
     def mission_path(self, plan: str) -> str:
-        path = PLANS[plan]["mission"]
-        if not os.path.exists(path):        # before W1 merges: the W6 fixture
-            path = os.path.join(rf.PROJECT, "tests", "fixtures", "mission_paper_test.json")
-        return path
+        return PLANS[plan]["mission"]
 
     def dxf_path(self, plan: str) -> str:
         return PLANS[plan]["dxf"]
@@ -118,9 +116,12 @@ class LiveSystem:
         return path
 
     def convert_plan(self, dxf: str, name: str, out_dir: str) -> dict:
-        """POST /plans (section 6.2), then GET /plans/<name>. INTEGRATION: response fields."""
+        """POST /plans (W1: 201 converted, 422 errors). The scenario converts under its own
+        name (s1_<plan>) with overwrite, so the real plan folders are never replaced."""
+        name = f"s1_{name}"
         boundary = uuid.uuid4().hex
         body = (f"--{boundary}\r\nContent-Disposition: form-data; name=\"name\"\r\n\r\n{name}\r\n"
+                f"--{boundary}\r\nContent-Disposition: form-data; name=\"overwrite\"\r\n\r\ntrue\r\n"
                 f"--{boundary}\r\nContent-Disposition: form-data; name=\"file\"; filename=\"{os.path.basename(dxf)}\"\r\n"
                 "Content-Type: application/dxf\r\n\r\n").encode() + open(dxf, "rb").read() + f"\r\n--{boundary}--\r\n".encode()
         req = urllib.request.Request(f"{WEB}/plans", data=body, method="POST",
@@ -131,10 +132,20 @@ class LiveSystem:
         except urllib.error.HTTPError as e:
             info = json.loads(e.read() or b"{}")
             info.setdefault("ok", False)
-        files = info.get("files", {})
         os.makedirs(out_dir, exist_ok=True)
         json.dump(info, open(os.path.join(out_dir, "convert_response.json"), "w"), indent=2)
-        return {"ok": bool(info.get("ok", not info.get("errors"))), "errors": info.get("errors", []),
+        # W1 lists file names inside the plan folder; map them to the keys S1 checks.
+        folder = os.path.join(PLANS_DIR, name)
+        names = info.get("files", []) or []
+        def find(pred):
+            hit = next((f for f in names if pred(f)), None)
+            return os.path.join(folder, hit) if hit else ""
+        files = {"mission": find(lambda f: f == "mission.json"), "map_yaml": find(lambda f: f.endswith(".yaml")),
+                 "map_pgm": find(lambda f: f.endswith(".pgm")), "world": find(lambda f: f.endswith(".sdf")),
+                 "preview": find(lambda f: f.startswith("preview"))}
+        errors = info.get("errors") or ([info["error"]] if info.get("error") else [])
+        errors = [e if isinstance(e, str) else json.dumps(e) for e in errors]
+        return {"ok": bool(info.get("ok")), "errors": errors,
                 "warnings": info.get("warnings", []), "files": files}
 
     # ---- lifecycle ------------------------------------------------------------------------------
@@ -238,16 +249,28 @@ class LiveSystem:
                         {"t": time.time(), "cmd": cmd, "rc": r.returncode, "out": r.stdout[-500:]})
         return r.stdout
 
+    def _http(self, method: str, url: str, body: dict | None = None) -> dict:
+        data = json.dumps(body).encode() if body is not None else None
+        req = urllib.request.Request(url, data=data, method=method, headers={"Content-Type": "application/json"})
+        try:
+            with urllib.request.urlopen(req, timeout=30) as r:
+                out = json.load(r)
+        except urllib.error.HTTPError as e:
+            out = json.loads(e.read() or b"{}")
+        rf.append_jsonl(os.path.join(self.run_dir, "events/injections.jsonl"),
+                        {"t": time.time(), "http": f"{method} {url}", "body": body, "reply": out})
+        return out
+
     def insert_object(self, kind: str, x: float, y: float, size_m: float = 0.2,
                       path: list | None = None, speed: float = 0.3) -> str:
-        oid = f"{kind}_{uuid.uuid4().hex[:6]}"
-        req = json.dumps({"id": oid, "kind": kind, "x": x, "y": y, "size_m": size_m,
-                          "path": path or [], "speed": speed})
-        self._ros(INSERT_OBJECT.format(srv_type=OBJECT_SRV_TYPE, req=req))
-        return oid
+        height = 1.7 if kind == "person" else 0.3
+        body = {"kind": kind, "x": x, "y": y, "yaw": 0.0, "size": [size_m, size_m, height]}
+        if path:                                  # INTEGRATION: not accepted by the service yet
+            body["path"], body["speed"] = path, speed
+        return str(self._http("POST", f"{WEB}/sim/objects", body).get("id", ""))
 
     def remove_object(self, oid: str) -> None:
-        self._ros(REMOVE_OBJECT.format(srv_type=OBJECT_SRV_TYPE, req=json.dumps({"id": oid})))
+        self._http("DELETE", f"{WEB}/sim/objects/{oid}")
 
     def lidar_dropout(self, duration_s: float) -> None:
         self._ros(LIDAR_DROPOUT.format(seconds=duration_s))
