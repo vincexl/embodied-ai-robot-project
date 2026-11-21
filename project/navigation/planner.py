@@ -43,7 +43,8 @@ PLAN_FORMAT = "w3-job-plan/1"
 @dataclass
 class PlannerParams:
     approach_m: float = 0.15        # pen-tip travel on the line's axis before the start point
-    draw_margin_m: float = 0.02     # footprint clearance from obstacles while approaching/drawing
+    min_approach_m: float = 0.06    # shortest approach tried when a box leaves no room
+    draw_margin_m: float = 0.01     # footprint clearance from obstacles while approaching/drawing
     transit_margin_m: float = 0.05  # PL-4: footprint + 5 cm during transits and turns
     smear_penalty_m: float = 1.0    # extra cost per crossing of a drawn line (PL-4 Should)
     wheel_half_track_m: float = 0.08  # a wheel passes this close to the path: counts as a crossing
@@ -72,6 +73,9 @@ class Stroke:
     base_draw_start: Point = (0.0, 0.0)
     base_draw_end: Point = (0.0, 0.0)
     back_off_m: float = 0.0
+    approach_m: float = 0.0
+    arrivals: list[float] = field(default_factory=list)   # headings the robot may arrive with
+    options: list[tuple[float, Point, list[float]]] = field(default_factory=list)  # (approach, base, arrivals)
     base_exit: Point = (0.0, 0.0)
     transit: list[Point] = field(default_factory=list)
     transit_m: float = 0.0
@@ -133,18 +137,26 @@ class Planner:
         self.obstacles: list[Obstacle] = list(mission.obstacles) + list(mission.landmarks) \
             + extra_obstacles(extra)
         self.req = self.robot.radius + self.p.transit_margin_m
+        self._seg_cache: dict[tuple, float] = {}
+        self._pt_cache: dict[tuple, float] = {}
         self._nodes = self._graph_nodes()
 
     # ----- clearance helpers ----------------------------------------------
     def clearance(self, p: Point) -> float:
         if not self.obstacles:
             return float("inf")
-        return min(point_polygon_distance(p, ob.polygon) for ob in self.obstacles)
+        key = (round(p[0], 6), round(p[1], 6))
+        if key not in self._pt_cache:
+            self._pt_cache[key] = min(point_polygon_distance(p, ob.polygon) for ob in self.obstacles)
+        return self._pt_cache[key]
 
     def seg_clearance(self, a: Point, b: Point) -> float:
         if not self.obstacles:
             return float("inf")
-        return min(segment_polygon_distance(a, b, ob.polygon) for ob in self.obstacles)
+        key = (round(a[0], 6), round(a[1], 6), round(b[0], 6), round(b[1], 6))
+        if key not in self._seg_cache:
+            self._seg_cache[key] = min(segment_polygon_distance(a, b, ob.polygon) for ob in self.obstacles)
+        return self._seg_cache[key]
 
     def in_bounds(self, p: Point) -> bool:
         return self.m.in_bounds(p, -self.p.bounds_margin_m)
@@ -304,26 +316,48 @@ class Planner:
         return (pen[0] - (c * px - s * py), pen[1] - (s * px + c * py))
 
     def check_stroke(self, st: Stroke) -> str:
-        """Fill in the base_link points of a stroke; return a reason if it cannot be drawn."""
+        """Fill in the base_link points of a stroke; return a reason if it cannot be drawn.
+
+        The approach is as long as the room allows, from approach_m down to
+        min_approach_m: its start must leave room for a full turn in place."""
         h = st.heading
         c, s = math.cos(h), math.sin(h)
-        pen_appr = (st.pen_start[0] - self.p.approach_m * c, st.pen_start[1] - self.p.approach_m * s)
-        st.base_approach = self.base_for_pen(pen_appr, h)
-        st.base_draw_start = self.base_for_pen(st.pen_start, h)
-        st.base_draw_end = self.base_for_pen(st.pen_end, h)
         for name, p in (("start", st.pen_start), ("end", st.pen_end)):
             if not self.m.in_bounds(p):
                 return f"the line's {name} point ({p[0]:.2f}, {p[1]:.2f}) is outside the mission bounds"
-        for name, p in (("approach start", st.base_approach), ("end", st.base_draw_end)):
-            if not self.in_bounds(p):
-                return f"the robot's {name} position ({p[0]:.2f}, {p[1]:.2f}) is outside the mission bounds"
         for ob in self.obstacles:
-            d = segment_polygon_distance(st.pen_start, st.pen_end, ob.polygon)
-            if d < 1e-6:
+            if segment_polygon_distance(st.pen_start, st.pen_end, ob.polygon) < 1e-6:
                 return f"the line crosses {ob.id}"
-        ok, why = self.sweep_clear(st.base_approach, st.base_draw_end, h, self.p.draw_margin_m)
-        if not ok:
-            return f"approach and draw: {why}"
+        st.base_draw_start = self.base_for_pen(st.pen_start, h)
+        st.base_draw_end = self.base_for_pen(st.pen_end, h)
+        if not self.in_bounds(st.base_draw_end):
+            return (f"the robot's end position ({st.base_draw_end[0]:.2f}, {st.base_draw_end[1]:.2f}) "
+                    "is outside the mission bounds")
+        why = ""
+        st.options = []
+        n = max(1, int(round((self.p.approach_m - self.p.min_approach_m) / 0.03)))
+        tries = [self.p.approach_m - k * (self.p.approach_m - self.p.min_approach_m) / n for k in range(n + 1)]
+        for appr in tries:
+            pen_appr = (st.pen_start[0] - appr * c, st.pen_start[1] - appr * s)
+            st.base_approach = self.base_for_pen(pen_appr, h)
+            st.approach_m = appr
+            if not self.in_bounds(st.base_approach):
+                why = (f"the approach start ({st.base_approach[0]:.2f}, {st.base_approach[1]:.2f}) "
+                       "is outside the mission bounds")
+                continue
+            ok, w = self.sweep_clear(st.base_approach, st.base_draw_end, h, self.p.draw_margin_m)
+            if not ok:
+                why = f"approach and draw: {w}"
+                continue
+            st.arrivals = self.arrival_headings(st.base_approach, h)
+            if not st.arrivals:
+                why = (f"no room to turn onto the line at the approach start "
+                       f"({st.base_approach[0]:.2f}, {st.base_approach[1]:.2f})")
+                continue
+            st.options.append((appr, st.base_approach, st.arrivals))
+        if not st.options:
+            return why
+        st.approach_m, st.base_approach, st.arrivals = st.options[0]
         # room to turn after the line, if needed after backing off along the axis
         for back in [0.0, 0.05, 0.10, max(0.15, self.p.max_back_off_m)][:4]:
             if back > self.p.max_back_off_m + 1e-9:
@@ -334,6 +368,47 @@ class Planner:
                 return ""
         st.back_off_m, st.base_exit = 0.0, st.base_draw_end   # turn-checked later, with the real headings
         return ""
+
+    def arrival_headings(self, base: Point, h: float) -> list[float]:
+        """Headings (every 15 deg) from which the robot can turn in place to h at base."""
+        out = []
+        for k in range(24):
+            phi = wrap(h + math.radians(15 * k))
+            if self.turn_clear(base, phi, h, self.p.draw_margin_m)[0]:
+                out.append(phi)
+        return out
+
+    def _arrive(self, here: Point, heading: float, st: Stroke,
+                drawn: list[tuple[Point, Point]]) -> tuple[list[Point], int] | str:
+        """Transit to the approach start, arriving with a heading that has room to turn."""
+        goal = st.base_approach
+        route = self.transit(here, goal, drawn)
+        if route is not None:
+            path, cross = route
+            last = path[-2] if len(path) >= 2 else here
+            phi = math.atan2(goal[1] - last[1], goal[0] - last[0]) if math.dist(last, goal) > 1e-4 else heading
+            if self.turn_clear(goal, phi, st.heading, self.p.draw_margin_m)[0]:
+                return path, cross
+        else:
+            phi = heading
+        # lead-in: come in along a heading that can turn onto the line
+        for arr in sorted(st.arrivals, key=lambda a: abs(wrap(a - phi))):
+            for d in (0.08, 0.15, 0.25):
+                pre = (goal[0] - d * math.cos(arr), goal[1] - d * math.sin(arr))
+                if not self.in_bounds(pre) or not self.sweep_clear(pre, goal, arr, self.p.draw_margin_m)[0]:
+                    continue
+                r2 = self.transit(here, pre, drawn)
+                if r2 is None:
+                    continue
+                path, cross = r2
+                last = path[-2] if len(path) >= 2 else here
+                phi2 = math.atan2(pre[1] - last[1], pre[0] - last[0]) if math.dist(last, pre) > 1e-4 else heading
+                if not self.turn_clear(pre, phi2, arr, self.p.draw_margin_m)[0]:
+                    continue
+                return path + [goal], cross
+        if route is None:
+            return f"no collision-free transit to the approach start ({goal[0]:.2f}, {goal[1]:.2f})"
+        return f"no room to turn onto the line at ({goal[0]:.2f}, {goal[1]:.2f}) from any reachable direction"
 
     # ----- the whole job ----------------------------------------------------
     def plan(self, start: Pose | None = None, done: list[str] | None = None,
@@ -405,10 +480,14 @@ class Planner:
                drawn: list[tuple[Point, Point]]) -> dict:
         here, heading = (pose[0], pose[1]), pose[2]
         for st in strokes:
-            route = self.transit(here, st.base_approach, drawn)
-            if route is None:
-                return {"error": f"no collision-free transit to the approach start "
-                                 f"({st.base_approach[0]:.2f}, {st.base_approach[1]:.2f})"}
+            route: tuple[list[Point], int] | str = "no approach option"
+            for appr, base, arrivals in st.options:     # longest approach first
+                st.approach_m, st.base_approach, st.arrivals = appr, base, arrivals
+                route = self._arrive(here, heading, st, drawn)
+                if not isinstance(route, str):
+                    break
+            if isinstance(route, str):
+                return {"error": route}
             path, cross = route
             st.transit, st.smear_crossings = path, cross
             st.transit_m = sum(math.dist(a, b) for a, b in zip(path, path[1:]))
@@ -418,8 +497,10 @@ class Planner:
                 if math.dist(a, b) < 1e-4:
                     continue
                 hb = math.atan2(b[1] - a[1], b[0] - a[0])
-                ok, why = self.turn_clear(a, h, hb, self.p.transit_margin_m if a != path[0] else
-                                          min(self.p.transit_margin_m, self.p.draw_margin_m))
+                # graph corners are built with the transit margin; the start, the goal and
+                # lead-in points are checked with the drawing margin
+                margin = self.p.transit_margin_m if a in self._nodes else self.p.draw_margin_m
+                ok, why = self.turn_clear(a, h, hb, margin)
                 if not ok:
                     return {"error": why}
                 st.turns.append({"at": _r(a), "from_deg": _deg(h), "to_deg": _deg(hb)})
@@ -440,7 +521,7 @@ class Planner:
                         "smear_crossings": st.smear_crossings},
             "turns": st.turns,
             "approach": {"base_start": _r(st.base_approach), "base_end": _r(st.base_draw_start),
-                         "length_m": round(self.p.approach_m, 4)},
+                         "length_m": round(st.approach_m, 4)},
             "pen_down": {"pen_at": _r(st.pen_start), "base_at": _r(st.base_draw_start)},
             "draw": {"pen_start": _r(st.pen_start), "pen_end": _r(st.pen_end),
                      "base_start": _r(st.base_draw_start), "base_end": _r(st.base_draw_end),
@@ -459,7 +540,8 @@ class Planner:
                        for j in jobs for s in j["strokes"] for t in s["turns"])
         n_turns = sum(1 for j in jobs for s in j["strokes"] for t in s["turns"]
                       if abs(t["to_deg"] - t["from_deg"]) > 0.5)
-        est = (draw / p.v_draw + transit / p.v_transit + (n_strokes * p.approach_m + back) / p.v_approach
+        appr = sum(s["approach"]["length_m"] for j in jobs for s in j["strokes"])
+        est = (draw / p.v_draw + transit / p.v_transit + (appr + back) / p.v_approach
                + turn_rad / p.turn_rate + n_strokes * (2 * p.pen_move_s + 4 * p.settle_s + 6.0))
         smear = sum(s["transit"]["smear_crossings"] for j in jobs for s in j["strokes"])
         return {
