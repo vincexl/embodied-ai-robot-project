@@ -6,5 +6,6 @@ find_package(rosidl_default_generators REQUIRED)
 rosidl_generate_interfaces(${PROJECT_NAME}
   "srv/InsertObject.srv"
   "srv/RemoveObject.srv"
+  "srv/LidarDropout.srv"
 )
 ament_package()

@@ -9,8 +9,12 @@ Claude-written, 2026-11-20.
   /sim/camera_down_raw (Gazebo)      ->  /camera/down/image      Image, frame camera_down
                                         /camera/down/camera_info
 
-Stamps are replaced with wall-clock now() so they match the rest of the system (see
-sim_pico_node.py). QoS: sensor data (best effort), like the real lidar node.
+Stamps are replaced with the node clock's now() (sim time under use_sim_time). QoS: sensor
+data (best effort), like the real lidar node.
+
+Lidar dropout for scenario S5 (sim only): no /scan for a while, started by either
+  service /sim/lidar_dropout  sim_interfaces/srv/LidarDropout  {duration_s} -> {success, message}
+  topic   /sim/lidar_fault    std_msgs/Float32  data = seconds       (W6's adapter uses this)
 """
 
 from __future__ import annotations
@@ -21,6 +25,8 @@ import rclpy
 from rclpy.node import Node
 from rclpy.qos import qos_profile_sensor_data
 from sensor_msgs.msg import CameraInfo, Image, LaserScan
+from sim_interfaces.srv import LidarDropout
+from std_msgs.msg import Float32
 
 from sim_pico_logic import LIDAR_RANGE_MAX, LIDAR_RANGE_MIN, filter_ranges
 
@@ -37,8 +43,32 @@ class SensorRelay(Node):
         self.info_pub = self.create_publisher(CameraInfo, "/camera/down/camera_info", qos_profile_sensor_data)
         self.create_subscription(LaserScan, "/sim/scan_raw", self.on_scan, qos_profile_sensor_data)
         self.create_subscription(Image, "/sim/camera_down_raw", self.on_image, qos_profile_sensor_data)
+        self.dropout_until = 0.0
+        self.dropped = 0
+        self.create_service(LidarDropout, "/sim/lidar_dropout", self.on_dropout_srv)
+        self.create_subscription(Float32, "/sim/lidar_fault", lambda m: self.start_dropout(m.data), 10)
+
+    def now(self) -> float:
+        return self.get_clock().now().nanoseconds * 1e-9
+
+    def start_dropout(self, seconds: float) -> str:
+        self.dropout_until = self.now() + max(0.0, float(seconds))
+        self.dropped = 0
+        text = f"lidar dropout: no /scan for {max(0.0, float(seconds)):.1f} s (sim time)"
+        self.get_logger().warn(text)
+        return text
+
+    def on_dropout_srv(self, req, res):
+        if not math.isfinite(req.duration_s):
+            res.success, res.message = False, "duration_s must be a number"
+            return res
+        res.success, res.message = True, self.start_dropout(req.duration_s)
+        return res
 
     def on_scan(self, msg: LaserScan) -> None:
+        if self.now() < self.dropout_until:
+            self.dropped += 1
+            return
         msg.header.stamp = self.get_clock().now().to_msg()
         msg.header.frame_id = "laser"
         msg.ranges = filter_ranges(list(msg.ranges), self.range_min, LIDAR_RANGE_MAX)

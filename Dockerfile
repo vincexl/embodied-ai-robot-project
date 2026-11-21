@@ -38,11 +38,12 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 
 # Final system (2026-11-21, W2 folds in each workstream's DEPENDENCIES.md):
 #   fastapi                  W1 floor-plan web service (project/floorplan/DEPENDENCIES.md)
+#   matplotlib               W6 analysis figures
 #   nav2 map server + AMCL   W3's localization fallback (decision D6)
 # W4 needs nothing new (no OpenCV: apt's cv2 is built for numpy 1, the image has numpy 2).
 # If pip fails here with InvalidChunkLength (HTTPS-scanning antivirus), build with
 # DOCKER_BUILDKIT=0; see project/sim/README.md.
-RUN pip3 install --no-cache-dir 'fastapi==0.162.5'
+RUN pip3 install --no-cache-dir 'fastapi==0.162.5' 'matplotlib>=3.8'
 RUN apt-get update && apt-get install -y --no-install-recommends \
     ros-humble-nav2-map-server \
     ros-humble-nav2-amcl \

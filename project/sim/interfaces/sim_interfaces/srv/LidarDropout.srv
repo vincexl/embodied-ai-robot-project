@@ -1,0 +1,7 @@
+# /sim/lidar_dropout: stop publishing /scan for duration_s seconds of sim time (scenario S5,
+# sim only). Claude-written, 2026-11-21 (W2). A new call replaces a dropout in progress;
+# duration_s <= 0 ends it at once.
+float64 duration_s
+---
+bool success
+string message
