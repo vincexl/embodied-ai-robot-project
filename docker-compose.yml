@@ -1,6 +1,8 @@
 services:
+  # Real robot: host networking so DDS reaches the micro-ROS agent and the lidar node.
   ros2:
     build: .
+    image: rosa-ws-ros2:latest
     container_name: rosa-ros2
     network_mode: host
     volumes:
@@ -25,4 +27,33 @@ services:
       - ROS_DOMAIN_ID=0
     command: ["udp4", "--port", "8888", "-v4"]
     restart: unless-stopped
-    
+
+  # Simulation (project/sim, SM-1): Gazebo Fortress + noVNC desktop + the whole final
+  # system (localization, ROSA, the floor-plan web service). Unlike the real-robot
+  # services above it stays on Docker's default bridge network with its own
+  # ROS_DOMAIN_ID, so a simulation can never publish on a network the car can reach.
+  # Run the agent, localization and web service inside this container in sim mode.
+  #   docker compose up -d sim          then open http://localhost:6080/vnc.html
+  #   docker compose exec sim bash -l   then ros2 launch /workspace/project/sim/launch/sim.launch.py
+  sim:
+    build:
+      context: .
+      dockerfile: project/sim/docker/Dockerfile
+    image: rosa-ws-sim:latest
+    container_name: rosa-sim
+    ports:
+      - "127.0.0.1:6080:6080"   # browser desktop (Gazebo, RViz)
+      - "127.0.0.1:8080:8080"   # floor-plan web service (section 6.2), when started here
+    extra_hosts:
+      - "host.docker.internal:host-gateway"   # Ollama on the host
+    volumes:
+      - .:/workspace
+    environment:
+      - ROS_DOMAIN_ID=${SIM_ROS_DOMAIN_ID:-12}
+      - DISPLAY=:1
+      - LIBGL_ALWAYS_SOFTWARE=1
+      - QT_X11_NO_MITSHM=1
+      - OLLAMA_HOST=http://host.docker.internal:11434
+    shm_size: "1gb"
+    stdin_open: true
+    tty: true

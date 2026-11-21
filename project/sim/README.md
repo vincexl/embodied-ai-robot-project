@@ -1,0 +1,186 @@
+# Simulation (workstream W2)
+
+Claude-written, 2026-11-20. Gazebo Fortress simulation of the line-marking robot that
+presents the same ROS interface as the real car (requirements SM-1 to SM-9, section 6.1).
+
+```
+docker/Dockerfile, start-desktop.sh   the sim image (rosa-ws-sim:latest), `sim` service in docker-compose.yml
+robot/cad_offsets.yaml                every robot dimension (the CAD table below)
+robot/linemarker.urdf.xacro           robot model; reads cad_offsets.yaml
+launch/sim.launch.py                  world + robot + sim nodes (args below)
+config/bridge.yaml, sim.rviz          Gazebo <-> ROS topics, RViz layout
+scripts/sim_pico_node.py              the simulated Pico (cmd_vel, ticks, IMU, status, pen)
+scripts/sim_pico_logic.py             its logic (pen state machine, drive ramp, ticks), unit-tested
+scripts/sim_sensor_relay.py           /scan and /camera/down/image as the real drivers publish them
+scripts/sim_truth_node.py             ground truth log, pen trace CSV, ink in Gazebo, RViz markers
+scripts/sim_objects_node.py           /sim/insert_object, /sim/remove_object
+scripts/gz_util.py, pen_trace_logic.py  helpers
+interfaces/sim_interfaces/            the two service types (built into the images)
+tests/                                unit tests, headless smoke test, stub job fixture
+```
+
+## Start it
+
+```
+docker compose build sim                      # once (see "Building behind an antivirus")
+docker compose up -d sim                      # desktop at http://localhost:6080/vnc.html
+docker compose exec sim bash -l
+ros2 launch /workspace/project/sim/launch/sim.launch.py world:=/workspace/maps/<plan>/world.sdf
+```
+
+| Argument | Default | Meaning |
+|---|---|---|
+| `world` | `tests/fixtures/stub_job/world.sdf` | the job folder's `world.sdf` (W1) |
+| `mission` | `mission.json` beside `world` | the robot spawns at its `dock` pose |
+| `gui` | `true` | Gazebo window in the desktop; `false` = headless (SM-9) |
+| `rviz` | same as `gui` | RViz with `config/sim.rviz` |
+| `run_dir` | `<repo>/runs/sim_<date>_<time>` | run folder (below) |
+| `offsets` | `robot/cad_offsets.yaml` | robot geometry |
+| `slip_std` | `0.005` | wheel slip noise per 20 ms step (odometry noise) |
+| `seed` | `0` | noise seed |
+
+Then start the real system on top, unchanged, for example
+`ros2 launch /workspace/project/localization/launch/localization.launch.py laser_x:=0.0731`.
+
+The sensors render on the virtual screen `:1` even with `gui:=false`, so the desktop
+(`start-desktop.sh`, the image's default command) or a bare `Xvfb :1` must be running.
+
+**Networking.** The `sim` service stays on Docker's default bridge network with
+`ROS_DOMAIN_ID=12` (override with `SIM_ROS_DOMAIN_ID`), so a simulation can never reach the
+car. The real-robot services (`ros2`, `micro-ros-agent`) use host networking. In sim mode run
+the agent, localization and web service inside the `sim` container (port 8080 is published).
+
+**Clock.** Everything runs on wall-clock time, like the real stack (no `use_sim_time`); the
+sim nodes restamp Gazebo's messages with `now()`. If Gazebo runs slower than real time, the
+robot simply moves slower; distances stay consistent.
+
+## Topics (same as the car, section 6.1)
+
+| Topic | Type | QoS | From |
+|---|---|---|---|
+| `/pico/cmd_vel` (in) | `geometry_msgs/Twist` | best effort | clamped 0.30 m/s, 1.5 rad/s; wheel speeds ramped at 0.5 m/s²; no command for 500 ms → ramp to 0 |
+| `/pico/pen/cmd` (in) | `std_msgs/Int32` | reliable | 0 up, 1 down, 2 home |
+| `/pico/wheel_ticks` | `std_msgs/Int32MultiArray` `[left, right]` | best effort, 50 Hz | total x4 counts, 4320 per wheel turn, both count up driving forward |
+| `/pico/imu/data` | `sensor_msgs/Imu`, frame `imu_link` | best effort, 50 Hz | Gazebo IMU; firmware covariances |
+| `/pico/drive/status` | `std_msgs/Int32MultiArray` `[drive, battery_mV, pen_state, pen_position]` | reliable | on change and every 1 s; battery 12000 |
+| `/scan` | `sensor_msgs/LaserScan`, frame `laser` | best effort, 10 Hz | 720 bins from −π, 0.12–12 m, no return = +inf, σ 1 cm |
+| `/camera/down/image`, `/camera/down/camera_info` | `sensor_msgs/Image`, frame `camera_down` | best effort, 10 Hz | 320×240, ideal pinhole |
+| `/tf_static` | | | `base_link` → `laser`, `imu_link`, `camera_down`, `camera_down_link`, `pen_tip`, wheels, caster |
+
+Pen stage (SM-4): homes at start (state 3 for 0.8 s), moves take 0.6 s (60 steps at
+100 steps/s) and report state 2, `pen_position` 0 (up) or 60 (down), down is refused until
+homed, an "up" interrupts a move, and the pen lifts 2 s after the last down command.
+
+`camera_down` is an optical frame: z out of the lens (straight down), x = image right =
+robot right, y = image down = robot backward. The image top is the robot's front.
+
+Sim only: `/sim/ground_truth` (`nav_msgs/Odometry`, true `base_link` pose in `map`, 50 Hz),
+`/sim/pen_trace` (`MarkerArray`), `/sim/objects` (`String` JSON, latched), `/sim/clock`, and
+the raw Gazebo topics `/sim/*_raw`, `/sim/joint_states`, `/sim/cmd_vel_gz` (do not use).
+
+## Object insertion (SM-7)
+
+Services, type package `sim_interfaces` (built into both images at `/opt/linemarker_ws`):
+
+```
+/sim/insert_object   sim_interfaces/srv/InsertObject
+  string kind        # "box" or "person"
+  string id          # unique, letters/digits/_ starting with a letter; "" = box_1, person_1, ...
+  float64 x, y       # map (= drawing = Gazebo world) frame, m: box centre / person start
+  float64 yaw        # rad (box rotation; standing person heading)
+  float64 size_x, size_y, size_z   # box size, m; 0 = 0.2 x 0.2 x 0.3; ignored for a person
+  float64 walk_to_x, walk_to_y     # person walks back and forth (x,y) <-> (walk_to) at 0.4 m/s;
+                                   # NaN, both 0, or equal to (x,y) = stands still
+  ---
+  bool success
+  string id          # use it with remove
+  string message     # plain-words reason when success is false
+
+/sim/remove_object   sim_interfaces/srv/RemoveObject
+  string id          # "*" removes every inserted object
+  ---
+  bool success
+  string message
+```
+
+```
+ros2 service call /sim/insert_object sim_interfaces/srv/InsertObject \
+  "{kind: box, id: crate1, x: 1.0, y: 0.5, yaw: 0.3, size_x: 0.3, size_y: 0.2, size_z: 0.3}"
+ros2 service call /sim/insert_object sim_interfaces/srv/InsertObject \
+  "{kind: person, id: p1, x: 1.0, y: 0.2, walk_to_x: 1.0, walk_to_y: 1.3}"
+ros2 service call /sim/remove_object sim_interfaces/srv/RemoveObject "{id: crate1}"
+```
+
+A box is a static model; a standing person is a static model with two legs (what the
+0.13 m-high lidar sees), a torso and a head; a walking person is a Gazebo actor. Inserted
+objects are never added to the map. Each call is logged in `objects.csv`, and `/sim/objects`
+always holds the current list: `[{"id", "kind", "x", "y", "yaw", "size", "walk_to"}]`.
+
+## Run folder (SM-8, NF-5)
+
+```
+<run_dir>/
+  sim_config.yaml     world source, world name, mission, dock pose, offsets used, noise, start time
+  world.sdf           the world actually loaded (W1's world + any missing system plugins)
+  ground_truth.csv    t_wall, t_sim, x, y, yaw, pen_x, pen_y, pen_state     50 Hz, map frame
+  pen_trace.csv       stroke, t_wall, x, y        pen tip while pen_state = 1, a point per >= 1 mm
+  objects.csv         t_wall, action, id, kind, x, y, yaw, sx, sy, sz, walk_to_x, walk_to_y
+```
+
+`t_wall` is Unix time, the same clock as every ROS stamp in the system. `x, y, yaw` is
+`base_link`; `pen_x, pen_y` is the pen tip. A stroke is one pen-down period. The ink also
+appears in Gazebo as thin dark boxes (2 mm wide, no collision, about 2 cm each, added once a
+second), so the downward camera sees it.
+
+## CAD table (SM-2)
+
+Source: Onshape document "EN.665.715 Robot Car", assembly **Robot Car - Full Build**
+(element `7483ab7ec7e1f56dd106bee1`), read 2026-11-20 through the REST API: the assembly
+definition (instance transforms) and each part's bounding box. Assembly axes: X = robot
+left, −Y = forward, Z = up; the axle centre (midpoint of the two wheel centres) is at
+(0, 26.0, −11.25) mm. `x = 26.0 − Y`, `y = X`, `z = Z + 11.25` (mm).
+
+| Item | Value in base_link (m) | Source | Status |
+|---|---|---|---|
+| Wheel diameter | 0.0659 | CALIBRATION.md (CAD 0.0669: wheel bounding box 66.9 mm) | calibrated |
+| Track | 0.1338 | CALIBRATION.md (CAD 0.1265 between tyre centres) | calibrated |
+| Lidar spin axis x, y | 0.0731, 0 | RPLIDAR C1 mesh origin at Y = −47.1 mm; its front edge is 27.8 mm ahead of it (C1 radius) | CAD |
+| Lidar scan plane z | 0.094 | earlier CAD/tape (beam ≈ 0.127 m above the floor); current CAD: C1 base at 0.083, top at 0.125 | kept, check |
+| Lidar yaw | 0 | C1 part x axis points forward in the assembly | CAD |
+| Downward camera x, y | 0.0396, 0 | centre of "ESP32-CAM Tray" (Y −36.8…9.7 mm); the ESP32-CAM board is not in the CAD | CAD, approx. |
+| Downward camera z (lens) | 0.0143 (0.047 above floor) | tray floor (Z 3.0 mm); lens assumed there, facing straight down | approx., check |
+| Camera field of view | 1.05 rad horizontal, 320×240 | OV2640 stock lens, not measured | placeholder |
+| Pen tip x, y | 0.1635, 0 | "sharpie" axis (Y −143.6…−131.3 mm, X ±6.1 mm) | CAD |
+| Pen tip z (down) | −0.03295 | the floor (= −wheel radius); CAD shows the tip 13.5 mm above the floor (pen up) | CAD |
+| Chassis plate | x −0.0814…0.1296, y ±0.074 | "Emo Chassis Plate" bounding box | CAD |
+| Pen stage | x 0.1296…0.1794, y −0.0301…0.0124 | Marker Holder, Part 1 (1), Ks0009 bounding boxes | CAD |
+| Footprint | polygon in `cad_offsets.yaml` | plate + wheels (y ±0.0774) + pen stage | CAD |
+| Height | 0.1246 above the axle (0.158 above floor) | top of the C1 mesh | CAD |
+| IMU | 0, 0, 0.04 | not in the CAD; localization.launch.py defaults | placeholder |
+| Caster x | 0.111 | not in the CAD; module 6 tape | placeholder |
+| Total mass | 0.75 kg | CAD sums to 0.124 kg (bought parts have no material) | PLACEHOLDER: weigh |
+| Centre of mass | x 0.0625, z 0.0223 | CAD mass properties (parts with material only) | CAD, partial |
+
+Note for W3: the lidar is 0.0731 m ahead of the axle in the current CAD, not the 0.061 m
+default in `localization.launch.py`. Pass `laser_x:=0.0731` (sim and real), or tape it.
+
+The pen is at the **front** (16 cm ahead of the axle), not behind it as the brief's
+placeholder assumed; the downward camera is 12 cm behind the pen, so it passes over fresh
+ink when the robot drives forward.
+
+## Building behind an antivirus
+
+The image installs Python packages with pip. On this PC an HTTPS-scanning antivirus breaks
+pip's index downloads inside BuildKit builds (`InvalidChunkLength`) while the same downloads
+work in `docker run`. If `docker compose build sim` fails that way, build with the classic
+builder: `DOCKER_BUILDKIT=0 docker build -f project/sim/docker/Dockerfile -t rosa-ws-sim:latest .`
+Put the antivirus root certificate in a git-ignored `certs/` folder at the repository root.
+
+## Tests
+
+```
+docker run --rm -v "<repo>:/workspace" -w /workspace rosa-ws-sim:latest python3 -m pytest project/sim/tests -q
+docker run --rm -v "<repo>:/workspace" -w /workspace -e ROS_DOMAIN_ID=12 rosa-ws-sim:latest \
+    bash project/sim/tests/smoke_test.sh        # headless Gazebo, ~2 min
+```
+Results: `VERIFICATION.md`.

@@ -10,7 +10,7 @@ float64 size_x     # box size (m). 0 = default 0.2 x 0.2 x 0.3. Ignored for a pe
 float64 size_y
 float64 size_z
 float64 walk_to_x  # person: walks back and forth between (x, y) and (walk_to_x, walk_to_y)
-float64 walk_to_y  #   at 0.4 m/s. Equal to (x, y), or NaN, = the person stands still.
+float64 walk_to_y  #   at 0.4 m/s. NaN, both 0 (not set), or equal to (x, y) = the person stands still.
 ---
 bool success
 string id          # the name to use with /sim/remove_object

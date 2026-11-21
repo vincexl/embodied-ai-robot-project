@@ -3,8 +3,8 @@
 
 Claude-written, 2026-11-20.
 
-Services    /sim/insert_object   linemarker_sim_msgs/srv/InsertObject
-            /sim/remove_object   linemarker_sim_msgs/srv/RemoveObject
+Services    /sim/insert_object   sim_interfaces/srv/InsertObject
+            /sim/remove_object   sim_interfaces/srv/RemoveObject
 Publishes   /sim/objects         std_msgs/String (JSON, latched): every inserted object,
                                  [{"id", "kind", "x", "y", "yaw", "size": [sx, sy, sz],
                                    "walk_to": [x, y] or null}], for scoring the detector (W6)
@@ -24,7 +24,7 @@ import os
 import time
 
 import rclpy
-from linemarker_sim_msgs.srv import InsertObject, RemoveObject
+from sim_interfaces.srv import InsertObject, RemoveObject
 from rclpy.node import Node
 from rclpy.qos import DurabilityPolicy, QoSProfile
 from std_msgs.msg import String
@@ -37,7 +37,11 @@ MAX_SIZE = 3.0
 
 
 def is_standing(x: float, y: float, wx: float, wy: float) -> bool:
-    return math.isnan(wx) or math.isnan(wy) or math.hypot(wx - x, wy - y) < 0.05
+    """No walk target: NaN, both exactly 0 (a caller that never set them, such as W1's
+    web page), or within 5 cm of the start point."""
+    if math.isnan(wx) or math.isnan(wy) or (wx == 0.0 and wy == 0.0):
+        return True
+    return math.hypot(wx - x, wy - y) < 0.05
 
 
 class ObjectsNode(Node):

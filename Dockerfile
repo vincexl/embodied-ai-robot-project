@@ -36,6 +36,19 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     ros-humble-slam-toolbox \
     && rm -rf /var/lib/apt/lists/*
 
+# Final system (2026-11-20, W2 folds in each workstream's DEPENDENCIES.md):
+#   fastapi       W1 floor-plan web service (project/floorplan/DEPENDENCIES.md)
+#   nav2 map server + AMCL   W3's localization fallback (decision D6)
+#   opencv        W4 downward line check
+RUN pip3 install --no-cache-dir 'fastapi==0.162.5'
+RUN apt-get update && apt-get install -y --no-install-recommends     ros-humble-nav2-map-server     ros-humble-nav2-amcl     ros-humble-nav2-lifecycle-manager     python3-opencv     && rm -rf /var/lib/apt/lists/*
+
+# Service types of the simulation's /sim/insert_object and /sim/remove_object, so the web
+# service can call them (project/sim/interfaces/sim_interfaces)
+COPY project/sim/interfaces /opt/linemarker_ws/src
+RUN . /opt/ros/humble/setup.sh     && cd /opt/linemarker_ws && colcon build --install-base /opt/linemarker_ws/install     && rm -rf build log     && echo "source /opt/linemarker_ws/install/setup.bash" >> /etc/bash.bashrc
+ENV PYTHONPATH="/opt/linemarker_ws/install/sim_interfaces/local/lib/python3.10/dist-packages:${PYTHONPATH}"     LD_LIBRARY_PATH="/opt/linemarker_ws/install/sim_interfaces/lib:${LD_LIBRARY_PATH}"
+
 # Source ROS 2 automatically in every shell
 RUN echo "source /opt/ros/humble/setup.bash" >> /etc/bash.bashrc
 ENV PYTHONPATH="/opt/ros/humble/lib/python3.10/dist-packages:/opt/ros/humble/local/lib/python3.10/dist-packages:${PYTHONPATH}"

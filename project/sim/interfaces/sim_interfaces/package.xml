@@ -1,7 +1,7 @@
 <?xml version="1.0"?>
 <!-- Service types for the simulation's object insertion (SM-7). Claude-written, 2026-11-20. -->
 <package format="3">
-  <name>linemarker_sim_msgs</name>
+  <name>sim_interfaces</name>
   <version>0.1.0</version>
   <description>Services /sim/insert_object and /sim/remove_object of the line-marking robot simulation.</description>
   <maintainer email="noreply@example.com">rosa-ws</maintainer>
