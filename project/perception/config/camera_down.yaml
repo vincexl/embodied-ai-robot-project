@@ -1,0 +1,37 @@
+# Downward camera floor calibration (VS-2). Written by calibrate_camera.py.
+# calibrated: false = the ideal-pinhole placeholder (calibrate_camera.py --default).
+calibrated: false
+image_width: 320
+image_height: 240
+homography_pixel_to_pen_mm:
+- - 0.0
+  - -0.288675135
+  - -5.503321416
+- - -0.288675135
+  - 0.0
+  - 46.043683968
+- - 0.0
+  - 0.0
+  - 1.0
+mm_per_px: 0.2887
+mm_per_px_u: 0.2887
+mm_per_px_v: 0.2887
+camera_center_from_pen_mm:
+- -40.0
+- 0.0
+footprint_corners_pen_mm:
+- - -5.5
+  - 46.0
+- - -5.5
+  - -46.0
+- - -74.5
+  - -46.0
+- - -74.5
+  - 46.0
+pen_tip_in_base_m:
+- -0.08
+- 0.0
+camera_center_in_base_m:
+- -0.12
+- 0.0
+source: ideal pinhole, hfov 60.0 deg, height 0.08 m, offsets from placeholders (TEAM_BRIEF)
