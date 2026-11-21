@@ -33,6 +33,7 @@ REPO = os.path.dirname(os.path.dirname(SIM_DIR))
 SCRIPTS = os.path.join(SIM_DIR, "scripts")
 ROBOT = os.path.join(SIM_DIR, "robot", "linemarker.urdf.xacro")
 OFFSETS = os.path.join(SIM_DIR, "robot", "cad_offsets.yaml")
+MESHES = os.path.join(SIM_DIR, "robot", "meshes")   # CAD visual meshes (robot/tools/build_cad_meshes.py)
 BRIDGE = os.path.join(SIM_DIR, "config", "bridge.yaml")
 RVIZ = os.path.join(SIM_DIR, "config", "sim.rviz")
 PAPER_WORLD = os.path.join(REPO, "maps", "paper_test", "world.sdf")   # the real-world test plan (W1)
@@ -73,7 +74,8 @@ def setup(context):
                         "gui": gui, "started": time.strftime("%Y-%m-%d %H:%M:%S")}, f, sort_keys=False)
 
     robot_description = ParameterValue(
-        subprocess.check_output(["xacro", ROBOT, f"offsets:={offsets_file}"], text=True),
+        subprocess.check_output(["xacro", ROBOT, f"offsets:={offsets_file}", f"visual:={arg('visual')}",
+                                 f"mesh_dir:=file://{MESHES}"], text=True),
         value_type=str)
 
     actions = [
@@ -122,6 +124,8 @@ def generate_launch_description() -> LaunchDescription:
         DeclareLaunchArgument("run_dir", default_value="",
                               description="Run folder; default <repo>/runs/sim_<date>_<time>"),
         DeclareLaunchArgument("offsets", default_value=OFFSETS),
+        DeclareLaunchArgument("visual", default_value="cad",
+                              description="cad = Onshape meshes, simple = boxes and cylinders (visual only)"),
         DeclareLaunchArgument("slip_std", default_value="0.005",
                               description="Wheel slip noise per 20 ms update (odometry noise)"),
         DeclareLaunchArgument("seed", default_value="0"),

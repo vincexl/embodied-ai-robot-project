@@ -18,6 +18,20 @@
 <robot name="linemarker" xmlns:xacro="http://www.ros.org/wiki/xacro">
 
   <xacro:arg name="offsets" default="$(dirname)/cad_offsets.yaml"/>
+  <!-- visual:=cad draws the Onshape meshes in meshes/ (tools/build_cad_meshes.py, 2026-11-21);
+       visual:=simple draws the original boxes and cylinders. Collisions are the simple
+       shapes either way, so the physics and the test results do not depend on this. -->
+  <xacro:arg name="visual" default="cad"/>
+  <!-- file:// folder of the meshes; sim.launch.py passes it. Empty = simple shapes. -->
+  <xacro:arg name="mesh_dir" default=""/>
+  <xacro:property name="mesh_dir" value="$(arg mesh_dir)"/>
+  <xacro:property name="cad_visual" value="${'$(arg visual)' == 'cad' and mesh_dir != ''}"/>
+  <xacro:macro name="cad_mesh" params="name rgba">
+    <visual name="cad_${name}">
+      <geometry><mesh filename="${mesh_dir}/${name}.stl"/></geometry>
+      <material name="cad_${name}"><color rgba="${rgba}"/></material>
+    </visual>
+  </xacro:macro>
   <xacro:property name="cad" value="${xacro.load_yaml('$(arg offsets)')}"/>
 
   <xacro:property name="wheel_r" value="${cad['wheels']['radius']}"/>
@@ -56,6 +70,19 @@
 
   <!-- ===== Body: plate, deck, lidar, pen stage (simple shapes from the CAD outline) ===== -->
   <link name="base_link">
+    <xacro:if value="${cad_visual}">
+      <xacro:cad_mesh name="plates" rgba="0.45 0.65 0.85 1"/>
+      <xacro:cad_mesh name="standoffs" rgba="0.75 0.75 0.78 1"/>
+      <xacro:cad_mesh name="boards" rgba="0.95 0.95 0.93 1"/>
+      <xacro:cad_mesh name="electronics" rgba="0.10 0.35 0.20 1"/>
+      <xacro:cad_mesh name="battery" rgba="0.12 0.12 0.12 1"/>
+      <xacro:cad_mesh name="motors" rgba="0.95 0.80 0.15 1"/>
+      <xacro:cad_mesh name="lidar" rgba="0.15 0.15 0.15 1"/>
+      <xacro:cad_mesh name="printed" rgba="0.90 0.50 0.15 1"/>
+      <xacro:cad_mesh name="metal" rgba="0.70 0.70 0.72 1"/>
+      <xacro:cad_mesh name="sharpie" rgba="0.08 0.08 0.08 1"/>
+    </xacro:if>
+    <xacro:unless value="${cad_visual}">
     <visual name="plate">
       <origin xyz="${plate_cx} 0 ${ch['plate_z'] + ch['plate_thickness'] / 2}"/>
       <geometry><box size="${plate_len} ${2 * ch['half_width']} ${ch['plate_thickness']}"/></geometry>
@@ -76,6 +103,7 @@
       <geometry><box size="${stage_x1 - stage_x0} ${stage_y1 - stage_y0} 0.05"/></geometry>
       <material name="stage_grey"><color rgba="0.6 0.6 0.6 1"/></material>
     </visual>
+    </xacro:unless>
     <collision name="body">
       <origin xyz="${plate_cx} 0 ${(ch['plate_z'] + ch['deck_z'] + 0.014) / 2}"/>
       <geometry><box size="${plate_len} ${2 * ch['half_width']} ${ch['deck_z'] + 0.014 - ch['plate_z']}"/></geometry>
@@ -98,10 +126,15 @@
   <!-- ===== Drive wheels (calibrated diameter and track) ===== -->
   <xacro:macro name="drive_wheel" params="side y_sign">
     <link name="${side}_wheel_link">
+      <xacro:if value="${cad_visual}">
+        <xacro:cad_mesh name="wheel_${side}" rgba="0.2 0.2 0.2 1"/>
+      </xacro:if>
+      <xacro:unless value="${cad_visual}">
       <visual>
         <geometry><cylinder radius="${wheel_r}" length="${wheel_w}"/></geometry>
         <material name="tire_black"><color rgba="0.2 0.2 0.2 1"/></material>
       </visual>
+      </xacro:unless>
       <!-- A sphere touches the ground at one point, in the middle of the tyre, so the
            robot turns about the calibrated track (module 6 lesson). -->
       <collision>
@@ -179,12 +212,15 @@
   </joint>
 
   <link name="pen_tip">
+    <!-- with visual:=cad the Sharpie is part of base_link's CAD mesh -->
+    <xacro:unless value="${cad_visual}">
     <visual>
       <!-- the Sharpie body, drawn from the tip up -->
       <origin xyz="0 0 0.065"/>
       <geometry><cylinder radius="0.006" length="0.125"/></geometry>
       <material name="pen_green"><color rgba="0.2 0.6 0.3 1"/></material>
     </visual>
+    </xacro:unless>
     <xacro:tiny_inertial/>
   </link>
   <joint name="pen_tip_joint" type="fixed">

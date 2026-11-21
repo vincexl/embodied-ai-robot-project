@@ -187,6 +187,36 @@ The pen is at the **front** (16 cm ahead of the axle), not behind it as the brie
 placeholder assumed; the downward camera is 12 cm behind the pen, so it passes over fresh
 ink when the robot drives forward.
 
+## CAD meshes (visual only)
+
+Since 2026-11-21 the robot is drawn with the Onshape parts themselves
+(`robot/meshes/*.stl`, about 3.4 MB). `sim.launch.py visual:=simple` brings back the
+boxes and cylinders. Collisions, mass and every sensor and pen position are unchanged:
+they still come from the simple shapes and `cad_offsets.yaml`.
+
+How the meshes were made:
+1. Each unique part of "Robot Car - Full Build" was exported as a binary STL (metres, coarse
+   resolution) with the Onshape REST API, from the logged-in browser tab: a part-studio
+   translation per part, then the result file. The per-part `/stl` endpoint redirects to
+   another host, which the page cannot read. The assembly definition (with
+   `includeNonSolids=true`, so the RPLIDAR C1 and ESP32-CAM meshes are included) gave
+   each occurrence's transform. Parts and transforms were packed into one file.
+2. `python3 robot/tools/build_cad_meshes.py <pack> --out robot/meshes` places every
+   part, converts assembly coordinates to base_link (the CAD table's mapping), groups the
+   parts by colour, simplifies the finest meshes (lidar, breadboards, ESP32-CAM, plates,
+   wheels) by vertex clustering at 0.6–1.5 mm, and writes each wheel in its own link frame,
+   centred on the calibrated wheel joint.
+3. Lidar-mesh triangles that cross the scan plane more than 4.5 cm from the spin axis (the
+   cable and connector) are removed. Gazebo's gpu_lidar renders visuals and would
+   otherwise shadow part of the scan behind the robot. Nothing else crosses the scan
+   plane, and nothing is in the downward camera's view: the plate and the camera board
+   are within the camera's 5 mm near clip.
+
+Check (2026-11-21, paper_test, robot at the dock, 30 scans and 5 frames per mode):
+`visual:=cad` and `visual:=simple` see the same 123 lidar bins, their median ranges
+differ by 2.45 mm median (inside the 1 cm range noise), and the downward camera images
+are identical pixel for pixel. Screenshot: `project/docs/figures/sim_robot_cad_meshes.png`.
+
 ## Building behind an antivirus
 
 The image installs Python packages with pip. On this PC an HTTPS-scanning antivirus breaks
