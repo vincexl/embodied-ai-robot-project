@@ -249,6 +249,26 @@ def test_paper_test_meets_d3():
     assert len(refs) == 4
 
 
+def test_paper_test_has_approach_room():
+    """The pen is 0.1635 m ahead of the axle (W2's CAD) and the robot turns in place on the
+    axle, 0.15 m of approach before the pen reaches the start. For each line, in at least one
+    drawing direction, that turn point must be on the paper and its turning circle (footprint
+    radius 0.182 m + 1 cm) clear of every box."""
+    m = load_mission(PAPER / "mission.json")
+    boxes = [o for o in m.obstacles if o.layer == "EQUIPMENT"]
+    back, turn_r = 0.1635 + 0.15, 0.182 + 0.01
+    for ln in m.lines:
+        ok_dirs = []
+        for a, b in ((ln.start, ln.end), (ln.end, ln.start)):
+            length = math.dist(a, b)
+            ux, uy = (b[0] - a[0]) / length, (b[1] - a[1]) / length
+            base = (a[0] - ux * back, a[1] - uy * back)
+            clear = min(point_segment_distance(base, e) for o in boxes for e in o.edges())
+            if m.in_bounds(*base) and clear >= turn_r:
+                ok_dirs.append((base, round(clear, 3)))
+        assert ok_dirs, f"{ln.id} has no room to turn onto its axis in either direction"
+
+
 def test_paper_test_rw2_lidar_sees_non_parallel_faces():
     """From every 1 cm step of every line (lidar 0.141 m ahead of the pen, either direction)
     the simulated 720-bin lidar returns at least 3 box faces, not all parallel."""
