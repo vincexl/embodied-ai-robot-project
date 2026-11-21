@@ -171,5 +171,19 @@ def test_w6_answer_words_and_object_passed_through(harness):
     _l2_object(h)
     h.runner.run_job()
     obs = h.runner.extra_obstacles[0]
-    assert (obs["x"], obs["y"], obs["size_m"]) == (0.80, 0.70, 0.25)
+    assert (obs["face_x"], obs["face_y"], obs["size_m"]) == (0.80, 0.70, 0.25)
+    assert obs["x"] != 0.80 or obs["y"] != 0.70          # pushed behind the face (W8)
     assert h.log.events("object")[-1]["decision"] == "plan"
+
+
+def test_plan_around_square_lies_behind_the_visible_face(harness):
+    """W8: the detector reports the visible face's centroid and the extent it saw. The
+    obstacle is a square of that extent behind the face, away from the robot: for a 0.2 m
+    box seen face-on it is the box itself, not a square reaching 0.1 m toward the robot."""
+    h = harness()
+    h.io.x, h.io.y, h.io.heading_deg = 0.40, 0.70, 0.0       # robot west of the box, facing it
+    face = {"id": "B", "x": 0.90, "y": 0.70, "size_m": 0.20, "moving": False, "distance_m": 0.3}
+    cx, cy = h.runner.obstacle_centre(face, 0.20)
+    assert abs(cx - 1.00) < 1e-6 and abs(cy - 0.70) < 1e-6   # true box: x 0.90..1.10
+    h.io.pose_stamp = None
+    assert h.runner.obstacle_centre(face, 0.20) == (0.90, 0.70)

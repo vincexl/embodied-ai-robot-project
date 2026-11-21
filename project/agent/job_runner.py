@@ -414,15 +414,34 @@ class JobRunner:
             if decision == "plan":
                 oid = obj.get("id", f"OBJ{len(self.extra_obstacles) + 1}")
                 size = max(float(obj.get("size_m", 0.2)), 0.05)
-                # x, y, size_m as /objects/unexpected reports them (W3's add_obstacles keeps
-                # the footprint 0.20 m away); the polygon is for the stub and the log.
+                cx, cy = self.obstacle_centre(obj, size)
+                # A square of the reported extent (size_m) behind the reported visible face,
+                # as x, y, size_m for W3's add_obstacles (it keeps the footprint 0.20 m away);
+                # the polygon is for the stub and the log.
                 self.extra_obstacles.append({
-                    "id": f"unexpected:{oid}", "source": "unexpected", "x": float(obj["x"]),
-                    "y": float(obj["y"]), "size_m": size,
-                    "polygon": square_polygon(float(obj["x"]), float(obj["y"]), size)})
+                    "id": f"unexpected:{oid}", "source": "unexpected", "x": cx, "y": cy,
+                    "size_m": size, "face_x": float(obj["x"]), "face_y": float(obj["y"]),
+                    "polygon": square_polygon(cx, cy, size)})
             elif decision == "skip":
                 self._set_state_quiet(lid, "Skipped", note="operator skipped it after an object")
             return decision
+
+    def obstacle_centre(self, obj: dict, size: float) -> tuple[float, float]:
+        """Where to centre the plan-around square. W4 reports the centroid of the visible face
+        (section 6.1) and size_m, the extent of the returns it saw. A square centred on the
+        face reached size_m / 2 toward the robot beyond the real object, and with a diagonal
+        view that inflation took every remaining line out of the plan (W7's note). The object
+        lies behind its visible face, so the square of the reported extent is pushed back by
+        half its side, away from the robot (W8, 2026-11-21). Without a pose it stays on the face."""
+        fx, fy = float(obj["x"]), float(obj["y"])
+        pose = self.io.pose()
+        if pose is None:
+            return fx, fy
+        dx, dy = fx - pose["x"], fy - pose["y"]
+        d = math.hypot(dx, dy)
+        if d < 1e-6:
+            return fx, fy
+        return round(fx + dx / d * size / 2, 4), round(fy + dy / d * size / 2, 4)
 
     def _set_state_quiet(self, lid: str, state: str, **kw) -> None:
         try:
