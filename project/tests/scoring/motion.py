@@ -34,12 +34,21 @@ def pen_down_resend(cmds: np.ndarray) -> dict:
     return {"max_interval_s": float(worst), "pl2_passed": bool(worst <= PEN_RESEND_S + 0.05)}
 
 
-def pen_state_at(times: np.ndarray, pen_t: np.ndarray, pen_down: np.ndarray) -> np.ndarray:
-    """Pen state (bool) at each time, holding the last known sample."""
+PEN_HOLD_S = 0.25           # a pen sample says nothing about times later than this
+
+
+def pen_state_at(times: np.ndarray, pen_t: np.ndarray, pen_down: np.ndarray,
+                 hold_s: float = PEN_HOLD_S) -> np.ndarray:
+    """Pen state (bool) at each time from the latest trace sample no older than hold_s.
+
+    Works whether the logger writes pen-up rows or only pen-down points."""
+    pen_t = np.asarray(pen_t, float)
     idx = np.searchsorted(pen_t, times, side="right") - 1
     out = np.zeros(len(times), bool)
     ok = idx >= 0
-    out[ok] = np.asarray(pen_down, bool)[idx[ok]]
+    fresh = np.zeros(len(times), bool)
+    fresh[ok] = (np.asarray(times)[ok] - pen_t[idx[ok]]) <= hold_s
+    out[ok & fresh] = np.asarray(pen_down, bool)[idx[ok & fresh]]
     return out
 
 

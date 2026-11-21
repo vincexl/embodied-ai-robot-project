@@ -1,0 +1,266 @@
+"""Live adapter: how the scenario runner launches and drives the real stack in simulation.
+
+Claude-written, 2026-11-20.
+
+INTEGRATION LEAD: this is the only file with launch details. Everything below
+marked INTEGRATION is a guess written before W1..W5 merged; fix the command
+templates, paths and prompt patterns here and nowhere else. The scenarios
+call only the methods of LiveSystem (the same ones FakeSystem has):
+
+  mission_path(plan), dxf_path(plan), make_bad_dxf(path, problem), convert_plan(dxf, name, out_dir)
+  start(run_dir, mission_path), shutdown()
+  converse(command, operator, triggers) -> agent output lines
+  insert_object(kind, x, y, size_m, path, speed) -> id, remove_object(id)
+  lidar_dropout(seconds), false_update(offset_m), set_battery_mv(mv)
+  kill_agent(), restart_agent(), true_pose()
+
+Run inside the ROS 2 container, headless (SM-9), with this workstream's
+ROS_DOMAIN_ID and Docker's default bridge network.
+"""
+from __future__ import annotations
+
+import json
+import os
+import queue
+import re
+import signal
+import subprocess
+import threading
+import time
+import urllib.error
+import urllib.request
+import uuid
+
+from scoring import runfolder as rf
+from scoring.joblog import normalize
+
+from .scripted_operator import Question
+
+REPO = os.path.dirname(rf.PROJECT)
+WEB = os.environ.get("FLOORPLAN_URL", "http://localhost:8080")      # section 6.2
+
+# ---- INTEGRATION: plan files --------------------------------------------------------------
+PLANS = {
+    "paper_test": {"dxf": os.path.join(REPO, "maps", "paper_test", "paper_test.dxf"),
+                   "mission": os.path.join(REPO, "maps", "paper_test", "mission.json")},
+    "factory_floor": {"dxf": os.path.join(REPO, "maps", "factory_floor", "factory_floor.dxf"),
+                      "mission": os.path.join(REPO, "maps", "factory_floor", "mission.json")},
+}
+
+# ---- INTEGRATION: processes, started in this order. {run}, {mission}, {world}, {job_log}
+# are filled in. Each runs in its own process group so shutdown can stop it cleanly.
+COMMANDS = {
+    "sim": "ros2 launch /workspace/project/sim/launch/sim.launch.py world:={world} gui:=false "
+           "gt_log_dir:={run}/ground_truth",                          # W2 (SM-8, SM-9)
+    "stack": "ros2 launch /workspace/project/navigation/launch/navigation.launch.py "
+             "mission:={mission} mode:=sim update_log:={run}/estimate/updates.csv",   # W3
+    "perception": "ros2 launch /workspace/project/perception/launch/perception.launch.py mode:=sim",  # W4
+    "recorder": "python3 /workspace/project/tests/scenarios/recorder_node.py --run {run} --sim-time",  # W6
+    "bag": "ros2 bag record -o {run}/bag /pico/cmd_vel /pico/drive/status /pico/pen/cmd /scan "
+           "/odometry/filtered /odometry/global /line_check /objects/unexpected /job/state",
+}
+AGENT_CMD = "python3 /workspace/project/agent/agent.py --mission {mission}"   # W5 (AG-1)
+AGENT_ENV = {"JOB_LOG": "{job_log}", "OLLAMA_HOST": "http://host.docker.internal:11434",
+             "PYTHONUNBUFFERED": "1"}
+
+# ---- INTEGRATION: services and topics for world changes and faults -------------------------
+INSERT_OBJECT = "ros2 service call /sim/insert_object {srv_type} '{req}'"   # SM-7
+REMOVE_OBJECT = "ros2 service call /sim/remove_object {srv_type} '{req}'"
+OBJECT_SRV_TYPE = "std_srvs/srv/Trigger"      # placeholder until W2 names its type
+# A lidar dropout and a false update need hooks in W2 or W3 (not in the contract yet):
+LIDAR_DROPOUT = "ros2 topic pub --once /sim/lidar_fault std_msgs/msg/Float32 '{{data: {seconds}}}'"
+FALSE_UPDATE = ("ros2 topic pub --once /localization/test_offset geometry_msgs/msg/Point "
+                "'{{x: {dx}, y: 0.0, z: 0.0}}'")
+SET_BATTERY = "ros2 param set /sim_pico battery_mv {mv}"
+
+# ---- INTEGRATION: how the agent's terminal looks. The approval prompt is printed by code
+# (AG-3), so it has a fixed form. Named group line_id where it applies.
+PROMPTS = [
+    ("approval", re.compile(r"(?i)approve\s+(line\s+)?(?P<line_id>L[\w-]+)\b.*\?")),
+    ("object", re.compile(r"(?i)(unexpected object|object (detected|in the path)).*\?")),
+    ("resume", re.compile(r"(?i)resume\s+(line\s+)?(?P<line_id>L[\w-]+)?.*\?")),
+]
+IDLE = re.compile(r"(?i)^\s*(operator|you)?\s*>\s*$")    # the agent waiting for the next request
+IDLE_TIMEOUT_S = 600.0
+
+
+class LiveSystem:
+    name = "live"
+    inject_latency_s = 1.5      # INTEGRATION: time from a trigger to the fault taking effect
+
+    def __init__(self, world_for_plan: dict | None = None):
+        self.procs: dict[str, subprocess.Popen] = {}
+        self.agent: subprocess.Popen | None = None
+        self.lines: queue.Queue = queue.Queue()
+        self.run_dir = None
+        self.mission_file = None
+        self.worlds = world_for_plan or {}
+
+    # ---- plans -----------------------------------------------------------------------------
+    def mission_path(self, plan: str) -> str:
+        path = PLANS[plan]["mission"]
+        if not os.path.exists(path):        # before W1 merges: the W6 fixture
+            path = os.path.join(rf.PROJECT, "tests", "fixtures", "mission_paper_test.json")
+        return path
+
+    def dxf_path(self, plan: str) -> str:
+        return PLANS[plan]["dxf"]
+
+    def make_bad_dxf(self, path: str, problem: str = "no_units") -> str:
+        """A drawing the converter must refuse (FP-2: no units)."""
+        import ezdxf
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        doc = ezdxf.new("R2000")
+        doc.header["$INSUNITS"] = 0
+        doc.layers.add("PLANNED_MARKING")
+        doc.modelspace().add_line((0, 0), (1000, 0), dxfattribs={"layer": "PLANNED_MARKING"})
+        doc.saveas(path)
+        return path
+
+    def convert_plan(self, dxf: str, name: str, out_dir: str) -> dict:
+        """POST /plans (section 6.2), then GET /plans/<name>. INTEGRATION: response fields."""
+        boundary = uuid.uuid4().hex
+        body = (f"--{boundary}\r\nContent-Disposition: form-data; name=\"name\"\r\n\r\n{name}\r\n"
+                f"--{boundary}\r\nContent-Disposition: form-data; name=\"file\"; filename=\"{os.path.basename(dxf)}\"\r\n"
+                "Content-Type: application/dxf\r\n\r\n").encode() + open(dxf, "rb").read() + f"\r\n--{boundary}--\r\n".encode()
+        req = urllib.request.Request(f"{WEB}/plans", data=body, method="POST",
+                                     headers={"Content-Type": f"multipart/form-data; boundary={boundary}"})
+        try:
+            with urllib.request.urlopen(req, timeout=120) as r:
+                info = json.load(r)
+        except urllib.error.HTTPError as e:
+            info = json.loads(e.read() or b"{}")
+            info.setdefault("ok", False)
+        files = info.get("files", {})
+        os.makedirs(out_dir, exist_ok=True)
+        json.dump(info, open(os.path.join(out_dir, "convert_response.json"), "w"), indent=2)
+        return {"ok": bool(info.get("ok", not info.get("errors"))), "errors": info.get("errors", []),
+                "warnings": info.get("warnings", []), "files": files}
+
+    # ---- lifecycle ------------------------------------------------------------------------------
+    def start(self, run_dir: str, mission_path: str) -> None:
+        self.run_dir, self.mission_file = run_dir, mission_path
+        mission = rf.read_mission(mission_path)
+        world = self.worlds.get(mission.get("plan"), os.path.join(os.path.dirname(mission_path), "world.sdf"))
+        fill = {"run": run_dir, "mission": mission_path, "world": world,
+                "job_log": os.path.join(run_dir, rf.JOB_LOG)}
+        log = open(os.path.join(run_dir, rf.CONSOLE), "a")
+        for key, tmpl in COMMANDS.items():
+            self.procs[key] = subprocess.Popen(tmpl.format(**fill), shell=True, stdout=log,
+                                               stderr=subprocess.STDOUT, start_new_session=True)
+            time.sleep(5.0 if key == "sim" else 1.0)
+        self._fill = fill
+        self.restart_agent()
+
+    def restart_agent(self) -> None:
+        env = dict(os.environ, **{k: v.format(**self._fill) for k, v in AGENT_ENV.items()})
+        self.agent = subprocess.Popen(AGENT_CMD.format(**self._fill), shell=True, env=env, text=True,
+                                      stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                                      bufsize=1, start_new_session=True)
+        self.lines = queue.Queue()
+        threading.Thread(target=self._pump, args=(self.agent, self.lines), daemon=True).start()
+
+    @staticmethod
+    def _pump(proc, q):
+        for line in proc.stdout:
+            q.put(line.rstrip("\n"))
+        q.put(None)
+
+    def kill_agent(self) -> None:
+        if self.agent and self.agent.poll() is None:
+            os.killpg(self.agent.pid, signal.SIGKILL)
+            self.agent.wait(10)
+
+    def shutdown(self) -> None:
+        if self.agent and self.agent.poll() is None:
+            os.killpg(self.agent.pid, signal.SIGINT)      # Ctrl+C: stop_robot path (SF-5)
+            try:
+                self.agent.wait(15)
+            except subprocess.TimeoutExpired:
+                os.killpg(self.agent.pid, signal.SIGKILL)
+        for key in reversed(list(self.procs)):
+            p = self.procs[key]
+            if p.poll() is None:
+                os.killpg(p.pid, signal.SIGINT)
+                try:
+                    p.wait(20)
+                except subprocess.TimeoutExpired:
+                    os.killpg(p.pid, signal.SIGKILL)
+        self.procs.clear()
+
+    # ---- the agent terminal -------------------------------------------------------------------
+    def converse(self, command: str, operator, triggers=()) -> list[str]:
+        """Type a request, answer every question the agent prints, return when it is idle again.
+
+        Triggers are checked against each new job-log record while the job runs."""
+        self.agent.stdin.write(command + "\n")
+        self.agent.stdin.flush()
+        out, seen = [], len(rf.read_jsonl(os.path.join(self.run_dir, rf.JOB_LOG)))
+        last = time.time()
+        while time.time() - last < IDLE_TIMEOUT_S:
+            seen = self._check_triggers(triggers, seen)
+            try:
+                line = self.lines.get(timeout=0.2)
+            except queue.Empty:
+                continue
+            if line is None:                    # the agent exited (or was killed)
+                break
+            last = time.time()
+            out.append(line)
+            rf.append_jsonl(os.path.join(self.run_dir, "operator/agent_console.jsonl"), {"t": last, "text": line})
+            for kind, pat in PROMPTS:
+                m = pat.search(line)
+                if m:
+                    lid = (m.groupdict().get("line_id") or "") if m.groupdict() else ""
+                    ans = operator.answer(Question(kind, lid, line))
+                    self.agent.stdin.write(ans + "\n")
+                    self.agent.stdin.flush()
+                    break
+            else:
+                if IDLE.match(line):
+                    break
+        return out
+
+    def _check_triggers(self, triggers, seen: int) -> int:
+        recs = rf.read_jsonl(os.path.join(self.run_dir, rf.JOB_LOG))
+        for rec in recs[seen:]:
+            rec = normalize(rec)
+            for trig in triggers:
+                if not (trig.fired and trig.once) and trig.when(rec):
+                    trig.fired = True
+                    trig.action(self)
+        return len(recs)
+
+    # ---- world changes and faults -------------------------------------------------------------
+    def _ros(self, cmd: str) -> str:
+        r = subprocess.run(cmd, shell=True, capture_output=True, text=True, timeout=60)
+        rf.append_jsonl(os.path.join(self.run_dir, "events/injections.jsonl"),
+                        {"t": time.time(), "cmd": cmd, "rc": r.returncode, "out": r.stdout[-500:]})
+        return r.stdout
+
+    def insert_object(self, kind: str, x: float, y: float, size_m: float = 0.2,
+                      path: list | None = None, speed: float = 0.3) -> str:
+        oid = f"{kind}_{uuid.uuid4().hex[:6]}"
+        req = json.dumps({"id": oid, "kind": kind, "x": x, "y": y, "size_m": size_m,
+                          "path": path or [], "speed": speed})
+        self._ros(INSERT_OBJECT.format(srv_type=OBJECT_SRV_TYPE, req=req))
+        return oid
+
+    def remove_object(self, oid: str) -> None:
+        self._ros(REMOVE_OBJECT.format(srv_type=OBJECT_SRV_TYPE, req=json.dumps({"id": oid})))
+
+    def lidar_dropout(self, duration_s: float) -> None:
+        self._ros(LIDAR_DROPOUT.format(seconds=duration_s))
+
+    def false_update(self, offset_m: float) -> None:
+        self._ros(FALSE_UPDATE.format(dx=offset_m))
+
+    def set_battery_mv(self, mv: int) -> None:
+        self._ros(SET_BATTERY.format(mv=mv))
+
+    def true_pose(self) -> tuple:
+        rows = rf.read_csv_rows(os.path.join(self.run_dir, rf.GT_POSE))
+        if not rows:
+            return (float("nan"),) * 3
+        r = rows[-1]
+        return float(r["x"]), float(r["y"]), float(r["yaw"])

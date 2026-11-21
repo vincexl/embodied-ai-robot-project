@@ -26,16 +26,18 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from scoring import joblog, lines, localization, motion, runfolder as rf  # noqa: E402
 
 
-def pen_down_intervals(t: np.ndarray, down: np.ndarray) -> list[tuple[float, float]]:
-    out, start = [], None
+def pen_down_intervals(t: np.ndarray, down: np.ndarray, max_gap_s: float = 0.25) -> list[tuple[float, float]]:
+    """Time intervals with the pen down; a gap in the samples ends an interval."""
+    out, start, prev = [], None, None
     for ti, d in zip(t, down):
+        if start is not None and (not d or ti - prev > max_gap_s):
+            out.append((float(start), float(prev)))
+            start = None
         if d and start is None:
             start = ti
-        if not d and start is not None:
-            out.append((float(start), float(ti)))
-            start = None
+        prev = ti
     if start is not None:
-        out.append((float(start), float(t[-1])))
+        out.append((float(start), float(prev)))
     return out
 
 
