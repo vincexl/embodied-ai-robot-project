@@ -82,3 +82,5 @@ under 5 mm, end error under 3 cm, estimate-based), plan-around through
   S6, S7), and on the robot.
 - SF-2 and SF-3 with W4's detector and the simulated box and person.
 - AG-7 with W1's web page subscribed to the running agent.
+
+Final run on commit 04dcb92 (clean tree, after merging final-integration): `82 passed in 67.38s`.
