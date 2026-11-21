@@ -64,7 +64,8 @@ COMMANDS = {
     "bag": "ros2 bag record -o {run}/bag /pico/cmd_vel /pico/drive/status /pico/pen/cmd /scan "
            "/odometry/filtered /odometry/global /line_check /objects/unexpected /job/state",
 }
-AGENT_CMD = "python3 /workspace/project/agent/agent.py --mission {mission}"   # W5 (AG-1)
+AGENT_CMD = ("python3 /workspace/project/agent/agent.py --mission {mission} "
+             "--trace {run}/operator/agent_trace.txt")   # W5 (AG-1); the trace keeps the ReAct text
 AGENT_ENV = {"JOB_LOG": "{job_log}", "OLLAMA_HOST": "http://host.docker.internal:11434",
              "PYTHONUNBUFFERED": "1"}
 READY_TIMEOUT_S = 120.0     # sim start + localizer start-up (LC-2) before the agent starts
@@ -110,6 +111,10 @@ PROMPTS = [
     ("resume", re.compile(r"^Operator> \[r\]etry from there")),
     ("startup", re.compile(r"^Operator> (?P<line_id>L[\w-]+) was Running when the agent last stopped")),
 ]
+# The scripted operator answers at once, except a retry after a stop: a person reads the
+# stop message first. Answering a retry within the 2 s lidar dropout of S5 is refused by the
+# motion gate (correctly) and ends the job, which no operator would do. W7, 2026-11-21.
+OPERATOR_PAUSE_S = {"resume": 3.0}
 IDLE = re.compile(r"^You>\s*$")    # the agent waiting for the next request
 IDLE_TIMEOUT_S = 600.0
 
@@ -294,6 +299,7 @@ class LiveSystem:
                 if m:
                     lid = m.groupdict().get("line_id") or ""
                     ans = operator.answer(Question(kind, lid, line))
+                    self._pause(OPERATOR_PAUSE_S.get(kind, 0.0), triggers)
                     self.agent.stdin.write(ans + "\n")
                     self.agent.stdin.flush()
                     break
@@ -301,6 +307,12 @@ class LiveSystem:
                 if IDLE.match(line):
                     self.idle = True
                     return
+
+    def _pause(self, seconds: float, triggers) -> None:
+        end = time.time() + seconds
+        while time.time() < end:
+            self._check_triggers(triggers)
+            time.sleep(0.1)
 
     def converse(self, command: str, operator, triggers=()) -> list[str]:
         """Type a request, answer every question the agent prints, return when it is idle again.

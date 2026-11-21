@@ -62,7 +62,8 @@ class Settings:
     person_timeout_s: float = 120.0
     wait_recheck_s: float = 10.0
     poll_s: float = 0.05
-    progress_log_s: float = 1.0             # drawn intervals of a Running line go to the log this often
+    progress_log_s: float = 0.25            # drawn intervals of a Running line go to the log this often
+                                            # (1 s left 4.6 cm drawn twice after a kill in live S6)
     stop_join_s: float = 5.0                # how long the executor may take to return after stop()
     summary_wait_s: float = 1.0             # W4 publishes /line_check/summary at pen-up
     zone_radius_m: float = _env_float("WORK_ZONE_RADIUS_M", 0.5)

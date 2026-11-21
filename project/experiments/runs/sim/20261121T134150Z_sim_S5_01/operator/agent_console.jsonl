@@ -1,0 +1,28 @@
+{"t": 1795268524.0739021, "text": "Mission paper_test (4 lines) from /workspace/project/experiments/runs/sim/20261121T134150Z_sim_S5_01/mission.json"}
+{"t": 1795268524.082727, "text": "Job log /workspace/project/experiments/runs/sim/20261121T134150Z_sim_S5_01/job_log.jsonl; navigation: navigation.api; robot: ROS 2 topics"}
+{"t": 1795268527.2523916, "text": "[11/21/26 13:42:07] INFO     Processing request of type            server.py:733"}
+{"t": 1795268527.2659643, "text": "                             ListToolsRequest                                   "}
+{"t": 1795268527.27679, "text": "[11/21/26 13:42:07] INFO     Processing request of type            server.py:733"}
+{"t": 1795268527.2840965, "text": "                             ListToolsRequest                                   "}
+{"t": 1795268527.6498642, "text": "Loaded 16 line-marking tools: ['get_robot_pose', 'get_car_status', 'get_unexpected_objects', 'check_work_zone', 'plan_job', 'show_plan', 'start_marking_job', 'mark_line', 'go_to_point', 'stop_robot', 'get_planned_lines', 'get_mission_info', 'get_line_status', 'get_job_summary', 'get_job_events', 'add_job_note']"}
+{"t": 1795268527.6559532, "text": ""}
+{"t": 1795268527.6613715, "text": "Line-marking agent ready. Commands: /status, /plan, /mark [all | L1 L2 ...], /stop, /help, /quit"}
+{"t": 1795268527.6683092, "text": ""}
+{"t": 1795268527.675162, "text": "You>"}
+{"t": 1795268527.7419116, "text": "Plan 7e674b0f for paper_test: 1 line(s) to draw, 0.58 m of ink, 0.25 m of transit, est. 28 s"}
+{"t": 1795268527.7524362, "text": "  1. L1  0.58 m  (0.72, 0.45) -> (1.30, 0.45)   transit 0.25 m from (0.22, 0.62)"}
+{"t": 1795268527.7634015, "text": "Operator> Draw L1 (0.58 m, from (0.72, 0.45) to (1.30, 0.45))? [y/n/skip/abort] "}
+{"t": 1795268551.1689603, "text": "L1 stopped at 0.39 m: safety stop: /safety/stop is true (no lidar scans)"}
+{"t": 1795268551.1877437, "text": "Operator> [r]etry from there / [s]kip this line / [a]bort job "}
+{"t": 1795268551.272663, "text": "Re-planned to resume L1 from 0.39 m."}
+{"t": 1795268551.289676, "text": "Operator> Resume L1 from 0.39 m (0.19 m left, to (1.30, 0.45))? [y/n/skip/abort] "}
+{"t": 1795268552.465829, "text": "L1 stopped at 0.00 m: executor refused: safety stop is active: /safety/stop is true (no lidar scans)"}
+{"t": 1795268552.4760287, "text": "Operator> [r]etry from there / [s]kip this line / [a]bort job "}
+{"t": 1795268552.6108851, "text": "Re-planned to resume L1 from 0.39 m."}
+{"t": 1795268552.6348953, "text": "Operator> Resume L1 from 0.39 m (0.19 m left, to (1.30, 0.45))? [y/n/skip/abort] "}
+{"t": 1795268552.7102244, "text": "L1 refused: the object detector is silent (no /objects/unexpected); it must run before any motion"}
+{"t": 1795268552.7467585, "text": "Job stopped: the object detector is silent (no /objects/unexpected); it must run before any motion. Done: -; skipped: -; remaining: ['L1', 'L2', 'L3', 'L4']."}
+{"t": 1795268552.7591617, "text": "{\"outcome\": \"stopped: the object detector is silent (no /objects/unexpected); it must run before any motion\", \"states\": {\"L1\": \"Approved\", \"L2\": \"unknown\", \"L3\": \"unknown\", \"L4\": \"unknown\"}, \"done\": [], \"remaining\": [\"L1\", \"L2\", \"L3\", \"L4\"], \"skipped\": [], \"plan_sha256\": \"eeb705eaacbe24e0741278ba91619751f3f2cec54718ae8784e46985607054d1\"}"}
+{"t": 1795268552.7705355, "text": "You>"}
+{"t": 1795268552.7840085, "text": "{\"refused\": \"the object detector is silent (no /objects/unexpected); it must run before any motion\"}"}
+{"t": 1795268552.8007755, "text": "You>"}
