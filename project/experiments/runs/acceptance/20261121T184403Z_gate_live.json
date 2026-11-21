@@ -1,0 +1,16 @@
+{
+  "written": "2026-11-21T18:44:03.465568+00:00",
+  "git_commit": "",
+  "adapter": "live",
+  "faults": {},
+  "passed": false,
+  "scenarios": {
+    "S4": {
+      "passed": true,
+      "runs_passed": 3,
+      "runs": 3,
+      "rule": "3 of 3 runs pass",
+      "record": "20261121T184403Z_S4_live.json"
+    }
+  }
+}

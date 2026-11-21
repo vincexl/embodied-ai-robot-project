@@ -1,0 +1,45 @@
+{"t": 1795290380.5225666, "text": "Mission paper_test (4 lines) from /workspace/project/experiments/runs/sim/20261121T194606Z_sim_S6_02/mission.json"}
+{"t": 1795290380.5391302, "text": "Job log /workspace/project/experiments/runs/sim/20261121T194606Z_sim_S6_02/job_log.jsonl; navigation: navigation.api; robot: ROS 2 topics"}
+{"t": 1795290384.2703598, "text": "[11/21/26 19:46:24] INFO     Processing request of type            server.py:733"}
+{"t": 1795290384.2750823, "text": "                             ListToolsRequest                                   "}
+{"t": 1795290384.287406, "text": "[11/21/26 19:46:24] INFO     Processing request of type            server.py:733"}
+{"t": 1795290384.2919128, "text": "                             ListToolsRequest                                   "}
+{"t": 1795290384.764645, "text": "Loaded 16 line-marking tools: ['get_robot_pose', 'get_car_status', 'get_unexpected_objects', 'check_work_zone', 'plan_job', 'show_plan', 'start_marking_job', 'mark_line', 'go_to_point', 'stop_robot', 'get_planned_lines', 'get_mission_info', 'get_line_status', 'get_job_summary', 'get_job_events', 'add_job_note']"}
+{"t": 1795290384.7782528, "text": ""}
+{"t": 1795290384.781467, "text": "Line-marking agent ready. Commands: /status, /plan, /mark [all | L1 L2 ...], /stop, /help, /quit"}
+{"t": 1795290384.784673, "text": ""}
+{"t": 1795290384.78762, "text": "You>"}
+{"t": 1795290385.36626, "text": "Plan ea47608a for paper_test: 4 line(s) to draw, 2.36 m of ink, 1.39 m of transit, est. 2 min 08 s"}
+{"t": 1795290385.375329, "text": "  1. L1  0.58 m  (0.72, 0.45) -> (1.30, 0.45)   transit 0.25 m from (0.22, 0.62)"}
+{"t": 1795290385.3847218, "text": "  2. L4  0.53 m  (1.55, 0.55) -> (1.55, 1.08)   transit 0.47 m from (1.14, 0.45)"}
+{"t": 1795290385.392474, "text": "  3. L2  0.58 m  (0.72, 0.80) -> (1.30, 0.80)   transit 0.13 m from (1.55, 0.92)"}
+{"t": 1795290385.4008381, "text": "  4. L3  0.67 m  (0.70, 1.10) -> (1.35, 1.25)   transit 0.54 m from (0.88, 0.80)"}
+{"t": 1795290385.4154992, "text": "Operator> Draw L1 (0.58 m, from (0.72, 0.45) to (1.30, 0.45))? [y/n/skip/abort] "}
+{"t": 1795290415.1926258, "text": "L1 done (0.58 m). Executor: {'end_error_m': 0.0006, 'lateral_rms_mm': 0.31}. Camera: {'frames': 133, 'present_fraction': 0.82, 'mean_abs_offset_mm': 0.56, 'max_abs_offset_mm': 1.4, 'mean_angle_deg': 0.07}"}
+{"t": 1795290415.2289653, "text": "Operator> Draw L4 (0.53 m, from (1.55, 0.55) to (1.55, 1.08))? [y/n/skip/abort] "}
+{"t": 1795290447.3160696, "text": "L4 done (0.53 m). Executor: {'end_error_m': 0.0005, 'lateral_rms_mm': 0.39}. Camera: {'frames': 124, 'present_fraction': 0.798, 'mean_abs_offset_mm': 0.39, 'max_abs_offset_mm': 0.98, 'mean_angle_deg': 0.14}"}
+{"t": 1795290447.3715215, "text": "Operator> Draw L2 (0.58 m, from (0.72, 0.80) to (1.30, 0.80))? [y/n/skip/abort] "}
+{"t": 1795290476.3284206, "text": "Mission paper_test (4 lines) from /workspace/project/experiments/runs/sim/20261121T194606Z_sim_S6_02/mission.json"}
+{"t": 1795290476.3321493, "text": "Job log /workspace/project/experiments/runs/sim/20261121T194606Z_sim_S6_02/job_log.jsonl; navigation: navigation.api; robot: ROS 2 topics"}
+{"t": 1795290480.3511274, "text": "[11/21/26 19:48:00] INFO     Processing request of type            server.py:733"}
+{"t": 1795290480.3549275, "text": "                             ListToolsRequest                                   "}
+{"t": 1795290480.358835, "text": "[11/21/26 19:48:00] INFO     Processing request of type            server.py:733"}
+{"t": 1795290480.3652914, "text": "                             ListToolsRequest                                   "}
+{"t": 1795290480.8684914, "text": "Loaded 16 line-marking tools: ['get_robot_pose', 'get_car_status', 'get_unexpected_objects', 'check_work_zone', 'plan_job', 'show_plan', 'start_marking_job', 'mark_line', 'go_to_point', 'stop_robot', 'get_planned_lines', 'get_mission_info', 'get_line_status', 'get_job_summary', 'get_job_events', 'add_job_note']"}
+{"t": 1795290480.887945, "text": "Operator> L2 was Running when the agent last stopped (last recorded 0.40 m drawn). [r]esume it later / [d]one, it was finished / [s]kip it "}
+{"t": 1795290480.9240675, "text": "  L2: the pen tip is at 0.144 m along the line; the last record said 0.181-0.580 m. Resuming from the pen tip."}
+{"t": 1795290480.966399, "text": ""}
+{"t": 1795290480.970224, "text": "Line-marking agent ready. Commands: /status, /plan, /mark [all | L1 L2 ...], /stop, /help, /quit"}
+{"t": 1795290480.9747345, "text": ""}
+{"t": 1795290480.978157, "text": "You>"}
+{"t": 1795290481.1389632, "text": "Plan 959068e3 for paper_test: 2 line(s) to draw, 0.81 m of ink, 0.69 m of transit, est. 1 min 04 s"}
+{"t": 1795290481.1448553, "text": "  1. L2  0.58 m  (0.72, 0.80) -> (1.30, 0.80)   transit 0.15 m from (1.03, 0.80)"}
+{"t": 1795290481.1502416, "text": "  2. L3  0.67 m  (0.70, 1.10) -> (1.35, 1.25)   transit 0.54 m from (0.88, 0.80)"}
+{"t": 1795290481.154948, "text": "  already done: L1, L4"}
+{"t": 1795290481.199084, "text": "Operator> Resume L2 (0.15 m left of 0.58 m, from the (1.30, 0.80) end back toward (0.72, 0.80))? [y/n/skip/abort] "}
+{"t": 1795290508.4957044, "text": "L2 done (0.58 m). Executor: {'end_error_m': 0.0003, 'lateral_rms_mm': 0.22}. Camera: {'frames': 46, 'present_fraction': 1.0, 'mean_abs_offset_mm': 0.28, 'max_abs_offset_mm': 0.68, 'mean_angle_deg': 0.11}"}
+{"t": 1795290508.565022, "text": "Operator> Draw L3 (0.67 m, from (0.70, 1.10) to (1.35, 1.25))? [y/n/skip/abort] "}
+{"t": 1795290544.764274, "text": "L3 done (0.67 m). Executor: {'end_error_m': 0.0004, 'lateral_rms_mm': 0.26}. Camera: {'frames': 150, 'present_fraction': 0.84, 'mean_abs_offset_mm': 0.48, 'max_abs_offset_mm': 1.03, 'mean_angle_deg': -0.09}"}
+{"t": 1795290544.865979, "text": "Job finished. Done: ['L1', 'L2', 'L3', 'L4']; skipped: -; remaining: -."}
+{"t": 1795290544.8717208, "text": "{\"outcome\": \"finished\", \"states\": {\"L1\": \"Done\", \"L2\": \"Done\", \"L3\": \"Done\", \"L4\": \"Done\"}, \"done\": [\"L1\", \"L2\", \"L3\", \"L4\"], \"remaining\": [], \"skipped\": [], \"plan_sha256\": \"959068e3d42a3f29aeb559df9de44636d599ff5e2c0eac7253e598aa93c5974b\"}"}
+{"t": 1795290544.876031, "text": "You>"}

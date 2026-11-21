@@ -1,0 +1,15 @@
+{
+  "ok": false,
+  "name": "s1_no_units_test",
+  "sha256": "53c72f0123625283159cab7e87f8beecc85c5a0768ea59c431140bb992817c99",
+  "errors": [
+    {
+      "level": "error",
+      "code": "no_units",
+      "message": "The drawing has no units ($INSUNITS is unset). In AutoCAD run UNITS and set Insertion scale to Meters, Centimeters or Millimeters."
+    }
+  ],
+  "warnings": [],
+  "files": [],
+  "out_dir": ""
+}

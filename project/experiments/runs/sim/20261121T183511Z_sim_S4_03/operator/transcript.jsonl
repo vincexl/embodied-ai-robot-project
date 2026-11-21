@@ -1,0 +1,6 @@
+{"t": 1795286128.9623408, "from": "agent", "kind": "approval", "line_id": "L1", "text": "Operator> Draw L1 (0.58 m, from (0.72, 0.45) to (1.30, 0.45))? [y/n/skip/abort] "}
+{"t": 1795286128.9623408, "from": "operator", "text": "yes"}
+{"t": 1795286146.0314147, "from": "agent", "kind": "object", "line_id": "", "text": "Operator> Unexpected object at (1.28, 0.67), 0.08 m wide, 0.46 m ahead. [w]ait and recheck / [p]lan around it / [s]kip this line / [a]bort job "}
+{"t": 1795286146.0314147, "from": "operator", "text": "wait"}
+{"t": 1795286154.8198977, "from": "agent", "kind": "approval", "line_id": "L1", "text": "Operator> Resume L1 from 0.08 m (0.50 m left, to (1.30, 0.45))? [y/n/skip/abort] "}
+{"t": 1795286154.8198977, "from": "operator", "text": "yes"}

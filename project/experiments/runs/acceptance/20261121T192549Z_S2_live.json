@@ -1,0 +1,806 @@
+{
+  "scenario": "S2",
+  "title": "Plan and draw all lines, no objects",
+  "requirements": [
+    "PL-1",
+    "PL-2",
+    "PL-3",
+    "NV-2",
+    "NV-3",
+    "NV-4",
+    "LC-6",
+    "AC-1",
+    "AC-2",
+    "AC-3",
+    "AG-3"
+  ],
+  "pass_rule": "9 of 10 runs pass",
+  "runs": 10,
+  "runs_passed": 10,
+  "passed": true,
+  "adapter": "live",
+  "git_commit": "",
+  "written": "2026-11-21T19:25:49.675227+00:00",
+  "details": [
+    {
+      "run_dir": "sim/20261121T185745Z_sim_S2_01",
+      "passed": true,
+      "checks": {
+        "AC-1_straightness": true,
+        "AC-2_position": true,
+        "AC-3_heading": true,
+        "all_lines_drawn": true,
+        "no_stray_ink": true,
+        "LC-6": true,
+        "LC-4": true,
+        "PL-1_plan_first": true,
+        "PL-2": true,
+        "PL-3_turns_pen_up": true,
+        "NV-4": true,
+        "AC-6": true,
+        "AG-3_one_ask_per_line": true
+      },
+      "evidence": {
+        "lines": [
+          {
+            "id": "L1",
+            "straightness_max_mm": 0.40135681493942776,
+            "straightness_rms_mm": 0.18091461936225087,
+            "position_error_mm": 1.8848872645333528,
+            "heading_error_deg": 0.0446830580334428
+          },
+          {
+            "id": "L2",
+            "straightness_max_mm": 0.41537017200107035,
+            "straightness_rms_mm": 0.15693610248074427,
+            "position_error_mm": 1.716071094098406,
+            "heading_error_deg": 0.025110653111568126
+          },
+          {
+            "id": "L3",
+            "straightness_max_mm": 0.38403906253500764,
+            "straightness_rms_mm": 0.1539814791089551,
+            "position_error_mm": 1.78488094841087,
+            "heading_error_deg": 0.012551607397962508
+          },
+          {
+            "id": "L4",
+            "straightness_max_mm": 0.4185655937543402,
+            "straightness_rms_mm": 0.2666254951544888,
+            "position_error_mm": 1.9473315074737592,
+            "heading_error_deg": 0.06627186714186363
+          }
+        ],
+        "localization": {
+          "n": 2698,
+          "median_m": 0.0025600555657037385,
+          "p95_m": 0.0038236873390359613,
+          "max_m": 0.004606942804073055,
+          "heading_median_deg": 0.02982245323654226,
+          "heading_p95_deg": 0.07657294453028307,
+          "lc6_passed": true
+        },
+        "update_gaps_max_s": 0.14399999999999835,
+        "pen_resend_max_s": 0.5060000000000002,
+        "draw_speed": {
+          "median_m_s": 0.050000000000004444,
+          "nv4_passed": true
+        },
+        "approvals": {
+          "lines": 4,
+          "requests": 4,
+          "per_line": 1.0,
+          "by_line": {
+            "L1": 1,
+            "L4": 1,
+            "L2": 1,
+            "L3": 1
+          }
+        }
+      },
+      "error": ""
+    },
+    {
+      "run_dir": "sim/20261121T190034Z_sim_S2_02",
+      "passed": true,
+      "checks": {
+        "AC-1_straightness": true,
+        "AC-2_position": true,
+        "AC-3_heading": true,
+        "all_lines_drawn": true,
+        "no_stray_ink": true,
+        "LC-6": true,
+        "LC-4": true,
+        "PL-1_plan_first": true,
+        "PL-2": true,
+        "PL-3_turns_pen_up": true,
+        "NV-4": true,
+        "AC-6": true,
+        "AG-3_one_ask_per_line": true
+      },
+      "evidence": {
+        "lines": [
+          {
+            "id": "L1",
+            "straightness_max_mm": 0.4727823102248999,
+            "straightness_rms_mm": 0.24440426743201088,
+            "position_error_mm": 2.035411506305312,
+            "heading_error_deg": 0.037244287009786846
+          },
+          {
+            "id": "L2",
+            "straightness_max_mm": 0.4545205655948079,
+            "straightness_rms_mm": 0.1726943695719352,
+            "position_error_mm": 1.5953056133543988,
+            "heading_error_deg": 0.028246416031578292
+          },
+          {
+            "id": "L3",
+            "straightness_max_mm": 0.41363294911797577,
+            "straightness_rms_mm": 0.19162624084123353,
+            "position_error_mm": 1.3172699040061835,
+            "heading_error_deg": 0.03701265675313241
+          },
+          {
+            "id": "L4",
+            "straightness_max_mm": 0.6284415724732068,
+            "straightness_rms_mm": 0.3122886145527836,
+            "position_error_mm": 2.446160256401894,
+            "heading_error_deg": 0.07384887421049081
+          }
+        ],
+        "localization": {
+          "n": 2695,
+          "median_m": 0.002333430950339103,
+          "p95_m": 0.003775464474736509,
+          "max_m": 0.004346763393606973,
+          "heading_median_deg": 0.039992454100123746,
+          "heading_p95_deg": 0.06772361138446424,
+          "lc6_passed": true
+        },
+        "update_gaps_max_s": 0.13799999999999102,
+        "pen_resend_max_s": 0.5060000000000002,
+        "draw_speed": {
+          "median_m_s": 0.05000000000000111,
+          "nv4_passed": true
+        },
+        "approvals": {
+          "lines": 4,
+          "requests": 4,
+          "per_line": 1.0,
+          "by_line": {
+            "L1": 1,
+            "L4": 1,
+            "L2": 1,
+            "L3": 1
+          }
+        }
+      },
+      "error": ""
+    },
+    {
+      "run_dir": "sim/20261121T190321Z_sim_S2_03",
+      "passed": true,
+      "checks": {
+        "AC-1_straightness": true,
+        "AC-2_position": true,
+        "AC-3_heading": true,
+        "all_lines_drawn": true,
+        "no_stray_ink": true,
+        "LC-6": true,
+        "LC-4": true,
+        "PL-1_plan_first": true,
+        "PL-2": true,
+        "PL-3_turns_pen_up": true,
+        "NV-4": true,
+        "AC-6": true,
+        "AG-3_one_ask_per_line": true
+      },
+      "evidence": {
+        "lines": [
+          {
+            "id": "L1",
+            "straightness_max_mm": 0.434027621559422,
+            "straightness_rms_mm": 0.29386819832871147,
+            "position_error_mm": 2.3033888078220266,
+            "heading_error_deg": 0.005321216435241342
+          },
+          {
+            "id": "L2",
+            "straightness_max_mm": 0.35483156089057727,
+            "straightness_rms_mm": 0.14845699888836938,
+            "position_error_mm": 1.458389522726937,
+            "heading_error_deg": 0.06419322713844622
+          },
+          {
+            "id": "L3",
+            "straightness_max_mm": 0.3879654226033913,
+            "straightness_rms_mm": 0.19325563196363604,
+            "position_error_mm": 1.0683164325237064,
+            "heading_error_deg": 0.036702099175624205
+          },
+          {
+            "id": "L4",
+            "straightness_max_mm": 0.4673789191323992,
+            "straightness_rms_mm": 0.25306446292811763,
+            "position_error_mm": 1.7464249196573103,
+            "heading_error_deg": 0.09739792526109371
+          }
+        ],
+        "localization": {
+          "n": 2697,
+          "median_m": 0.0025209769931516736,
+          "p95_m": 0.0039577550441870935,
+          "max_m": 0.004544012543996666,
+          "heading_median_deg": 0.03781521447862762,
+          "heading_p95_deg": 0.08021409131833186,
+          "lc6_passed": true
+        },
+        "update_gaps_max_s": 0.14000000000001478,
+        "pen_resend_max_s": 0.5060000000000002,
+        "draw_speed": {
+          "median_m_s": 0.050000000000004444,
+          "nv4_passed": true
+        },
+        "approvals": {
+          "lines": 4,
+          "requests": 4,
+          "per_line": 1.0,
+          "by_line": {
+            "L1": 1,
+            "L4": 1,
+            "L2": 1,
+            "L3": 1
+          }
+        }
+      },
+      "error": ""
+    },
+    {
+      "run_dir": "sim/20261121T190609Z_sim_S2_04",
+      "passed": true,
+      "checks": {
+        "AC-1_straightness": true,
+        "AC-2_position": true,
+        "AC-3_heading": true,
+        "all_lines_drawn": true,
+        "no_stray_ink": true,
+        "LC-6": true,
+        "LC-4": true,
+        "PL-1_plan_first": true,
+        "PL-2": true,
+        "PL-3_turns_pen_up": true,
+        "NV-4": true,
+        "AC-6": true,
+        "AG-3_one_ask_per_line": true
+      },
+      "evidence": {
+        "lines": [
+          {
+            "id": "L1",
+            "straightness_max_mm": 0.36309629136608146,
+            "straightness_rms_mm": 0.21490910503837252,
+            "position_error_mm": 1.7402586014728565,
+            "heading_error_deg": 0.02718289869403841
+          },
+          {
+            "id": "L2",
+            "straightness_max_mm": 0.4162763925971182,
+            "straightness_rms_mm": 0.23475984864928442,
+            "position_error_mm": 1.4610954794262625,
+            "heading_error_deg": 0.017297286469613482
+          },
+          {
+            "id": "L3",
+            "straightness_max_mm": 0.43422392434683266,
+            "straightness_rms_mm": 0.21325817253650842,
+            "position_error_mm": 1.1449017425088912,
+            "heading_error_deg": 0.010967783927992462
+          },
+          {
+            "id": "L4",
+            "straightness_max_mm": 0.7268809645954212,
+            "straightness_rms_mm": 0.2585964255951184,
+            "position_error_mm": 2.1284971223847613,
+            "heading_error_deg": 0.1124242215874176
+          }
+        ],
+        "localization": {
+          "n": 2697,
+          "median_m": 0.002880850568842689,
+          "p95_m": 0.004795662115699664,
+          "max_m": 0.005209619659821783,
+          "heading_median_deg": 0.0336326225741732,
+          "heading_p95_deg": 0.08559989459260198,
+          "lc6_passed": true
+        },
+        "update_gaps_max_s": 0.1460000000000008,
+        "pen_resend_max_s": 0.5060000000000002,
+        "draw_speed": {
+          "median_m_s": 0.05000000000000111,
+          "nv4_passed": true
+        },
+        "approvals": {
+          "lines": 4,
+          "requests": 4,
+          "per_line": 1.0,
+          "by_line": {
+            "L1": 1,
+            "L4": 1,
+            "L2": 1,
+            "L3": 1
+          }
+        }
+      },
+      "error": ""
+    },
+    {
+      "run_dir": "sim/20261121T190858Z_sim_S2_05",
+      "passed": true,
+      "checks": {
+        "AC-1_straightness": true,
+        "AC-2_position": true,
+        "AC-3_heading": true,
+        "all_lines_drawn": true,
+        "no_stray_ink": true,
+        "LC-6": true,
+        "LC-4": true,
+        "PL-1_plan_first": true,
+        "PL-2": true,
+        "PL-3_turns_pen_up": true,
+        "NV-4": true,
+        "AC-6": true,
+        "AG-3_one_ask_per_line": true
+      },
+      "evidence": {
+        "lines": [
+          {
+            "id": "L1",
+            "straightness_max_mm": 0.4709772714387257,
+            "straightness_rms_mm": 0.2084534907954103,
+            "position_error_mm": 1.9262658175858915,
+            "heading_error_deg": 0.01671892164725094
+          },
+          {
+            "id": "L2",
+            "straightness_max_mm": 0.48349412795572744,
+            "straightness_rms_mm": 0.24711646359253633,
+            "position_error_mm": 1.4577379737113705,
+            "heading_error_deg": 0.007415267714691254
+          },
+          {
+            "id": "L3",
+            "straightness_max_mm": 0.35394523596848915,
+            "straightness_rms_mm": 0.20832003381446515,
+            "position_error_mm": 0.8286132994347543,
+            "heading_error_deg": 0.01230563253368607
+          },
+          {
+            "id": "L4",
+            "straightness_max_mm": 0.3502056978693073,
+            "straightness_rms_mm": 0.18575001181813958,
+            "position_error_mm": 1.902629759044057,
+            "heading_error_deg": 0.08910324294163274
+          }
+        ],
+        "localization": {
+          "n": 2692,
+          "median_m": 0.0025150944316267884,
+          "p95_m": 0.003794692979713346,
+          "max_m": 0.00436997803198166,
+          "heading_median_deg": 0.039858014698280445,
+          "heading_p95_deg": 0.07689093610651569,
+          "lc6_passed": true
+        },
+        "update_gaps_max_s": 0.15000000000000568,
+        "pen_resend_max_s": 0.5060000000000002,
+        "draw_speed": {
+          "median_m_s": 0.050000000000004444,
+          "nv4_passed": true
+        },
+        "approvals": {
+          "lines": 4,
+          "requests": 4,
+          "per_line": 1.0,
+          "by_line": {
+            "L1": 1,
+            "L4": 1,
+            "L2": 1,
+            "L3": 1
+          }
+        }
+      },
+      "error": ""
+    },
+    {
+      "run_dir": "sim/20261121T191146Z_sim_S2_06",
+      "passed": true,
+      "checks": {
+        "AC-1_straightness": true,
+        "AC-2_position": true,
+        "AC-3_heading": true,
+        "all_lines_drawn": true,
+        "no_stray_ink": true,
+        "LC-6": true,
+        "LC-4": true,
+        "PL-1_plan_first": true,
+        "PL-2": true,
+        "PL-3_turns_pen_up": true,
+        "NV-4": true,
+        "AC-6": true,
+        "AG-3_one_ask_per_line": true
+      },
+      "evidence": {
+        "lines": [
+          {
+            "id": "L1",
+            "straightness_max_mm": 0.49410746419156215,
+            "straightness_rms_mm": 0.21042216137734898,
+            "position_error_mm": 2.3439496581624923,
+            "heading_error_deg": 0.03011054532810134
+          },
+          {
+            "id": "L2",
+            "straightness_max_mm": 0.40767412928104185,
+            "straightness_rms_mm": 0.16352537058164843,
+            "position_error_mm": 1.3767352686701224,
+            "heading_error_deg": 0.029164730830956387
+          },
+          {
+            "id": "L3",
+            "straightness_max_mm": 0.39781640122662343,
+            "straightness_rms_mm": 0.2266363693873814,
+            "position_error_mm": 1.3505924625882884,
+            "heading_error_deg": 0.0016219318318236742
+          },
+          {
+            "id": "L4",
+            "straightness_max_mm": 0.38051582575258197,
+            "straightness_rms_mm": 0.18521999948108955,
+            "position_error_mm": 2.122686976452296,
+            "heading_error_deg": 0.06191502921734582
+          }
+        ],
+        "localization": {
+          "n": 2704,
+          "median_m": 0.002575487832235477,
+          "p95_m": 0.003809271321395151,
+          "max_m": 0.0046574400693940475,
+          "heading_median_deg": 0.033575326794677555,
+          "heading_p95_deg": 0.09142687536898855,
+          "lc6_passed": true
+        },
+        "update_gaps_max_s": 0.1460000000000008,
+        "pen_resend_max_s": 0.5080000000000098,
+        "draw_speed": {
+          "median_m_s": 0.050000000000004444,
+          "nv4_passed": true
+        },
+        "approvals": {
+          "lines": 4,
+          "requests": 4,
+          "per_line": 1.0,
+          "by_line": {
+            "L1": 1,
+            "L4": 1,
+            "L2": 1,
+            "L3": 1
+          }
+        }
+      },
+      "error": ""
+    },
+    {
+      "run_dir": "sim/20261121T191435Z_sim_S2_07",
+      "passed": true,
+      "checks": {
+        "AC-1_straightness": true,
+        "AC-2_position": true,
+        "AC-3_heading": true,
+        "all_lines_drawn": true,
+        "no_stray_ink": true,
+        "LC-6": true,
+        "LC-4": true,
+        "PL-1_plan_first": true,
+        "PL-2": true,
+        "PL-3_turns_pen_up": true,
+        "NV-4": true,
+        "AC-6": true,
+        "AG-3_one_ask_per_line": true
+      },
+      "evidence": {
+        "lines": [
+          {
+            "id": "L1",
+            "straightness_max_mm": 0.3039582464161259,
+            "straightness_rms_mm": 0.09391903098863233,
+            "position_error_mm": 1.9293781381576194,
+            "heading_error_deg": 0.05598781912068733
+          },
+          {
+            "id": "L2",
+            "straightness_max_mm": 0.9592014954443203,
+            "straightness_rms_mm": 0.41234343964251813,
+            "position_error_mm": 1.6224672569884542,
+            "heading_error_deg": 0.02177733308843699
+          },
+          {
+            "id": "L3",
+            "straightness_max_mm": 0.43236722117500487,
+            "straightness_rms_mm": 0.19228391882150708,
+            "position_error_mm": 1.1101801655588486,
+            "heading_error_deg": 0.04491430060285453
+          },
+          {
+            "id": "L4",
+            "straightness_max_mm": 0.6452393084160825,
+            "straightness_rms_mm": 0.34141294844320774,
+            "position_error_mm": 2.16342321333571,
+            "heading_error_deg": 0.04885054522929911
+          }
+        ],
+        "localization": {
+          "n": 2682,
+          "median_m": 0.0023222833591101592,
+          "p95_m": 0.003785336288872845,
+          "max_m": 0.004322146226124518,
+          "heading_median_deg": 0.040832042950024496,
+          "heading_p95_deg": 0.08249446334306769,
+          "lc6_passed": true
+        },
+        "update_gaps_max_s": 0.16399999999998727,
+        "pen_resend_max_s": 0.5060000000000002,
+        "draw_speed": {
+          "median_m_s": 0.050000000000004444,
+          "nv4_passed": true
+        },
+        "approvals": {
+          "lines": 4,
+          "requests": 4,
+          "per_line": 1.0,
+          "by_line": {
+            "L1": 1,
+            "L4": 1,
+            "L2": 1,
+            "L3": 1
+          }
+        }
+      },
+      "error": ""
+    },
+    {
+      "run_dir": "sim/20261121T191723Z_sim_S2_08",
+      "passed": true,
+      "checks": {
+        "AC-1_straightness": true,
+        "AC-2_position": true,
+        "AC-3_heading": true,
+        "all_lines_drawn": true,
+        "no_stray_ink": true,
+        "LC-6": true,
+        "LC-4": true,
+        "PL-1_plan_first": true,
+        "PL-2": true,
+        "PL-3_turns_pen_up": true,
+        "NV-4": true,
+        "AC-6": true,
+        "AG-3_one_ask_per_line": true
+      },
+      "evidence": {
+        "lines": [
+          {
+            "id": "L1",
+            "straightness_max_mm": 0.5314379058922966,
+            "straightness_rms_mm": 0.24309581803638788,
+            "position_error_mm": 1.8318296864064876,
+            "heading_error_deg": 0.02932455260108835
+          },
+          {
+            "id": "L2",
+            "straightness_max_mm": 0.6105286795815126,
+            "straightness_rms_mm": 0.31198584483719805,
+            "position_error_mm": 1.676931721925573,
+            "heading_error_deg": 0.017338898147386317
+          },
+          {
+            "id": "L3",
+            "straightness_max_mm": 0.530417841140482,
+            "straightness_rms_mm": 0.22955387706390418,
+            "position_error_mm": 1.1314592347936892,
+            "heading_error_deg": 0.00828556365333131
+          },
+          {
+            "id": "L4",
+            "straightness_max_mm": 0.6156445585091742,
+            "straightness_rms_mm": 0.2327540586775107,
+            "position_error_mm": 1.6835973390332406,
+            "heading_error_deg": 0.09560213918072691
+          }
+        ],
+        "localization": {
+          "n": 2688,
+          "median_m": 0.002470805130751667,
+          "p95_m": 0.003908518506947193,
+          "max_m": 0.004686891080449479,
+          "heading_median_deg": 0.03486448183371127,
+          "heading_p95_deg": 0.06703606203021115,
+          "lc6_passed": true
+        },
+        "update_gaps_max_s": 0.1460000000000008,
+        "pen_resend_max_s": 0.5060000000000002,
+        "draw_speed": {
+          "median_m_s": 0.050000000000004444,
+          "nv4_passed": true
+        },
+        "approvals": {
+          "lines": 4,
+          "requests": 4,
+          "per_line": 1.0,
+          "by_line": {
+            "L1": 1,
+            "L4": 1,
+            "L2": 1,
+            "L3": 1
+          }
+        }
+      },
+      "error": ""
+    },
+    {
+      "run_dir": "sim/20261121T192012Z_sim_S2_09",
+      "passed": true,
+      "checks": {
+        "AC-1_straightness": true,
+        "AC-2_position": true,
+        "AC-3_heading": true,
+        "all_lines_drawn": true,
+        "no_stray_ink": true,
+        "LC-6": true,
+        "LC-4": true,
+        "PL-1_plan_first": true,
+        "PL-2": true,
+        "PL-3_turns_pen_up": true,
+        "NV-4": true,
+        "AC-6": true,
+        "AG-3_one_ask_per_line": true
+      },
+      "evidence": {
+        "lines": [
+          {
+            "id": "L1",
+            "straightness_max_mm": 0.7634512564585194,
+            "straightness_rms_mm": 0.28176182436913044,
+            "position_error_mm": 1.7246738822165921,
+            "heading_error_deg": 0.08101220424588401
+          },
+          {
+            "id": "L2",
+            "straightness_max_mm": 0.5528781101277702,
+            "straightness_rms_mm": 0.2520786980656139,
+            "position_error_mm": 1.910654338178494,
+            "heading_error_deg": 0.020994080789961345
+          },
+          {
+            "id": "L3",
+            "straightness_max_mm": 0.46092394849787943,
+            "straightness_rms_mm": 0.2611867838360231,
+            "position_error_mm": 1.2972663566130096,
+            "heading_error_deg": 0.01761383593898628
+          },
+          {
+            "id": "L4",
+            "straightness_max_mm": 0.552077254296938,
+            "straightness_rms_mm": 0.22828730861489227,
+            "position_error_mm": 1.8172781845386756,
+            "heading_error_deg": 0.14517183149919757
+          }
+        ],
+        "localization": {
+          "n": 2686,
+          "median_m": 0.002511841889561908,
+          "p95_m": 0.003834933921718339,
+          "max_m": 0.004430739215977832,
+          "heading_median_deg": 0.03351803101515646,
+          "heading_p95_deg": 0.07333859777679963,
+          "lc6_passed": true
+        },
+        "update_gaps_max_s": 0.16199999999997772,
+        "pen_resend_max_s": 0.5080000000000098,
+        "draw_speed": {
+          "median_m_s": 0.050000000000004444,
+          "nv4_passed": true
+        },
+        "approvals": {
+          "lines": 4,
+          "requests": 4,
+          "per_line": 1.0,
+          "by_line": {
+            "L1": 1,
+            "L4": 1,
+            "L2": 1,
+            "L3": 1
+          }
+        }
+      },
+      "error": ""
+    },
+    {
+      "run_dir": "sim/20261121T192301Z_sim_S2_10",
+      "passed": true,
+      "checks": {
+        "AC-1_straightness": true,
+        "AC-2_position": true,
+        "AC-3_heading": true,
+        "all_lines_drawn": true,
+        "no_stray_ink": true,
+        "LC-6": true,
+        "LC-4": true,
+        "PL-1_plan_first": true,
+        "PL-2": true,
+        "PL-3_turns_pen_up": true,
+        "NV-4": true,
+        "AC-6": true,
+        "AG-3_one_ask_per_line": true
+      },
+      "evidence": {
+        "lines": [
+          {
+            "id": "L1",
+            "straightness_max_mm": 0.8069916565380197,
+            "straightness_rms_mm": 0.21771257299828067,
+            "position_error_mm": 1.942575609854034,
+            "heading_error_deg": 0.05644508497658037
+          },
+          {
+            "id": "L2",
+            "straightness_max_mm": 0.5048294714669478,
+            "straightness_rms_mm": 0.2238262486837996,
+            "position_error_mm": 1.6233607116103235,
+            "heading_error_deg": 0.014973546913978453
+          },
+          {
+            "id": "L3",
+            "straightness_max_mm": 0.4474575275401592,
+            "straightness_rms_mm": 0.20469569327612885,
+            "position_error_mm": 0.9394147114027465,
+            "heading_error_deg": 0.022968293837577845
+          },
+          {
+            "id": "L4",
+            "straightness_max_mm": 0.3403895841538341,
+            "straightness_rms_mm": 0.14452698787755666,
+            "position_error_mm": 1.8601075237737992,
+            "heading_error_deg": 0.13769950537229828
+          }
+        ],
+        "localization": {
+          "n": 2685,
+          "median_m": 0.0029971319623935716,
+          "p95_m": 0.004190421894129655,
+          "max_m": 0.004652195180772656,
+          "heading_median_deg": 0.034835833943963446,
+          "heading_p95_deg": 0.09247538813411511,
+          "lc6_passed": true
+        },
+        "update_gaps_max_s": 0.14199999999999946,
+        "pen_resend_max_s": 0.5060000000000002,
+        "draw_speed": {
+          "median_m_s": 0.050000000000004444,
+          "nv4_passed": true
+        },
+        "approvals": {
+          "lines": 4,
+          "requests": 4,
+          "per_line": 1.0,
+          "by_line": {
+            "L1": 1,
+            "L4": 1,
+            "L2": 1,
+            "L3": 1
+          }
+        }
+      },
+      "error": ""
+    }
+  ]
+}

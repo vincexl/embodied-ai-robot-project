@@ -1,0 +1,287 @@
+{
+  "lines": {
+    "thresholds": {
+      "pass": {
+        "straightness_mm": 3.0,
+        "position_mm": 20.0,
+        "heading_deg": 1.0
+      },
+      "target": {
+        "straightness_mm": 1.5,
+        "position_mm": 10.0,
+        "heading_deg": 0.5
+      }
+    },
+    "lines": [
+      {
+        "line_id": "L1",
+        "length_m": 0.58,
+        "drawn": true,
+        "passed": true,
+        "on_target": true,
+        "worst": {
+          "straightness_max_mm": 0.09248713297794209,
+          "straightness_rms_mm": 0.029545876299744315,
+          "position_error_mm": 1.2790621564255609,
+          "heading_error_deg": 0.021728383418053634
+        },
+        "segments": [
+          {
+            "line_id": "L1",
+            "segment": 0,
+            "planned_start": [
+              0.72,
+              0.45
+            ],
+            "planned_end": [
+              1.3,
+              0.45
+            ],
+            "n_points": 663,
+            "drawn": true,
+            "length_planned_m": 0.5800000000000001,
+            "length_drawn_m": 0.5800800193938763,
+            "straightness_max_mm": 0.09248713297794209,
+            "straightness_rms_mm": 0.029545876299744315,
+            "start_error_mm": 1.1498260738041994,
+            "end_error_mm": 1.2790621564255609,
+            "position_error_mm": 1.2790621564255609,
+            "heading_error_deg": -0.021728383418053634,
+            "lateral_offset_mm": -1.1849999999999916,
+            "ac1_applicable": true,
+            "passed": {
+              "straightness_mm": true,
+              "position_mm": true,
+              "heading_deg": true
+            },
+            "on_target": {
+              "straightness_mm": true,
+              "position_mm": true,
+              "heading_deg": true
+            },
+            "line_passed": true
+          }
+        ]
+      },
+      {
+        "line_id": "L2",
+        "length_m": 0.58,
+        "drawn": true,
+        "passed": true,
+        "on_target": true,
+        "worst": {
+          "straightness_max_mm": 0.18681129838761956,
+          "straightness_rms_mm": 0.05789127826800228,
+          "position_error_mm": 1.6388410539159057,
+          "heading_error_deg": 0.058070147724635035
+        },
+        "segments": [
+          {
+            "line_id": "L2",
+            "segment": 0,
+            "planned_start": [
+              0.72,
+              0.8
+            ],
+            "planned_end": [
+              1.3,
+              0.8
+            ],
+            "n_points": 664,
+            "drawn": true,
+            "length_planned_m": 0.5800000000000001,
+            "length_drawn_m": 0.5804304465653055,
+            "straightness_max_mm": 0.18681129838761956,
+            "straightness_rms_mm": 0.05789127826800228,
+            "start_error_mm": 0.8509406559802115,
+            "end_error_mm": 1.6388410539159057,
+            "position_error_mm": 1.6388410539159057,
+            "heading_error_deg": -0.058070147724635035,
+            "lateral_offset_mm": -1.2100000000000444,
+            "ac1_applicable": true,
+            "passed": {
+              "straightness_mm": true,
+              "position_mm": true,
+              "heading_deg": true
+            },
+            "on_target": {
+              "straightness_mm": true,
+              "position_mm": true,
+              "heading_deg": true
+            },
+            "line_passed": true
+          }
+        ]
+      },
+      {
+        "line_id": "L3",
+        "length_m": 0.6671,
+        "drawn": true,
+        "passed": true,
+        "on_target": true,
+        "worst": {
+          "straightness_max_mm": 0.1181170999261516,
+          "straightness_rms_mm": 0.0329598919240883,
+          "position_error_mm": 1.1618089343778375,
+          "heading_error_deg": 0.04471021648879756
+        },
+        "segments": [
+          {
+            "line_id": "L3",
+            "segment": 0,
+            "planned_start": [
+              0.7,
+              1.1
+            ],
+            "planned_end": [
+              1.35,
+              1.25
+            ],
+            "n_points": 749,
+            "drawn": true,
+            "length_planned_m": 0.6670832032063168,
+            "length_drawn_m": 0.6671381959534322,
+            "straightness_max_mm": 0.1181170999261516,
+            "straightness_rms_mm": 0.0329598919240883,
+            "start_error_mm": 0.5557877292636716,
+            "end_error_mm": 1.1618089343778375,
+            "position_error_mm": 1.1618089343778375,
+            "heading_error_deg": -0.04471021648879756,
+            "lateral_offset_mm": -0.8578390180557088,
+            "ac1_applicable": true,
+            "passed": {
+              "straightness_mm": true,
+              "position_mm": true,
+              "heading_deg": true
+            },
+            "on_target": {
+              "straightness_mm": true,
+              "position_mm": true,
+              "heading_deg": true
+            },
+            "line_passed": true
+          }
+        ]
+      },
+      {
+        "line_id": "L4",
+        "length_m": 0.53,
+        "drawn": true,
+        "passed": true,
+        "on_target": true,
+        "worst": {
+          "straightness_max_mm": 0.1576528094083548,
+          "straightness_rms_mm": 0.050271099392736066,
+          "position_error_mm": 1.4870776711390916,
+          "heading_error_deg": 0.0098730481033131
+        },
+        "segments": [
+          {
+            "line_id": "L4",
+            "segment": 0,
+            "planned_start": [
+              1.55,
+              0.55
+            ],
+            "planned_end": [
+              1.55,
+              1.08
+            ],
+            "n_points": 613,
+            "drawn": true,
+            "length_planned_m": 0.53,
+            "length_drawn_m": 0.5299200003774154,
+            "straightness_max_mm": 0.1576528094083548,
+            "straightness_rms_mm": 0.050271099392736066,
+            "start_error_mm": 1.414001414426503,
+            "end_error_mm": 1.4870776711390916,
+            "position_error_mm": 1.4870776711390916,
+            "heading_error_deg": -0.0098730481033131,
+            "lateral_offset_mm": -0.3399999999997849,
+            "ac1_applicable": true,
+            "passed": {
+              "straightness_mm": true,
+              "position_mm": true,
+              "heading_deg": true
+            },
+            "on_target": {
+              "straightness_mm": true,
+              "position_mm": true,
+              "heading_deg": true
+            },
+            "line_passed": true
+          }
+        ]
+      }
+    ],
+    "stray_strokes": 0,
+    "all_passed": true
+  },
+  "localization_along_lines": {
+    "n": 2685,
+    "median_m": 0.00517858088669082,
+    "p95_m": 0.005472388966410554,
+    "max_m": 0.005511513222337777,
+    "heading_median_deg": 0.034377467707769276,
+    "heading_p95_deg": 0.03546608751859367,
+    "lc6_passed": true
+  },
+  "localization_all": {
+    "n": 7432,
+    "median_m": 0.002042934492352821,
+    "p95_m": 0.010086286703178595,
+    "max_m": 0.01601215101102952,
+    "heading_median_deg": 0.03432017192834996,
+    "heading_p95_deg": 0.03552338329811476,
+    "lc6_passed": true
+  },
+  "pen_resend": {
+    "max_interval_s": 0.5060000000000002,
+    "pl2_passed": true
+  },
+  "turns": {
+    "samples_turning_pen_down": 0,
+    "pl3_turn_passed": true
+  },
+  "draw_speed": {
+    "median_m_s": 0.04999999999999778,
+    "nv4_passed": true
+  },
+  "agent": {
+    "approvals": {
+      "lines": 4,
+      "requests": 4,
+      "per_line": 1.0,
+      "by_line": {
+        "L1": 1,
+        "L4": 1,
+        "L2": 1,
+        "L3": 1
+      }
+    },
+    "approval_check": {
+      "line_starts": 4,
+      "starts_without_yes": [],
+      "approvals_asked": {
+        "L1": 1,
+        "L4": 1,
+        "L2": 1,
+        "L3": 1
+      },
+      "ac6_passed": true
+    },
+    "object_events": 0,
+    "object_correct": 0,
+    "object_detail": [],
+    "refusals": 0,
+    "refusal_detail": [],
+    "final_states": {
+      "L1": "Done",
+      "L4": "Done",
+      "L2": "Done",
+      "L3": "Done"
+    }
+  },
+  "run_id": "20261121T185424Z_sim_S2_01",
+  "mode": "sim"
+}

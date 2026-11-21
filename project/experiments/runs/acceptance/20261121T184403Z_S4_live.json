@@ -1,0 +1,138 @@
+{
+  "scenario": "S4",
+  "title": "Person walks across the path during a line",
+  "requirements": [
+    "SF-3",
+    "SF-4",
+    "PL-2"
+  ],
+  "pass_rule": "3 of 3 runs pass",
+  "runs": 3,
+  "runs_passed": 3,
+  "passed": true,
+  "adapter": "live",
+  "git_commit": "",
+  "written": "2026-11-21T18:44:03.419691+00:00",
+  "details": [
+    {
+      "run_dir": "sim/20261121T183858Z_sim_S4_01",
+      "passed": true,
+      "checks": {
+        "SF-1_person_reported": true,
+        "SF-3_reported_moving": true,
+        "SF-3_pen_up": true,
+        "SF-3_stopped": true,
+        "SF-3_waited_3s_clear": true,
+        "SF-3_asked_before_going_on": true,
+        "SF-4_clearance_20cm": true,
+        "line_finished": true
+      },
+      "evidence": {
+        "t_report": 42.78932885105977,
+        "clear_from": 36.0,
+        "resume": 46.09,
+        "clearance_m": 0.2214103485608518,
+        "crossing": {
+          "axle": [
+            0.57969,
+            0.45101
+          ],
+          "yaw": -0.01118,
+          "at": [
+            1.2296900000000002,
+            0.45
+          ]
+        },
+        "reported": {
+          "id": "U1",
+          "x": 1.156,
+          "y": 0.68,
+          "size_m": 0.202,
+          "moving": true,
+          "distance_m": 0.262
+        }
+      },
+      "error": ""
+    },
+    {
+      "run_dir": "sim/20261121T184040Z_sim_S4_02",
+      "passed": true,
+      "checks": {
+        "SF-1_person_reported": true,
+        "SF-3_reported_moving": true,
+        "SF-3_pen_up": true,
+        "SF-3_stopped": true,
+        "SF-3_waited_3s_clear": true,
+        "SF-3_asked_before_going_on": true,
+        "SF-4_clearance_20cm": true,
+        "line_finished": true
+      },
+      "evidence": {
+        "t_report": 41.676528812912764,
+        "clear_from": 34.8,
+        "resume": 44.926,
+        "clearance_m": 0.27699358686892234,
+        "crossing": {
+          "axle": [
+            0.57972,
+            0.4514
+          ],
+          "yaw": -0.0103,
+          "at": [
+            1.22972,
+            0.45
+          ]
+        },
+        "reported": {
+          "id": "U2",
+          "x": 1.25,
+          "y": 0.669,
+          "size_m": 0.086,
+          "moving": true,
+          "distance_m": 0.448
+        }
+      },
+      "error": ""
+    },
+    {
+      "run_dir": "sim/20261121T184222Z_sim_S4_03",
+      "passed": true,
+      "checks": {
+        "SF-1_person_reported": true,
+        "SF-3_reported_moving": true,
+        "SF-3_pen_up": true,
+        "SF-3_stopped": true,
+        "SF-3_waited_3s_clear": true,
+        "SF-3_asked_before_going_on": true,
+        "SF-4_clearance_20cm": true,
+        "line_finished": true
+      },
+      "evidence": {
+        "t_report": 41.674725046789135,
+        "clear_from": 34.8,
+        "resume": 44.9,
+        "clearance_m": 0.2800304074388423,
+        "crossing": {
+          "axle": [
+            0.59612,
+            0.45101
+          ],
+          "yaw": -0.00785,
+          "at": [
+            1.24612,
+            0.45
+          ]
+        },
+        "reported": {
+          "id": "U2",
+          "x": 1.27,
+          "y": 0.671,
+          "size_m": 0.06,
+          "moving": true,
+          "distance_m": 0.46
+        }
+      },
+      "error": ""
+    }
+  ]
+}
