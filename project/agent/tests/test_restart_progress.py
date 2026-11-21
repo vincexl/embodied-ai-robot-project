@@ -176,3 +176,16 @@ def test_project_on_polyline_measures_along_every_segment():
     assert abs(s - 1.5) < 1e-9 and abs(lat - 0.02) < 1e-9
     s, lat = project_on_polyline(pts, (-0.3, 0.0))
     assert s == 0.0 and abs(lat - 0.3) < 1e-9
+
+
+def test_a_partly_drawn_line_planned_in_reverse_is_asked_as_resume(harness):
+    """W7 note: a line drawn in reverse after an abort was asked as 'Draw L1 ...'."""
+    h = harness(["y", "y"])
+    _cut_off(h, [[0.0, 0.42]])
+    h.log.set_state("L1", "Aborted", progress_m=0.42, drawn_intervals=[[0.0, 0.42]])
+    h.runner.make_plan()
+    ln = h.runner.plan_line("L1")
+    ln["resume_from_m"], ln["direction"], ln["draw_m"] = 0.0, "reverse", 0.58   # as W3 plans it
+    h.runner.ask_permission("L1")
+    prompt = h.op.prompts[-1]
+    assert prompt.startswith("Resume L1 (0.58 m left of 1.00 m, from the (1.40, 0.40) end back")

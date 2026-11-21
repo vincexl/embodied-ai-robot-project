@@ -317,10 +317,20 @@ class JobRunner:
 
     def ask_permission(self, lid: str) -> str:
         ln = self.plan_line(lid)
+        drawn = self.log.drawn_intervals().get(lid) or []
         if ln.get("resume_from_m"):
             left = ln["length_m"] - ln["resume_from_m"]
             prompt = (f"Resume {lid} from {ln['resume_from_m']:.2f} m ({left:.2f} m left, "
                       f"to {fmt_xy(ln['end'])})? [y/n/skip/abort] ")
+        elif drawn and self.log.state(lid) != "Done":
+            # Partly drawn but planned from the far end (W3 picks the nearer end), so there is
+            # no single resume point: still a resume, not a fresh line (W7 note; W8, 2026-11-21).
+            left = ln.get("draw_m") or max(ln["length_m"] - sum(abs(b - a) for a, b in drawn), 0.0)
+            way = (f"from the {fmt_xy(ln['end'])} end back toward {fmt_xy(ln['start'])}"
+                   if ln.get("direction") == "reverse" else
+                   f"between {fmt_xy(ln['start'])} and {fmt_xy(ln['end'])}")
+            prompt = (f"Resume {lid} ({left:.2f} m left of {ln['length_m']:.2f} m, {way})? "
+                      "[y/n/skip/abort] ")
         else:
             prompt = (f"Draw {lid} ({ln['length_m']:.2f} m, from {fmt_xy(ln['start'])} "
                       f"to {fmt_xy(ln['end'])})? [y/n/skip/abort] ")
