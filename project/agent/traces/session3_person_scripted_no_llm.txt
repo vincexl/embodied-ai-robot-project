@@ -1,0 +1,28 @@
+# ReAct trace, 2026-11-21 12:47:08, model qwen3:8b (temperature 0), stub robot + stub_nav, scenario person
+
+Mission paper_test_fixture (4 lines) from /workspace/project/agent/tests/fixtures/paper_test/mission.json
+Job log /tmp/s3/job_log.jsonl; navigation: stub_nav; robot: stub (no ROS)
+Loaded 16 line-marking tools: ['get_robot_pose', 'get_car_status', 'get_unexpected_objects', 'check_work_zone', 'plan_job', 'show_plan', 'start_marking_job', 'mark_line', 'go_to_point', 'stop_robot', 'get_planned_lines', 'get_mission_info', 'get_line_status', 'get_job_summary', 'get_job_events', 'add_job_note']
+
+You> /mark all
+Plan 7b76250a for paper_test_fixture: 4 line(s) to draw, 3.34 m of ink, 3.03 m of transit, est. 2 min 08 s
+  1. L1  1.00 m  (0.40, 0.40) -> (1.40, 0.40)   transit 0.23 m from (0.20, 0.20)
+  2. L4  0.54 m  (1.50, 0.50) -> (1.70, 1.00)   transit 0.24 m from (1.24, 0.40)
+  3. L2  0.80 m  (0.40, 0.70) -> (1.20, 0.70)   transit 1.56 m from (1.64, 0.85)
+  4. L3  1.00 m  (0.40, 1.00) -> (1.40, 1.00)   transit 1.00 m from (1.04, 0.70)
+Operator> Draw L1 (1.00 m, from (0.40, 0.40) to (1.40, 0.40))? [y/n/skip/abort] y   (scripted answer)
+L1 done (1.00 m). Executor: {'end_error_m': 0.004, 'lateral_rms_mm': 1.1}. Camera: {'frames': 3, 'present_fraction': 1.0, 'mean_abs_offset_mm': 0.77, 'max_abs_offset_mm': 1.1, 'mean_angle_deg': -0.03}
+Operator> Draw L4 (0.54 m, from (1.50, 0.50) to (1.70, 1.00))? [y/n/skip/abort] y   (scripted answer)
+L4 done (0.54 m). Executor: {'end_error_m': 0.004, 'lateral_rms_mm': 1.1}. Camera: {'frames': 3, 'present_fraction': 1.0, 'mean_abs_offset_mm': 0.77, 'max_abs_offset_mm': 1.1, 'mean_angle_deg': -0.03}
+Operator> Draw L2 (0.80 m, from (0.40, 0.70) to (1.20, 0.70))? [y/n/skip/abort] y   (scripted answer)
+A moving object (a person?) is in the path: Unexpected object at (0.80, 0.72), 0.40 m wide, 0.35 m ahead. Robot stopped, pen up. Waiting until the path is clear for 3 s...
+The path has been clear for 3 s.
+Operator> Unexpected object at (0.80, 0.72), 0.40 m wide, 0.35 m ahead. [w]ait and recheck / [p]lan around it / [s]kip this line / [a]bort job w   (scripted answer)
+Rechecked: the path is clear.
+Re-planned to resume L2 from 0.32 m.
+Operator> Resume L2 from 0.32 m (0.48 m left, to (1.20, 0.70))? [y/n/skip/abort] y   (scripted answer)
+L2 done (0.80 m). Executor: {'end_error_m': 0.004, 'lateral_rms_mm': 1.1}. Camera: {'frames': 3, 'present_fraction': 1.0, 'mean_abs_offset_mm': 0.77, 'max_abs_offset_mm': 1.1, 'mean_angle_deg': -0.03}
+Operator> Draw L3 (1.00 m, from (0.40, 1.00) to (1.40, 1.00))? [y/n/skip/abort] y   (scripted answer)
+L3 done (1.00 m). Executor: {'end_error_m': 0.004, 'lateral_rms_mm': 1.1}. Camera: {'frames': 3, 'present_fraction': 1.0, 'mean_abs_offset_mm': 0.77, 'max_abs_offset_mm': 1.1, 'mean_angle_deg': -0.03}
+Job finished. Done: ['L1', 'L2', 'L3', 'L4']; skipped: -; remaining: -.
+{"outcome": "finished", "states": {"L1": "Done", "L2": "Done", "L3": "Done", "L4": "Done"}, "done": ["L1", "L2", "L3", "L4"], "remaining": [], "skipped": [], "plan_sha256": "d4a0629863bdc61f425254bd9ba8557e7d77607b5671691b53f48f3fa7158de3"}
