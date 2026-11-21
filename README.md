@@ -225,6 +225,9 @@ or the unit tests on that domain, because they publish fake topics.
        mission_path:=/workspace/maps/paper_test camera_url:=http://CAMERA_IP:81/stream
    python3 /workspace/project/agent/agent.py
    ```
+   For the comparison runs that steer by wheels and IMU only, add
+   `corrections:=off` to the first launch: the localizer matches the drawing
+   once at the dock and then applies no more lidar corrections.
 
 ## Tests
 
@@ -255,18 +258,33 @@ container. Records go to `project/tests/results/`. Each module's
 Simulation, `maps/paper_test`, measured against Gazebo's ground truth
 (2026-11-21):
 
-| Metric | Pass limit | Worst of 10 runs (S2) |
+| Metric | Pass limit | Worst line of 10 runs (S2, gate run) |
 |---|---|---|
-| Straightness | 3 mm | 0.80 mm |
-| End-point position | 20 mm | 2.69 mm |
+| Straightness | 3 mm | 0.96 mm |
+| End-point position | 20 mm | 2.45 mm |
 | Heading | 1.0° | 0.15° |
-| Localization error vs. truth, median / 95th percentile | | 2.8 mm / 4.3 mm |
+| Localization error vs. truth, median / 95th percentile (worst run) | | 3.0 mm / 4.8 mm |
 
-S1, S2 and S5 pass. S3, S4, S6 and S7 did not pass on the first live run and
-are being fixed (scenario set-up, resuming after a restart, and logging of
-refused requests). The real-car tests have not been run yet. The requirements,
-pass limits and test plan are in
-[`project/docs/REQUIREMENTS.md`](project/docs/REQUIREMENTS.md).
+Each run drew all four lines, at 0.05 m/s, with one approval request per line.
+
+The full simulation gate passed on 2026-11-21: S2 10 of 10 runs, every other
+scenario 3 of 3 (`project/tests/results/20261121T195808Z_gate_live.json`).
+Some details from those runs:
+
+- S3: the detector placed the inserted box within 5 mm of its nearest face,
+  and the robot stopped at least 20 cm from it.
+- S4: the robot stopped 0.23–0.28 m from the walking person (limit 0.20 m),
+  waited for 3 s of clear path and then asked the operator.
+- S6: after the agent was killed mid-line, the restarted agent resumed within
+  4 mm of where the pen had stopped (limit 30 mm).
+- S7: `mark_line` refused a line the operator had not approved, in code, and
+  logged the refusal; the robot did not move.
+
+The first live run, before the fixes, failed S3, S4, S6 and S7. Those records
+are kept in `project/tests/results/` too.
+
+The real-car tests have not been run yet. The requirements, pass limits and
+test plan are in [`project/docs/REQUIREMENTS.md`](project/docs/REQUIREMENTS.md).
 
 ## Repository layout
 
@@ -298,7 +316,14 @@ rosa-ws/
 - The lidar beam is about 12.7 cm above the floor; anything lower is invisible
   to it. Objects in the paper test must be at least 20 cm tall.
 - If the agent is killed while drawing, the wheels coast about 0.5 s with the
-  pen down before the firmware's command timeout stops them.
+  pen down before the firmware's command timeout stops them. On restart the
+  agent resumes from where the pen actually is, so the line is not drawn twice.
+- In simulation a person walks across once and then stands still, because
+  Gazebo Fortress keeps a removed walking figure in the lidar's view.
+- The scenarios use one drawing, `maps/paper_test`, with short lines
+  (0.53–0.67 m). In S4 the person starts walking when the robot has drawn 2 cm
+  of the line, because a crossing further along a 0.58 m line leaves no room
+  to stop 20 cm away.
 - The model takes 18–80 s per reply on the test laptop (RTX 5070 Ti laptop
   GPU). Approvals and stops never wait for it: they run in code.
 - The stopping-distance budget uses estimated latencies; the real-car object
