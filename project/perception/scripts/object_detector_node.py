@@ -6,9 +6,9 @@ Claude-written (2026-11-20). Wraps perception_lib.objects.
 Subscribes:
     /scan               sensor_msgs/LaserScan   (laser frame, 10 Hz)
     /odometry/global    nav_msgs/Odometry       (map = drawing frame)
-    /job/path           nav_msgs/Path           (map frame, base_link path of the
-                        current motion; optional: without it the corridor is
-                        straight ahead of the robot)
+    /job/path           nav_msgs/Path, latched  (W3's executor: map frame, base_link
+                        path of the current move, empty when idle; without one
+                        the corridor is straight ahead of the robot)
 Publishes:
     /objects/unexpected std_msgs/String  JSON list per REQUIREMENTS 6.1, every scan
     /safety/stop        std_msgs/Bool    true = stop now; reliable + transient_local
@@ -42,6 +42,12 @@ from perception_lib.offsets import load_offsets  # noqa: E402
 
 LATCHED = QoSProfile(depth=1, reliability=ReliabilityPolicy.RELIABLE,
                      durability=DurabilityPolicy.TRANSIENT_LOCAL)
+
+
+def path_points(msg: PathMsg) -> list | None:
+    """(x, y) list from a /job/path message; None when the path is empty (idle)."""
+    pts = [(ps.pose.position.x, ps.pose.position.y) for ps in msg.poses]
+    return pts if len(pts) >= 2 else None
 
 
 def stamp_s(header) -> float:
@@ -84,7 +90,8 @@ class ObjectDetectorNode(Node):
         self.pub_status = self.create_publisher(String, "/safety/status", 10)
         self.create_subscription(LaserScan, scan_topic, self.on_scan, qos_profile_sensor_data)
         self.create_subscription(Odometry, pose_topic, self.on_pose, qos_profile_sensor_data)
-        self.create_subscription(PathMsg, path_topic, self.on_path, 10)
+        # W3 publishes /job/path latched: subscribe latched to get the current one.
+        self.create_subscription(PathMsg, path_topic, self.on_path, LATCHED)
         self.create_timer(0.2, self.heartbeat)
         self.publish_stop(True)
 
@@ -95,8 +102,7 @@ class ObjectDetectorNode(Node):
         self.pose_stamp = stamp_s(msg.header)
 
     def on_path(self, msg: PathMsg) -> None:
-        pts = [(ps.pose.position.x, ps.pose.position.y) for ps in msg.poses]
-        self.path = pts if len(pts) >= 2 else None
+        self.path = path_points(msg)
 
     def on_scan(self, msg: LaserScan) -> None:
         self.last_scan_wall = self.get_clock().now()

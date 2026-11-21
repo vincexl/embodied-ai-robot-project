@@ -54,11 +54,14 @@ again at the size you use.
 
 ## Mounting
 
-Mount the camera looking straight down, behind the pen (the placeholder is 12 cm
-behind the axle, 4 cm behind the pen tip), about 8 cm above the paper. Put the
-top of the image toward the robot's front. The calibration (VS-2) measures the
-real mounting, so the numbers above are only a guide. At 8 cm with the standard
-lens, the view on the floor is about 90 x 70 mm, at about 0.29 mm per pixel.
+W2's CAD (`project/sim/robot/cad_offsets.yaml`) puts the camera tray 39.6 mm
+ahead of the axle and the lens about 47 mm above the paper, looking straight
+down, 124 mm behind the pen tip (the pen is at +163.5 mm). Put the top of the
+image toward the robot's front. At 47 mm with the standard lens (about 60
+degrees across), the view on the floor is about 55 x 41 mm, at 0.17 mm per pixel.
+The stock lens may not focus that close: check the preview, and turn the lens
+or fit a close-focus lens if the paper is blurred. The calibration (VS-2)
+measures the real mounting, so these numbers are only a guide.
 
 ## Build status
 

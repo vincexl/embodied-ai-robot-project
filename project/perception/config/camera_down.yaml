@@ -1,37 +1,38 @@
-# Downward camera floor calibration (VS-2). Written by calibrate_camera.py.
+# Downward camera floor calibration (VS-2). Written by calibrate_camera.py or
 # calibrated: false = the ideal-pinhole placeholder (calibrate_camera.py --default).
 calibrated: false
 image_width: 320
 image_height: 240
 homography_pixel_to_pen_mm:
 - - 0.0
-  - -0.288675135
-  - -5.503321416
-- - -0.288675135
+  - -0.170869924
+  - -103.481044049
+- - -0.170869924
   - 0.0
-  - 46.043683968
+  - 27.253752922
 - - 0.0
   - 0.0
   - 1.0
-mm_per_px: 0.2887
-mm_per_px_u: 0.2887
-mm_per_px_v: 0.2887
+mm_per_px: 0.1709
+mm_per_px_u: 0.1709
+mm_per_px_v: 0.1709
 camera_center_from_pen_mm:
-- -40.0
+- -123.9
 - 0.0
 footprint_corners_pen_mm:
-- - -5.5
-  - 46.0
-- - -5.5
-  - -46.0
-- - -74.5
-  - -46.0
-- - -74.5
-  - 46.0
+- - -103.5
+  - 27.3
+- - -103.5
+  - -27.3
+- - -144.3
+  - -27.3
+- - -144.3
+  - 27.3
 pen_tip_in_base_m:
-- -0.08
+- 0.1635
 - 0.0
 camera_center_in_base_m:
-- -0.12
+- 0.0396
 - 0.0
-source: ideal pinhole, hfov 60.0 deg, height 0.08 m, offsets from placeholders (TEAM_BRIEF)
+source: ideal pinhole 320x240, hfov 60.16 deg, 0.0472 m above the floor, offsets from
+  /workspace/project/sim/robot/cad_offsets.yaml

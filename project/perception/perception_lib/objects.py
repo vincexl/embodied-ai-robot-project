@@ -12,7 +12,7 @@ Claude-written (2026-11-20). One call per lidar scan:
    `confirm_scans` consecutive scans is an unexpected object; inside the 20 cm
    safety margin, `margin_confirm_scans` scans are enough (SF-4).
 5. A track whose centroid moves faster than `moving_speed_mps` is a person (SF-3).
-6. Only objects in the planned path corridor ahead (footprint + 10 cm, up to
+6. Only objects in the planned path corridor ahead (footprint + 20 cm, up to
    0.6 m beyond the front) or inside the safety margin anywhere are reported.
 7. The stop request is on while anything is reported, for `clear_hold_s` after
    it goes, and for `person_clear_s` (3 s) after a person was last seen.
@@ -46,7 +46,7 @@ class DetectorConfig:
     max_missed_scans: int = 3          # a confirmed track survives short dropouts
     moving_speed_mps: float = 0.15     # centroid speed that makes a track a person
     moving_window_scans: int = 3
-    corridor_extra_m: float = 0.10     # SF-1: footprint plus 10 cm
+    corridor_extra_m: float = 0.20     # SF-1 (rev. 2026-11-21): footprint plus 20 cm, = SF-4
     lookahead_m: float = 0.60          # SF-1: up to 0.6 m ahead
     safety_margin_m: float = 0.20      # SF-4
     person_clear_s: float = 3.0        # SF-3

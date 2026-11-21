@@ -84,7 +84,7 @@ def test_scripts_make_target_and_calibrate_from_png(tmp_path):
     """End to end: the target generator and the CLI calibration on a rendered frame."""
     out = tmp_path / "target"
     subprocess.run([sys.executable, str(SCRIPTS / "make_target.py"), "--out", str(out),
-                    "--dpi", "150"], check=True)
+                    "--dpi", "150", "--crosshair-x", "40", "--square", "30"], check=True)
     assert (out / "camera_target.pdf").stat().st_size > 1000
     spec = TargetSpec(**json.loads((out / "camera_target.json").read_text()))
     from PIL import Image
@@ -114,3 +114,41 @@ def test_end_to_end_line_offset_with_fitted_calibration():
         errs.append(abs(r.offset_mm - y0))
     print(f"\nend to end (fitted H, true camera): max offset error {max(errs):.3f} mm")
     assert max(errs) < 0.5
+
+
+def test_cad_camera_geometry_target_and_line():
+    """The real CAD camera: 47 mm above the floor, 124 mm behind the pen, QVGA ~60 deg.
+
+    The target from make_target.py's defaults (square scaled to the small view)
+    must be found, and a line must be measured, through that camera.
+    """
+    import math
+    from perception_lib.line_detect import detect_line
+    from perception_lib.offsets import load_offsets
+    from synthetic import line_darkness
+    off = load_offsets()
+    cam = off.camera
+    cam_x = 1000 * (off.camera_down.x - off.pen_tip.x)
+    Hc = pinhole_down_homography(cam["width"], cam["height"], math.degrees(cam["horizontal_fov"]),
+                                 cam["height_above_floor"], cam_x, 0.0, 3.0)
+    Hc = Hc @ np.array([[1, 0, 0], [0, 1, 0], [1e-4, -1e-4, 1.0]])
+    w, h = cam["width"], cam["height"]
+    short = 2000 * cam["height_above_floor"] * math.tan(cam["horizontal_fov"] / 2) * h / w
+    spec = TargetSpec.scaled(float(math.floor(0.45 * short)), -cam_x, 0.0)
+    shift = np.array([spec.crosshair_x_mm, 0.0])
+    img = render_floor(Hc, w, h, lambda xy: target_darkness(spec, xy + shift),
+                       gradient=0.3, blur_px=3, noise=6.0)
+    res = calibrate(img, spec)
+    grid = np.array([[u, v] for u in range(0, w, 20) for v in range(0, h, 20)], float)
+    err = np.hypot(*(apply(res.H_pen, grid) - apply(Hc, grid)).T)
+    errs = []
+    for k, y0 in enumerate((-8.0, 0.0, 6.0)):
+        frame = render_floor(Hc, w, h, line_darkness((cam_x, y0), 0.0, 1.0),
+                             gradient=0.3, blur_px=3, noise=8.0, seed=k)
+        r = detect_line(frame, res.H_pen)
+        assert r.present
+        errs.append(abs(r.offset_mm - y0))
+    print(f"\nCAD camera ({cam['height_above_floor'] * 1000:.1f} mm high, square "
+          f"{spec.square_mm} mm, {local_scale_mm_per_px(Hc, w / 2, h / 2)[2]:.3f} mm/px): "
+          f"floor error max {err.max():.3f} mm; line offset error max {max(errs):.3f} mm")
+    assert err.max() < 0.5 and max(errs) < 0.5
