@@ -1,0 +1,3 @@
+[INFO] [launch]: All log files can be found below /root/.ros/log/2026-11-21-14-46-12-881140-774803a10238-42471
+[INFO] [launch]: Default logging verbosity is set to INFO
+[sim.launch] world 'paper_test' from /workspace/maps/paper_test/world.sdf; dock (0.22, 0.62, 0.000 rad); run folder /workspace/project/experiments/runs/sim/20261121T144612Z_sim_S7_01/ground_truth

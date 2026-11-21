@@ -1,0 +1,4 @@
+t,t_wall,action,id,kind,x,y,yaw,sx,sy,sz,walk_to_x,walk_to_y
+35.174,1795270946.034,insert,walkerb406c6,person,1.6731,1.0494,0.0000,,,,1.6731,-0.15064999999999995
+38.104,1795270949.508,remove,walkerb406c6,person,1.6731,1.0494,0.0000,,,,1.6731,-0.15064999999999995
+38.262,1795270949.872,insert,walkerb406c6_stand,person,1.6731,-0.1506,0.0000,,,,,

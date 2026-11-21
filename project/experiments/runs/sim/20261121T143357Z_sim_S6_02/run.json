@@ -1,0 +1,28 @@
+{
+  "run_id": "20261121T143357Z_sim_S6_02",
+  "mode": "sim",
+  "label": "S6_02",
+  "status": "completed",
+  "started": "2026-11-21T14:33:57.135859+00:00",
+  "ended": "2026-11-21T14:37:12.243852+00:00",
+  "git_commit": "",
+  "plan": "paper_test",
+  "plan_sha256": "de63f7dd7c42dfb2459f9b2dd5709c26e6772344396f1daa9b76c74e2ef9a499",
+  "scrap_reason": "",
+  "notes": "",
+  "mission_file_sha256": "5eaa436f4055d64fabc23b0b1526e1228c4336ed70afb4ded0593f7339a0549d",
+  "scenario": "S6",
+  "adapter": "live",
+  "requirements": [
+    "AG-5",
+    "PL-5"
+  ],
+  "passed": false,
+  "checks": {
+    "AG-5_done_lines_not_redrawn": true,
+    "AG-5_one_stroke_per_finished_line": true,
+    "PL-5_resumed_where_stopped": false,
+    "AG-3_new_approval_for_resume": true,
+    "all_done_at_end": true
+  }
+}

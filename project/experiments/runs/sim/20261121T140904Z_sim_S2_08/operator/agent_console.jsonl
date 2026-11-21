@@ -1,0 +1,27 @@
+{"t": 1795270158.0567808, "text": "Mission paper_test (4 lines) from /workspace/project/experiments/runs/sim/20261121T140904Z_sim_S2_08/mission.json"}
+{"t": 1795270158.0636783, "text": "Job log /workspace/project/experiments/runs/sim/20261121T140904Z_sim_S2_08/job_log.jsonl; navigation: navigation.api; robot: ROS 2 topics"}
+{"t": 1795270161.2072308, "text": "[11/21/26 14:09:21] INFO     Processing request of type            server.py:733"}
+{"t": 1795270161.2103753, "text": "                             ListToolsRequest                                   "}
+{"t": 1795270161.214701, "text": "[11/21/26 14:09:21] INFO     Processing request of type            server.py:733"}
+{"t": 1795270161.2182517, "text": "                             ListToolsRequest                                   "}
+{"t": 1795270161.6265244, "text": "Loaded 16 line-marking tools: ['get_robot_pose', 'get_car_status', 'get_unexpected_objects', 'check_work_zone', 'plan_job', 'show_plan', 'start_marking_job', 'mark_line', 'go_to_point', 'stop_robot', 'get_planned_lines', 'get_mission_info', 'get_line_status', 'get_job_summary', 'get_job_events', 'add_job_note']"}
+{"t": 1795270161.6298666, "text": ""}
+{"t": 1795270161.6335156, "text": "Line-marking agent ready. Commands: /status, /plan, /mark [all | L1 L2 ...], /stop, /help, /quit"}
+{"t": 1795270161.6375635, "text": ""}
+{"t": 1795270161.6411679, "text": "You>"}
+{"t": 1795270162.106234, "text": "Plan 594a06d7 for paper_test: 4 line(s) to draw, 2.36 m of ink, 1.39 m of transit, est. 2 min 08 s"}
+{"t": 1795270162.1096842, "text": "  1. L1  0.58 m  (0.72, 0.45) -> (1.30, 0.45)   transit 0.25 m from (0.22, 0.62)"}
+{"t": 1795270162.1128705, "text": "  2. L4  0.53 m  (1.55, 0.55) -> (1.55, 1.08)   transit 0.47 m from (1.14, 0.45)"}
+{"t": 1795270162.1162996, "text": "  3. L2  0.58 m  (0.72, 0.80) -> (1.30, 0.80)   transit 0.13 m from (1.55, 0.92)"}
+{"t": 1795270162.119584, "text": "  4. L3  0.67 m  (0.70, 1.10) -> (1.35, 1.25)   transit 0.54 m from (0.88, 0.80)"}
+{"t": 1795270162.1379628, "text": "Operator> Draw L1 (0.58 m, from (0.72, 0.45) to (1.30, 0.45))? [y/n/skip/abort] "}
+{"t": 1795270192.1540604, "text": "L1 done (0.58 m). Executor: {'end_error_m': 0.0005, 'lateral_rms_mm': 0.27}. Camera: {'frames': 283, 'present_fraction': 0.41, 'mean_abs_offset_mm': 0.15, 'max_abs_offset_mm': 0.36, 'mean_angle_deg': -0.14}"}
+{"t": 1795270192.1938465, "text": "Operator> Draw L4 (0.53 m, from (1.55, 0.55) to (1.55, 1.08))? [y/n/skip/abort] "}
+{"t": 1795270224.547696, "text": "L4 done (0.53 m). Executor: {'end_error_m': 0.0003, 'lateral_rms_mm': 0.4}. Camera: {'frames': 307, 'present_fraction': 0.433, 'mean_abs_offset_mm': 2.58, 'max_abs_offset_mm': 25.23, 'mean_angle_deg': 3.67}"}
+{"t": 1795270224.599088, "text": "Operator> Draw L2 (0.58 m, from (0.72, 0.80) to (1.30, 0.80))? [y/n/skip/abort] "}
+{"t": 1795270259.136857, "text": "L2 done (0.00 m). Executor: {'end_error_m': 0.0003, 'lateral_rms_mm': 0.23}. Camera: {'frames': 326, 'present_fraction': 0.515, 'mean_abs_offset_mm': 3.7, 'max_abs_offset_mm': 24.21, 'mean_angle_deg': 2.8}"}
+{"t": 1795270259.1961222, "text": "Operator> Draw L3 (0.67 m, from (0.70, 1.10) to (1.35, 1.25))? [y/n/skip/abort] "}
+{"t": 1795270295.4074602, "text": "L3 done (0.67 m). Executor: {'end_error_m': 0.0005, 'lateral_rms_mm': 0.25}. Camera: {'frames': 341, 'present_fraction': 0.457, 'mean_abs_offset_mm': 2.03, 'max_abs_offset_mm': 25.43, 'mean_angle_deg': 2.68}"}
+{"t": 1795270295.5114036, "text": "Job finished. Done: ['L1', 'L2', 'L3', 'L4']; skipped: -; remaining: -."}
+{"t": 1795270295.5151815, "text": "{\"outcome\": \"finished\", \"states\": {\"L1\": \"Done\", \"L2\": \"Done\", \"L3\": \"Done\", \"L4\": \"Done\"}, \"done\": [\"L1\", \"L2\", \"L3\", \"L4\"], \"remaining\": [], \"skipped\": [], \"plan_sha256\": \"594a06d7ef396eb8c906e7879ead6c0df7c5ce137abb55f250efdc16539ef4d5\"}"}
+{"t": 1795270295.5196202, "text": "You>"}

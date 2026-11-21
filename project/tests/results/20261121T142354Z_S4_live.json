@@ -1,0 +1,45 @@
+{
+  "scenario": "S4",
+  "title": "Person walks across the path during a line",
+  "requirements": [
+    "SF-3",
+    "SF-4",
+    "PL-2"
+  ],
+  "pass_rule": "3 of 3 runs pass",
+  "runs": 3,
+  "runs_passed": 0,
+  "passed": false,
+  "adapter": "live",
+  "git_commit": "",
+  "written": "2026-11-21T14:23:54.181908+00:00",
+  "details": [
+    {
+      "run_dir": "sim/20261121T142042Z_sim_S4_01",
+      "passed": false,
+      "checks": {
+        "SF-1_person_reported": false
+      },
+      "evidence": {},
+      "error": ""
+    },
+    {
+      "run_dir": "sim/20261121T142146Z_sim_S4_02",
+      "passed": false,
+      "checks": {
+        "SF-1_person_reported": false
+      },
+      "evidence": {},
+      "error": ""
+    },
+    {
+      "run_dir": "sim/20261121T142250Z_sim_S4_03",
+      "passed": false,
+      "checks": {
+        "SF-1_person_reported": false
+      },
+      "evidence": {},
+      "error": ""
+    }
+  ]
+}

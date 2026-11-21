@@ -442,7 +442,8 @@ class LiveSystem:
 
     def set_battery_mv(self, mv: int) -> None:
         self._ros(SET_BATTERY.format(mv=mv), "battery",
-                  lambda: fast_ros().set_param("/sim_pico", "battery_mv", int(mv)))
+                  lambda: fast_ros().set_param("/sim_pico", "battery_mv", int(mv))
+                  and fast_ros().wait_battery(int(mv)))
 
     def true_pose(self) -> tuple:
         gt = rf.read_gt_pose(self.run_dir)
@@ -547,6 +548,21 @@ class _FastRos:
         if not fut.done():
             raise RuntimeError(f"service {name} did not answer in {timeout_s:.0f} s")
         return fut.result()
+
+    def wait_battery(self, mv: int, timeout_s: float = 5.0) -> bool:
+        """Until /pico/drive/status reports mv: the sim publishes it on change or once a second,
+        and in live S7 the job started on the last 12 V status (W7, 2026-11-21)."""
+        from std_msgs.msg import Int32MultiArray
+        seen = threading.Event()
+        sub = self.node.create_subscription(
+            Int32MultiArray, "/pico/drive/status",
+            lambda m: seen.set() if len(m.data) > 1 and int(m.data[1]) == mv else None, 10)
+        ok = seen.wait(timeout_s)
+        self.node.destroy_subscription(sub)
+        if not ok:
+            raise RuntimeError(f"/pico/drive/status did not report {mv} mV in {timeout_s:.0f} s")
+        time.sleep(0.5)          # the agent's subscriber sees the same message
+        return True
 
     def set_param(self, node_name: str, name: str, value) -> bool:
         from rcl_interfaces.msg import Parameter, ParameterType, ParameterValue

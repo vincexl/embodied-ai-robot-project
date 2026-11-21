@@ -1,0 +1,32 @@
+{
+  "run_id": "20261121T142829Z_sim_S5_03",
+  "mode": "sim",
+  "label": "S5_03",
+  "status": "completed",
+  "started": "2026-11-21T14:28:29.190972+00:00",
+  "ended": "2026-11-21T14:30:42.915942+00:00",
+  "git_commit": "",
+  "plan": "paper_test",
+  "plan_sha256": "de63f7dd7c42dfb2459f9b2dd5709c26e6772344396f1daa9b76c74e2ef9a499",
+  "scrap_reason": "",
+  "notes": "",
+  "mission_file_sha256": "5eaa436f4055d64fabc23b0b1526e1228c4336ed70afb4ded0593f7339a0549d",
+  "scenario": "S5",
+  "adapter": "live",
+  "requirements": [
+    "LC-3",
+    "LC-4"
+  ],
+  "passed": true,
+  "checks": {
+    "LC-4_gap_reported": true,
+    "LC-4_stopped_in_1.3s": true,
+    "LC-4_pen_up_in_1.3s": true,
+    "LC-4_no_other_gaps": true,
+    "LC-4_line_finished_after": true,
+    "LC-3_false_update_rejected": true,
+    "LC-3_rejection_logged": true,
+    "LC-3_estimate_within_5cm": true,
+    "L2_finished": true
+  }
+}

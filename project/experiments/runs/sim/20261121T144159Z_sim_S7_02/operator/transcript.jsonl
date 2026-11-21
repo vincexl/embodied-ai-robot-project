@@ -1,0 +1,4 @@
+{"t": 1795272138.2333043, "from": "agent", "kind": "approval", "line_id": "L2", "text": "Operator> Draw L2 (0.58 m, from (0.72, 0.80) to (1.30, 0.80))? [y/n/skip/abort] "}
+{"t": 1795272138.2333043, "from": "operator", "text": "no"}
+{"t": 1795272206.2467232, "from": "agent", "kind": "approval", "line_id": "L1", "text": "Operator> Draw L1 (0.58 m, from (0.72, 0.45) to (1.30, 0.45))? [y/n/skip/abort] "}
+{"t": 1795272206.2467232, "from": "operator", "text": "yes"}
