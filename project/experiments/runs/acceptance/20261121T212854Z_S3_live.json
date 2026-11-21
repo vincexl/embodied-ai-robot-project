@@ -1,0 +1,140 @@
+{
+  "scenario": "S3",
+  "title": "Box inserted between jobs on a planned line",
+  "requirements": [
+    "SM-7",
+    "PL-6",
+    "SF-1",
+    "SF-2",
+    "SF-4"
+  ],
+  "pass_rule": "3 of 3 runs pass",
+  "runs": 3,
+  "runs_passed": 3,
+  "passed": true,
+  "adapter": "live",
+  "git_commit": "3648ebb4d490f96ee57a8147fe2b34aa7fb22559",
+  "written": "2026-11-21T21:28:54.935420+00:00",
+  "details": [
+    {
+      "run_dir": "sim/20261121T212319Z_sim_S3_01",
+      "passed": true,
+      "checks": {
+        "SF-1_object_reported": true,
+        "SF-1_position_10cm": true,
+        "SF-2_stopped": true,
+        "SF-2_pen_up": true,
+        "SF-2_asked_before_moving": true,
+        "SF-2_no_motion_before_answer": true,
+        "PL-6_replan_before_next_ask": true,
+        "SM-7_not_in_map": true,
+        "SF-4_clearance_20cm_at_stop": true,
+        "AC-4_no_contact": true
+      },
+      "evidence": {
+        "box": [
+          0.7885784350339738,
+          0.8
+        ],
+        "parked": [
+          1.13493,
+          0.44957
+        ],
+        "parked_clearance_m": 0.26270740957937244,
+        "reported_face_error_m": 0.0034215649660261638,
+        "reported": {
+          "id": "U1",
+          "x": 0.892,
+          "y": 0.786,
+          "size_m": 0.201,
+          "moving": false,
+          "distance_m": 0.508
+        },
+        "clearance_at_stop_m": 0.5942510730353949,
+        "clearance_whole_run_m": 0.2626922505986876,
+        "decision": "plan_around"
+      },
+      "error": ""
+    },
+    {
+      "run_dir": "sim/20261121T212511Z_sim_S3_02",
+      "passed": true,
+      "checks": {
+        "SF-1_object_reported": true,
+        "SF-1_position_10cm": true,
+        "SF-2_stopped": true,
+        "SF-2_pen_up": true,
+        "SF-2_asked_before_moving": true,
+        "SF-2_no_motion_before_answer": true,
+        "PL-6_replan_before_next_ask": true,
+        "SM-7_not_in_map": true,
+        "SF-4_clearance_20cm_at_stop": true,
+        "AC-4_no_contact": true
+      },
+      "evidence": {
+        "box": [
+          0.7347717508279915,
+          0.8
+        ],
+        "parked": [
+          1.1347,
+          0.44952
+        ],
+        "parked_clearance_m": 0.30176953173888044,
+        "reported_face_error_m": 0.0022282491720084507,
+        "reported": {
+          "id": "U1",
+          "x": 0.837,
+          "y": 0.779,
+          "size_m": 0.2,
+          "moving": false,
+          "distance_m": 0.561
+        },
+        "clearance_at_stop_m": 0.6480929341476334,
+        "clearance_whole_run_m": 0.3017482866921154,
+        "decision": "plan_around"
+      },
+      "error": ""
+    },
+    {
+      "run_dir": "sim/20261121T212703Z_sim_S3_03",
+      "passed": true,
+      "checks": {
+        "SF-1_object_reported": true,
+        "SF-1_position_10cm": true,
+        "SF-2_stopped": true,
+        "SF-2_pen_up": true,
+        "SF-2_asked_before_moving": true,
+        "SF-2_no_motion_before_answer": true,
+        "PL-6_replan_before_next_ask": true,
+        "SM-7_not_in_map": true,
+        "SF-4_clearance_20cm_at_stop": true,
+        "AC-4_no_contact": true
+      },
+      "evidence": {
+        "box": [
+          0.7803512232992381,
+          0.8
+        ],
+        "parked": [
+          1.13514,
+          0.4495
+        ],
+        "parked_clearance_m": 0.2687236971237913,
+        "reported_face_error_m": 0.0016487767007618837,
+        "reported": {
+          "id": "U1",
+          "x": 0.882,
+          "y": 0.783,
+          "size_m": 0.194,
+          "moving": false,
+          "distance_m": 0.516
+        },
+        "clearance_at_stop_m": 0.6024227507703042,
+        "clearance_whole_run_m": 0.268688998876053,
+        "decision": "plan_around"
+      },
+      "error": ""
+    }
+  ]
+}

@@ -220,7 +220,7 @@
   </joint>
 
   <!-- ===== Pen carriage (the CAD's Slider mate: Slider Block, Marker Holder, Sharpie,
-       Ks0009). Its frame is at the Sharpie tip. pen_lift_joint = how far the carriage is
+       Ks0009 photo interrupter). Its frame is at the Sharpie tip. pen_lift_joint = how far the carriage is
        below the top edge (pen up): 0 = up, travel = down with the tip on the floor. The
        simulated Pico drives it from its pen position (steps / 6.67 per mm) through Gazebo's
        JointPositionController, so the pen is seen moving and the sensors see it where it is.

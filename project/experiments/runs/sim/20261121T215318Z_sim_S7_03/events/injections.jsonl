@@ -1,0 +1,1 @@
+{"kind": "battery", "t": 1795298077.2301884, "t_called": 1795298076.527909, "cmd": "ros2 param set /sim_pico battery_mv 10800", "rc": 0, "out": "True"}

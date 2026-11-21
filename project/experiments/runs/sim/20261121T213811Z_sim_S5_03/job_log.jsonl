@@ -1,0 +1,133 @@
+{"ts": "2026-11-21T21:38:29.903125+00:00", "kind": "plan", "plan_sha256": "f98dd7bb8a56dc7e60a1ef55e90220347e2b91ec64daf8316f0e67342047e485", "mission_sha256": "de63f7dd7c42dfb2459f9b2dd5709c26e6772344396f1daa9b76c74e2ef9a499", "order": ["L1"], "unplannable": [], "extra_obstacles": []}
+{"ts": "2026-11-21T21:38:29.915067+00:00", "kind": "state", "line_id": "L1", "outcome": "Planned", "progress_m": 0.0, "note": "", "plan_sha256": "f98dd7bb8a56dc7e60a1ef55e90220347e2b91ec64daf8316f0e67342047e485"}
+{"ts": "2026-11-21T21:38:29.978723+00:00", "kind": "answer", "line_id": "L1", "prompt": "Draw L1 (0.58 m, from (0.72, 0.45) to (1.30, 0.45))? [y/n/skip/abort]", "answer": "y", "plan_sha256": "f98dd7bb8a56dc7e60a1ef55e90220347e2b91ec64daf8316f0e67342047e485"}
+{"ts": "2026-11-21T21:38:29.986062+00:00", "kind": "state", "line_id": "L1", "outcome": "Approved", "progress_m": 0.0, "note": "operator answered y", "plan_sha256": "f98dd7bb8a56dc7e60a1ef55e90220347e2b91ec64daf8316f0e67342047e485"}
+{"ts": "2026-11-21T21:38:30.034711+00:00", "kind": "state", "line_id": "L1", "outcome": "Running", "progress_m": 0.0, "note": "", "plan_sha256": "f98dd7bb8a56dc7e60a1ef55e90220347e2b91ec64daf8316f0e67342047e485"}
+{"ts": "2026-11-21T21:38:44.646648+00:00", "kind": "progress", "line_id": "L1", "drawn_intervals": [[0.0, 0.0061]]}
+{"ts": "2026-11-21T21:38:44.904241+00:00", "kind": "progress", "line_id": "L1", "drawn_intervals": [[0.0, 0.0178]]}
+{"ts": "2026-11-21T21:38:45.162051+00:00", "kind": "progress", "line_id": "L1", "drawn_intervals": [[0.0, 0.0311]]}
+{"ts": "2026-11-21T21:38:45.429872+00:00", "kind": "progress", "line_id": "L1", "drawn_intervals": [[0.0, 0.0433]]}
+{"ts": "2026-11-21T21:38:45.685515+00:00", "kind": "progress", "line_id": "L1", "drawn_intervals": [[0.0, 0.0505]]}
+{"ts": "2026-11-21T21:38:45.946121+00:00", "kind": "progress", "line_id": "L1", "drawn_intervals": [[0.0, 0.0643]]}
+{"ts": "2026-11-21T21:38:46.201727+00:00", "kind": "progress", "line_id": "L1", "drawn_intervals": [[0.0, 0.0793]]}
+{"ts": "2026-11-21T21:38:46.458508+00:00", "kind": "progress", "line_id": "L1", "drawn_intervals": [[0.0, 0.0916]]}
+{"ts": "2026-11-21T21:38:46.723967+00:00", "kind": "progress", "line_id": "L1", "drawn_intervals": [[0.0, 0.0986]]}
+{"ts": "2026-11-21T21:38:46.982112+00:00", "kind": "progress", "line_id": "L1", "drawn_intervals": [[0.0, 0.1106]]}
+{"ts": "2026-11-21T21:38:47.249332+00:00", "kind": "progress", "line_id": "L1", "drawn_intervals": [[0.0, 0.1237]]}
+{"ts": "2026-11-21T21:38:47.509494+00:00", "kind": "progress", "line_id": "L1", "drawn_intervals": [[0.0, 0.1367]]}
+{"ts": "2026-11-21T21:38:47.775582+00:00", "kind": "progress", "line_id": "L1", "drawn_intervals": [[0.0, 0.1456]]}
+{"ts": "2026-11-21T21:38:48.033681+00:00", "kind": "progress", "line_id": "L1", "drawn_intervals": [[0.0, 0.1585]]}
+{"ts": "2026-11-21T21:38:48.290830+00:00", "kind": "progress", "line_id": "L1", "drawn_intervals": [[0.0, 0.1707]]}
+{"ts": "2026-11-21T21:38:48.548833+00:00", "kind": "progress", "line_id": "L1", "drawn_intervals": [[0.0, 0.1836]]}
+{"ts": "2026-11-21T21:38:48.819553+00:00", "kind": "progress", "line_id": "L1", "drawn_intervals": [[0.0, 0.1956]]}
+{"ts": "2026-11-21T21:38:49.087079+00:00", "kind": "progress", "line_id": "L1", "drawn_intervals": [[0.0, 0.2045]]}
+{"ts": "2026-11-21T21:38:49.346316+00:00", "kind": "progress", "line_id": "L1", "drawn_intervals": [[0.0, 0.2173]]}
+{"ts": "2026-11-21T21:38:49.602951+00:00", "kind": "progress", "line_id": "L1", "drawn_intervals": [[0.0, 0.2301]]}
+{"ts": "2026-11-21T21:38:49.870770+00:00", "kind": "progress", "line_id": "L1", "drawn_intervals": [[0.0, 0.2421]]}
+{"ts": "2026-11-21T21:38:50.130279+00:00", "kind": "progress", "line_id": "L1", "drawn_intervals": [[0.0, 0.2509]]}
+{"ts": "2026-11-21T21:38:50.387885+00:00", "kind": "progress", "line_id": "L1", "drawn_intervals": [[0.0, 0.2639]]}
+{"ts": "2026-11-21T21:38:50.645348+00:00", "kind": "progress", "line_id": "L1", "drawn_intervals": [[0.0, 0.277]]}
+{"ts": "2026-11-21T21:38:50.902945+00:00", "kind": "progress", "line_id": "L1", "drawn_intervals": [[0.0, 0.2893]]}
+{"ts": "2026-11-21T21:38:51.173066+00:00", "kind": "progress", "line_id": "L1", "drawn_intervals": [[0.0, 0.2953]]}
+{"ts": "2026-11-21T21:38:51.430227+00:00", "kind": "progress", "line_id": "L1", "drawn_intervals": [[0.0, 0.3083]]}
+{"ts": "2026-11-21T21:38:51.689289+00:00", "kind": "progress", "line_id": "L1", "drawn_intervals": [[0.0, 0.3211]]}
+{"ts": "2026-11-21T21:38:51.949100+00:00", "kind": "progress", "line_id": "L1", "drawn_intervals": [[0.0, 0.336]]}
+{"ts": "2026-11-21T21:38:52.208687+00:00", "kind": "progress", "line_id": "L1", "drawn_intervals": [[0.0, 0.346]]}
+{"ts": "2026-11-21T21:38:52.465806+00:00", "kind": "progress", "line_id": "L1", "drawn_intervals": [[0.0, 0.355]]}
+{"ts": "2026-11-21T21:38:52.726910+00:00", "kind": "state", "line_id": "L1", "outcome": "Aborted", "progress_m": 0.365, "note": "safety stop: /safety/stop is true (no lidar scans)", "plan_sha256": "f98dd7bb8a56dc7e60a1ef55e90220347e2b91ec64daf8316f0e67342047e485", "accuracy": {"camera": {"frames": 76, "present_fraction": 0.684, "mean_abs_offset_mm": 0.31, "max_abs_offset_mm": 0.75, "mean_angle_deg": -0.25}, "line_check_summary": {"source": "downward_camera", "line_id": "L1", "start_stamp": 28.034, "end_stamp": 35.68, "travel_m": 0.3695, "frames": 76, "frames_present": 52, "present_fraction": 0.684, "max_missing_m": 0.0052, "missing_alarm": false, "offset_mm_mean": 0.19, "offset_mm_median": 0.12, "offset_mm_std": 0.34, "offset_mm_max_abs": 0.75, "angle_deg_mean": -0.246, "straightness_mm": 0.64, "straightness_rms_mm": 0.33, "measured_length_m": 0.2544}}, "drawn_intervals": [[0.0, 0.365]], "abort_code": "safety_stop"}
+{"ts": "2026-11-21T21:38:55.811891+00:00", "kind": "answer", "line_id": "L1", "prompt": "line stopped: retry/skip/abort", "answer": "wait", "plan_sha256": "f98dd7bb8a56dc7e60a1ef55e90220347e2b91ec64daf8316f0e67342047e485"}
+{"ts": "2026-11-21T21:38:55.847056+00:00", "kind": "plan", "plan_sha256": "015bfe757a7ba80762fd208a2fbdf46711c214e24ddb800269a4c1a1e88f83ab", "mission_sha256": "de63f7dd7c42dfb2459f9b2dd5709c26e6772344396f1daa9b76c74e2ef9a499", "order": ["L1"], "unplannable": [], "extra_obstacles": []}
+{"ts": "2026-11-21T21:38:55.858488+00:00", "kind": "state", "line_id": "L1", "outcome": "Planned", "progress_m": 0.365, "note": "", "plan_sha256": "015bfe757a7ba80762fd208a2fbdf46711c214e24ddb800269a4c1a1e88f83ab"}
+{"ts": "2026-11-21T21:38:55.926432+00:00", "kind": "answer", "line_id": "L1", "prompt": "Resume L1 from 0.36 m (0.22 m left, to (1.30, 0.45))? [y/n/skip/abort]", "answer": "y", "plan_sha256": "015bfe757a7ba80762fd208a2fbdf46711c214e24ddb800269a4c1a1e88f83ab"}
+{"ts": "2026-11-21T21:38:55.936028+00:00", "kind": "state", "line_id": "L1", "outcome": "Approved", "progress_m": 0.365, "note": "operator answered y", "plan_sha256": "015bfe757a7ba80762fd208a2fbdf46711c214e24ddb800269a4c1a1e88f83ab"}
+{"ts": "2026-11-21T21:38:55.979007+00:00", "kind": "state", "line_id": "L1", "outcome": "Running", "progress_m": 0.365, "note": "", "plan_sha256": "015bfe757a7ba80762fd208a2fbdf46711c214e24ddb800269a4c1a1e88f83ab"}
+{"ts": "2026-11-21T21:38:56.034228+00:00", "kind": "progress", "line_id": "L1", "drawn_intervals": [[0.0, 0.365]]}
+{"ts": "2026-11-21T21:39:17.888768+00:00", "kind": "progress", "line_id": "L1", "drawn_intervals": [[0.0, 0.365], [0.362, 0.368]]}
+{"ts": "2026-11-21T21:39:18.145916+00:00", "kind": "progress", "line_id": "L1", "drawn_intervals": [[0.0, 0.365], [0.362, 0.38]]}
+{"ts": "2026-11-21T21:39:18.404025+00:00", "kind": "progress", "line_id": "L1", "drawn_intervals": [[0.0, 0.365], [0.362, 0.392]]}
+{"ts": "2026-11-21T21:39:18.671120+00:00", "kind": "progress", "line_id": "L1", "drawn_intervals": [[0.0, 0.365], [0.362, 0.4002]]}
+{"ts": "2026-11-21T21:39:18.931397+00:00", "kind": "progress", "line_id": "L1", "drawn_intervals": [[0.0, 0.365], [0.362, 0.4124]]}
+{"ts": "2026-11-21T21:39:19.188501+00:00", "kind": "progress", "line_id": "L1", "drawn_intervals": [[0.0, 0.365], [0.362, 0.4253]]}
+{"ts": "2026-11-21T21:39:19.447475+00:00", "kind": "progress", "line_id": "L1", "drawn_intervals": [[0.0, 0.365], [0.362, 0.4403]]}
+{"ts": "2026-11-21T21:39:19.714829+00:00", "kind": "progress", "line_id": "L1", "drawn_intervals": [[0.0, 0.365], [0.362, 0.4475]]}
+{"ts": "2026-11-21T21:39:19.971600+00:00", "kind": "progress", "line_id": "L1", "drawn_intervals": [[0.0, 0.365], [0.362, 0.4607]]}
+{"ts": "2026-11-21T21:39:20.236532+00:00", "kind": "progress", "line_id": "L1", "drawn_intervals": [[0.0, 0.365], [0.362, 0.4728]]}
+{"ts": "2026-11-21T21:39:20.493838+00:00", "kind": "progress", "line_id": "L1", "drawn_intervals": [[0.0, 0.365], [0.362, 0.486]]}
+{"ts": "2026-11-21T21:39:20.761264+00:00", "kind": "progress", "line_id": "L1", "drawn_intervals": [[0.0, 0.365], [0.362, 0.4951]]}
+{"ts": "2026-11-21T21:39:21.019742+00:00", "kind": "progress", "line_id": "L1", "drawn_intervals": [[0.0, 0.365], [0.362, 0.5069]]}
+{"ts": "2026-11-21T21:39:21.279460+00:00", "kind": "progress", "line_id": "L1", "drawn_intervals": [[0.0, 0.365], [0.362, 0.5201]]}
+{"ts": "2026-11-21T21:39:21.536470+00:00", "kind": "progress", "line_id": "L1", "drawn_intervals": [[0.0, 0.365], [0.362, 0.532]]}
+{"ts": "2026-11-21T21:39:21.802508+00:00", "kind": "progress", "line_id": "L1", "drawn_intervals": [[0.0, 0.365], [0.362, 0.5428]]}
+{"ts": "2026-11-21T21:39:22.061654+00:00", "kind": "progress", "line_id": "L1", "drawn_intervals": [[0.0, 0.365], [0.362, 0.5514]]}
+{"ts": "2026-11-21T21:39:22.317099+00:00", "kind": "progress", "line_id": "L1", "drawn_intervals": [[0.0, 0.365], [0.362, 0.5616]]}
+{"ts": "2026-11-21T21:39:22.573014+00:00", "kind": "progress", "line_id": "L1", "drawn_intervals": [[0.0, 0.365], [0.362, 0.5669]]}
+{"ts": "2026-11-21T21:39:22.838924+00:00", "kind": "progress", "line_id": "L1", "drawn_intervals": [[0.0, 0.365], [0.362, 0.5711]]}
+{"ts": "2026-11-21T21:39:23.095166+00:00", "kind": "progress", "line_id": "L1", "drawn_intervals": [[0.0, 0.365], [0.362, 0.5726]]}
+{"ts": "2026-11-21T21:39:23.351784+00:00", "kind": "progress", "line_id": "L1", "drawn_intervals": [[0.0, 0.365], [0.362, 0.5749]]}
+{"ts": "2026-11-21T21:39:23.622578+00:00", "kind": "progress", "line_id": "L1", "drawn_intervals": [[0.0, 0.365], [0.362, 0.577]]}
+{"ts": "2026-11-21T21:39:23.879802+00:00", "kind": "progress", "line_id": "L1", "drawn_intervals": [[0.0, 0.365], [0.362, 0.5786]]}
+{"ts": "2026-11-21T21:39:24.145817+00:00", "kind": "progress", "line_id": "L1", "drawn_intervals": [[0.0, 0.365], [0.362, 0.5794]]}
+{"ts": "2026-11-21T21:39:24.763409+00:00", "kind": "state", "line_id": "L1", "outcome": "Done", "progress_m": 0.58, "note": "", "plan_sha256": "015bfe757a7ba80762fd208a2fbdf46711c214e24ddb800269a4c1a1e88f83ab", "accuracy": {"executor": {"end_error_m": 0.0006, "lateral_rms_mm": 0.31, "lateral_max_mm": 0.93}, "camera": {"frames": 61, "present_fraction": 1.0, "mean_abs_offset_mm": 0.46, "max_abs_offset_mm": 1.1, "mean_angle_deg": -0.06}, "line_check_summary": {"source": "downward_camera", "line_id": "L1", "start_stamp": 60.302, "end_stamp": 66.34, "travel_m": 0.2185, "frames": 61, "frames_present": 61, "present_fraction": 1.0, "max_missing_m": 0.0052, "missing_alarm": false, "offset_mm_mean": -0.32, "offset_mm_median": -0.18, "offset_mm_std": 0.49, "offset_mm_max_abs": 1.1, "angle_deg_mean": -0.058, "straightness_mm": 0.88, "straightness_rms_mm": 0.32, "measured_length_m": 0.218}}, "sensor_reading": "{\"executor\": {\"end_error_m\": 0.0006, \"lateral_rms_mm\": 0.31, \"lateral_max_mm\": 0.93}, \"camera\": {\"frames\": 61, \"present_fraction\": 1.0, \"mean_abs_offset_mm\": 0.46, \"max_abs_offset_mm\": 1.1, \"mean_angle_deg\": -0.06}, \"line_check_summary\": {\"source\": \"downward_camera\", \"line_id\": \"L1\", \"start_stamp\": 60.302, \"end_stamp\": 66.34, \"travel_m\": 0.2185, \"frames\": 61, \"frames_present\": 61, \"present_fraction\": 1.0, \"max_missing_m\": 0.0052, \"missing_alarm\": false, \"offset_mm_mean\": -0.32, \"offset_mm_median\": -0.18, \"offset_mm_std\": 0.49, \"offset_mm_max_abs\": 1.1, \"angle_deg_mean\": -0.058, \"straightness_mm\": 0.88, \"straightness_rms_mm\": 0.32, \"measured_length_m\": 0.218}}"}
+{"ts": "2026-11-21T21:39:24.909649+00:00", "kind": "plan", "plan_sha256": "5ff75b786e883b692e695cf49bc61407303a425d89a7d4c5e2dd0df3ddc457b1", "mission_sha256": "de63f7dd7c42dfb2459f9b2dd5709c26e6772344396f1daa9b76c74e2ef9a499", "order": ["L2"], "unplannable": [], "extra_obstacles": []}
+{"ts": "2026-11-21T21:39:24.920823+00:00", "kind": "state", "line_id": "L2", "outcome": "Planned", "progress_m": 0.0, "note": "", "plan_sha256": "5ff75b786e883b692e695cf49bc61407303a425d89a7d4c5e2dd0df3ddc457b1"}
+{"ts": "2026-11-21T21:39:24.989391+00:00", "kind": "answer", "line_id": "L2", "prompt": "Draw L2 (0.58 m, from (0.72, 0.80) to (1.30, 0.80))? [y/n/skip/abort]", "answer": "y", "plan_sha256": "5ff75b786e883b692e695cf49bc61407303a425d89a7d4c5e2dd0df3ddc457b1"}
+{"ts": "2026-11-21T21:39:24.994958+00:00", "kind": "state", "line_id": "L2", "outcome": "Approved", "progress_m": 0.0, "note": "operator answered y", "plan_sha256": "5ff75b786e883b692e695cf49bc61407303a425d89a7d4c5e2dd0df3ddc457b1"}
+{"ts": "2026-11-21T21:39:25.015785+00:00", "kind": "state", "line_id": "L2", "outcome": "Running", "progress_m": 0.0, "note": "", "plan_sha256": "5ff75b786e883b692e695cf49bc61407303a425d89a7d4c5e2dd0df3ddc457b1"}
+{"ts": "2026-11-21T21:39:44.627468+00:00", "kind": "progress", "line_id": "L2", "drawn_intervals": [[0.5734, 0.58]]}
+{"ts": "2026-11-21T21:39:44.882868+00:00", "kind": "progress", "line_id": "L2", "drawn_intervals": [[0.5588, 0.58]]}
+{"ts": "2026-11-21T21:39:45.139729+00:00", "kind": "progress", "line_id": "L2", "drawn_intervals": [[0.5466, 0.58]]}
+{"ts": "2026-11-21T21:39:45.397061+00:00", "kind": "progress", "line_id": "L2", "drawn_intervals": [[0.5394, 0.58]]}
+{"ts": "2026-11-21T21:39:45.656401+00:00", "kind": "progress", "line_id": "L2", "drawn_intervals": [[0.5263, 0.58]]}
+{"ts": "2026-11-21T21:39:45.925972+00:00", "kind": "progress", "line_id": "L2", "drawn_intervals": [[0.5143, 0.58]]}
+{"ts": "2026-11-21T21:39:46.193920+00:00", "kind": "progress", "line_id": "L2", "drawn_intervals": [[0.4991, 0.58]]}
+{"ts": "2026-11-21T21:39:46.452503+00:00", "kind": "progress", "line_id": "L2", "drawn_intervals": [[0.4917, 0.58]]}
+{"ts": "2026-11-21T21:39:46.707909+00:00", "kind": "progress", "line_id": "L2", "drawn_intervals": [[0.4788, 0.58]]}
+{"ts": "2026-11-21T21:39:46.976126+00:00", "kind": "progress", "line_id": "L2", "drawn_intervals": [[0.4668, 0.58]]}
+{"ts": "2026-11-21T21:39:47.233016+00:00", "kind": "progress", "line_id": "L2", "drawn_intervals": [[0.4541, 0.58]]}
+{"ts": "2026-11-21T21:39:47.499252+00:00", "kind": "progress", "line_id": "L2", "drawn_intervals": [[0.4448, 0.58]]}
+{"ts": "2026-11-21T21:39:47.761374+00:00", "kind": "progress", "line_id": "L2", "drawn_intervals": [[0.4315, 0.58]]}
+{"ts": "2026-11-21T21:39:48.018385+00:00", "kind": "progress", "line_id": "L2", "drawn_intervals": [[0.4197, 0.58]]}
+{"ts": "2026-11-21T21:39:48.275208+00:00", "kind": "progress", "line_id": "L2", "drawn_intervals": [[0.407, 0.58]]}
+{"ts": "2026-11-21T21:39:48.532373+00:00", "kind": "progress", "line_id": "L2", "drawn_intervals": [[0.3951, 0.58]]}
+{"ts": "2026-11-21T21:39:48.788610+00:00", "kind": "progress", "line_id": "L2", "drawn_intervals": [[0.3881, 0.58]]}
+{"ts": "2026-11-21T21:39:49.045750+00:00", "kind": "progress", "line_id": "L2", "drawn_intervals": [[0.375, 0.58]]}
+{"ts": "2026-11-21T21:39:49.303137+00:00", "kind": "progress", "line_id": "L2", "drawn_intervals": [[0.3628, 0.58]]}
+{"ts": "2026-11-21T21:39:49.563691+00:00", "kind": "progress", "line_id": "L2", "drawn_intervals": [[0.3498, 0.58]]}
+{"ts": "2026-11-21T21:39:49.829980+00:00", "kind": "progress", "line_id": "L2", "drawn_intervals": [[0.3409, 0.58]]}
+{"ts": "2026-11-21T21:39:50.094708+00:00", "kind": "progress", "line_id": "L2", "drawn_intervals": [[0.3277, 0.58]]}
+{"ts": "2026-11-21T21:39:50.352524+00:00", "kind": "progress", "line_id": "L2", "drawn_intervals": [[0.3148, 0.58]]}
+{"ts": "2026-11-21T21:39:50.609541+00:00", "kind": "progress", "line_id": "L2", "drawn_intervals": [[0.3031, 0.58]]}
+{"ts": "2026-11-21T21:39:50.866572+00:00", "kind": "progress", "line_id": "L2", "drawn_intervals": [[0.2961, 0.58]]}
+{"ts": "2026-11-21T21:39:51.132561+00:00", "kind": "progress", "line_id": "L2", "drawn_intervals": [[0.281, 0.58]]}
+{"ts": "2026-11-21T21:39:51.393471+00:00", "kind": "progress", "line_id": "L2", "drawn_intervals": [[0.268, 0.58]]}
+{"ts": "2026-11-21T21:39:51.662618+00:00", "kind": "progress", "line_id": "L2", "drawn_intervals": [[0.256, 0.58]]}
+{"ts": "2026-11-21T21:39:51.870509+00:00", "kind": "update_rejected", "line_id": "L2", "t": 93.18, "dx": 0.5, "dy": 0.0, "dyaw_deg": 0.0, "reason": "gated: 50.0 cm / 0.0 deg from the prediction (limit 15 cm / 10 deg)"}
+{"ts": "2026-11-21T21:39:51.924330+00:00", "kind": "progress", "line_id": "L2", "drawn_intervals": [[0.2449, 0.58]]}
+{"ts": "2026-11-21T21:39:52.180521+00:00", "kind": "progress", "line_id": "L2", "drawn_intervals": [[0.2359, 0.58]]}
+{"ts": "2026-11-21T21:39:52.439921+00:00", "kind": "progress", "line_id": "L2", "drawn_intervals": [[0.2208, 0.58]]}
+{"ts": "2026-11-21T21:39:52.696666+00:00", "kind": "progress", "line_id": "L2", "drawn_intervals": [[0.2088, 0.58]]}
+{"ts": "2026-11-21T21:39:52.954243+00:00", "kind": "progress", "line_id": "L2", "drawn_intervals": [[0.1959, 0.58]]}
+{"ts": "2026-11-21T21:39:53.209956+00:00", "kind": "progress", "line_id": "L2", "drawn_intervals": [[0.1899, 0.58]]}
+{"ts": "2026-11-21T21:39:53.468273+00:00", "kind": "progress", "line_id": "L2", "drawn_intervals": [[0.1771, 0.58]]}
+{"ts": "2026-11-21T21:39:53.726337+00:00", "kind": "progress", "line_id": "L2", "drawn_intervals": [[0.165, 0.58]]}
+{"ts": "2026-11-21T21:39:53.983301+00:00", "kind": "progress", "line_id": "L2", "drawn_intervals": [[0.1519, 0.58]]}
+{"ts": "2026-11-21T21:39:54.243606+00:00", "kind": "progress", "line_id": "L2", "drawn_intervals": [[0.144, 0.58]]}
+{"ts": "2026-11-21T21:39:54.506896+00:00", "kind": "progress", "line_id": "L2", "drawn_intervals": [[0.1298, 0.58]]}
+{"ts": "2026-11-21T21:39:54.765628+00:00", "kind": "progress", "line_id": "L2", "drawn_intervals": [[0.1179, 0.58]]}
+{"ts": "2026-11-21T21:39:55.025774+00:00", "kind": "progress", "line_id": "L2", "drawn_intervals": [[0.105, 0.58]]}
+{"ts": "2026-11-21T21:39:55.282071+00:00", "kind": "progress", "line_id": "L2", "drawn_intervals": [[0.095, 0.58]]}
+{"ts": "2026-11-21T21:39:55.547645+00:00", "kind": "progress", "line_id": "L2", "drawn_intervals": [[0.0858, 0.58]]}
+{"ts": "2026-11-21T21:39:55.814456+00:00", "kind": "progress", "line_id": "L2", "drawn_intervals": [[0.0708, 0.58]]}
+{"ts": "2026-11-21T21:39:56.073113+00:00", "kind": "progress", "line_id": "L2", "drawn_intervals": [[0.0577, 0.58]]}
+{"ts": "2026-11-21T21:39:56.330852+00:00", "kind": "progress", "line_id": "L2", "drawn_intervals": [[0.0458, 0.58]]}
+{"ts": "2026-11-21T21:39:56.597202+00:00", "kind": "progress", "line_id": "L2", "drawn_intervals": [[0.0388, 0.58]]}
+{"ts": "2026-11-21T21:39:56.855133+00:00", "kind": "progress", "line_id": "L2", "drawn_intervals": [[0.0278, 0.58]]}
+{"ts": "2026-11-21T21:39:57.123340+00:00", "kind": "progress", "line_id": "L2", "drawn_intervals": [[0.0178, 0.58]]}
+{"ts": "2026-11-21T21:39:57.380160+00:00", "kind": "progress", "line_id": "L2", "drawn_intervals": [[0.012, 0.58]]}
+{"ts": "2026-11-21T21:39:57.647210+00:00", "kind": "progress", "line_id": "L2", "drawn_intervals": [[0.0099, 0.58]]}
+{"ts": "2026-11-21T21:39:57.905397+00:00", "kind": "progress", "line_id": "L2", "drawn_intervals": [[0.007, 0.58]]}
+{"ts": "2026-11-21T21:39:58.160780+00:00", "kind": "progress", "line_id": "L2", "drawn_intervals": [[0.0048, 0.58]]}
+{"ts": "2026-11-21T21:39:58.428533+00:00", "kind": "progress", "line_id": "L2", "drawn_intervals": [[0.0026, 0.58]]}
+{"ts": "2026-11-21T21:39:58.688640+00:00", "kind": "progress", "line_id": "L2", "drawn_intervals": [[0.0012, 0.58]]}
+{"ts": "2026-11-21T21:39:58.946536+00:00", "kind": "progress", "line_id": "L2", "drawn_intervals": [[0.0, 0.58]]}
+{"ts": "2026-11-21T21:39:59.566189+00:00", "kind": "state", "line_id": "L2", "outcome": "Done", "progress_m": 0.58, "note": "", "plan_sha256": "5ff75b786e883b692e695cf49bc61407303a425d89a7d4c5e2dd0df3ddc457b1", "accuracy": {"executor": {"end_error_m": 0.0002, "lateral_rms_mm": 0.28, "lateral_max_mm": 0.74}, "camera": {"frames": 133, "present_fraction": 0.82, "mean_abs_offset_mm": 0.33, "max_abs_offset_mm": 0.82, "mean_angle_deg": 0.13}, "line_check_summary": {"source": "downward_camera", "line_id": "L2", "start_stamp": 86.228, "end_stamp": 99.54, "travel_m": 0.5812, "frames": 133, "frames_present": 109, "present_fraction": 0.82, "max_missing_m": 0.0062, "missing_alarm": false, "offset_mm_mean": 0.23, "offset_mm_median": 0.25, "offset_mm_std": 0.3, "offset_mm_max_abs": 0.82, "angle_deg_mean": 0.126, "straightness_mm": 0.56, "straightness_rms_mm": 0.27, "measured_length_m": 0.4698}}, "sensor_reading": "{\"executor\": {\"end_error_m\": 0.0002, \"lateral_rms_mm\": 0.28, \"lateral_max_mm\": 0.74}, \"camera\": {\"frames\": 133, \"present_fraction\": 0.82, \"mean_abs_offset_mm\": 0.33, \"max_abs_offset_mm\": 0.82, \"mean_angle_deg\": 0.13}, \"line_check_summary\": {\"source\": \"downward_camera\", \"line_id\": \"L2\", \"start_stamp\": 86.228, \"end_stamp\": 99.54, \"travel_m\": 0.5812, \"frames\": 133, \"frames_present\": 109, \"present_fraction\": 0.82, \"max_missing_m\": 0.0062, \"missing_alarm\": false, \"offset_mm_mean\": 0.23, \"offset_mm_median\": 0.25, \"offset_mm_std\": 0.3, \"offset_mm_max_abs\": 0.82, \"angle_deg_mean\": 0.126, \"straightness_mm\": 0.56, \"straightness_rms_mm\": 0.27, \"measured_length_m\": 0.4698}}"}

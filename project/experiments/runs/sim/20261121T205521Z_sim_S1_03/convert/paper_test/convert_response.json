@@ -1,0 +1,18 @@
+{
+  "ok": true,
+  "name": "s1_paper_test",
+  "sha256": "de63f7dd7c42dfb2459f9b2dd5709c26e6772344396f1daa9b76c74e2ef9a499",
+  "errors": [],
+  "warnings": [],
+  "files": [
+    "paper_test.dxf",
+    "mission.json",
+    "map.pgm",
+    "map.yaml",
+    "world.sdf",
+    "preview.png",
+    "reference_marks.json",
+    "report.json"
+  ],
+  "out_dir": "/plans/s1_paper_test"
+}

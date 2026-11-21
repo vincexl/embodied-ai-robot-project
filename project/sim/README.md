@@ -217,6 +217,32 @@ Check (2026-11-21, paper_test, robot at the dock, 30 scans and 5 frames per mode
 differ by 2.45 mm median (inside the 1 cm range noise), and the downward camera images
 are identical pixel for pixel. Screenshot: `project/docs/figures/sim_robot_cad_meshes.png`.
 
+## Moving pen (pen_lift_joint)
+
+The pen carriage is its own link, `pen_carriage`, on a prismatic joint `pen_lift_joint`
+(axis down, 0 = pen up at the top edge, 0.009 m = pen down with the tip on the floor;
+`pen_tip.travel` in `cad_offsets.yaml` = PEN_SPAN_STEPS 60 / 6.67 steps per mm). It carries
+what the CAD's Slider mate moves: Slider Block, Marker Holder, Sharpie, "Part 1 <1>" and the
+Ks0009 photo interrupter. `sim_pico_node.py` publishes the simulated stage position on
+`/sim/pen_lift_cmd` (std_msgs/Float64, metres) every 20 ms, the bridge passes it to a
+JointPositionController, and `/sim/joint_states` reports the joint back. So the pen is
+seen going down and up at the firmware's step rate (0.6 s for the full travel, also during
+homing and the 2 s watchdog lift), and every sensor sees it where it is. `pen_tip` stays the
+fixed drawing point on the floor, as on the car.
+
+Checked 2026-11-21 in headless Gazebo: pen down drives the joint 0 to 9.0 mm in 0.62 s and
+`/pico/drive/status` reports state 1, position 60; pen up returns it to 0.
+
+**The raised pen blocks the lidar straight ahead.** The Sharpie is 0.126 m long. Pen up,
+its top is 0.102 m above the axle, above the scan plane (0.094 m), 9 cm ahead of the
+lidar. With a wall 0.3 m ahead, 15 bins (7.5°) centred on straight ahead had no return
+with the pen up, and none were lost with the pen down (top 0.093 m, 1.2 mm under the
+plane). The real car does the same if its beam is really at 0.094 m (that height is from
+an earlier measurement, see the CAD table). On the car the return is closer than 0.12 m
+and is dropped like any return that near, so the bins read "no return", as here. Effect:
+during pen-up transits, the object detector can miss a narrow object right ahead, inside
+a cone about 8 cm wide at its 0.6 m look-ahead. Localization loses 15 of 720 bins.
+
 ## Building behind an antivirus
 
 The image installs Python packages with pip. On this PC an HTTPS-scanning antivirus breaks

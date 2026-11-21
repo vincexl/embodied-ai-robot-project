@@ -1,0 +1,17 @@
+{
+  "ok": true,
+  "name": "s1_factory_floor",
+  "sha256": "fefe8749d992377b64942cecac2c9cd68d114cffae1c377dc97c134d6d128e2e",
+  "errors": [],
+  "warnings": [],
+  "files": [
+    "factory_floor.dxf",
+    "mission.json",
+    "map.pgm",
+    "map.yaml",
+    "world.sdf",
+    "preview.png",
+    "report.json"
+  ],
+  "out_dir": "/plans/s1_factory_floor"
+}

@@ -19,7 +19,8 @@ pen carriage, which are in their own link frames:
     the Sharpie tip, so the URDF's prismatic joint places the tip exactly)
 
 The pen carriage is what the CAD's Slider mate (Stage Frame - Slider Block) moves: the
-Slider Block and everything fastened to it (Marker Holder, sharpie, "Part 1 <1>", Ks0009).
+Slider Block and everything fastened to it (Marker Holder, sharpie, "Part 1 <1>", and the Ks0009 photo interrupter,
+whose beam the fixed limiter "Part 2" breaks at the pen-up and pen-down switching points).
 
 The meshes are visuals only. Collisions stay the simple shapes of linemarker.urdf.xacro, so
 contacts, the footprint and the test results do not depend on them.

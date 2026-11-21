@@ -1,0 +1,12 @@
+{"t": 1795297428.662254, "from": "agent", "kind": "approval", "line_id": "L1", "text": "Operator> Draw L1 (0.58 m, from (0.72, 0.45) to (1.30, 0.45))? [y/n/skip/abort] "}
+{"t": 1795297428.662254, "from": "operator", "text": "yes"}
+{"t": 1795297458.5176404, "from": "agent", "kind": "approval", "line_id": "L4", "text": "Operator> Draw L4 (0.53 m, from (1.55, 0.55) to (1.55, 1.08))? [y/n/skip/abort] "}
+{"t": 1795297458.5176404, "from": "operator", "text": "yes"}
+{"t": 1795297490.4883606, "from": "agent", "kind": "approval", "line_id": "L2", "text": "Operator> Draw L2 (0.58 m, from (0.72, 0.80) to (1.30, 0.80))? [y/n/skip/abort] "}
+{"t": 1795297490.4883606, "from": "operator", "text": "yes"}
+{"t": 1795297524.7455704, "from": "agent", "kind": "startup", "line_id": "L2", "text": "Operator> L2 was Running when the agent last stopped (last recorded 0.42 m drawn). [r]esume it later / [d]one, it was finished / [s]kip it "}
+{"t": 1795297524.7455704, "from": "operator", "text": "yes"}
+{"t": 1795297525.073441, "from": "agent", "kind": "approval", "line_id": "L2", "text": "Operator> Resume L2 (0.12 m left of 0.58 m, from the (1.30, 0.80) end back toward (0.72, 0.80))? [y/n/skip/abort] "}
+{"t": 1795297525.073441, "from": "operator", "text": "yes"}
+{"t": 1795297551.9903586, "from": "agent", "kind": "approval", "line_id": "L3", "text": "Operator> Draw L3 (0.67 m, from (0.70, 1.10) to (1.35, 1.25))? [y/n/skip/abort] "}
+{"t": 1795297551.9903586, "from": "operator", "text": "yes"}

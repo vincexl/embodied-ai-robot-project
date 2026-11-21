@@ -1,0 +1,58 @@
+{
+  "written": "2026-11-21T21:54:53.294604+00:00",
+  "git_commit": "29c385f654c87fb1527df4c7796e971926c982c2",
+  "adapter": "live",
+  "faults": {},
+  "passed": false,
+  "scenarios": {
+    "S1": {
+      "passed": true,
+      "runs_passed": 3,
+      "runs": 3,
+      "rule": "3 of 3 runs pass",
+      "record": "20261121T205522Z_S1_live.json"
+    },
+    "S2": {
+      "passed": true,
+      "runs_passed": 10,
+      "runs": 10,
+      "rule": "9 of 10 runs pass",
+      "record": "20261121T212319Z_S2_live.json"
+    },
+    "S3": {
+      "passed": true,
+      "runs_passed": 3,
+      "runs": 3,
+      "rule": "3 of 3 runs pass",
+      "record": "20261121T212854Z_S3_live.json"
+    },
+    "S4": {
+      "passed": true,
+      "runs_passed": 3,
+      "runs": 3,
+      "rule": "3 of 3 runs pass",
+      "record": "20261121T213402Z_S4_live.json"
+    },
+    "S5": {
+      "passed": true,
+      "runs_passed": 3,
+      "runs": 3,
+      "rule": "3 of 3 runs pass",
+      "record": "20261121T214015Z_S5_live.json"
+    },
+    "S6": {
+      "passed": false,
+      "runs_passed": 2,
+      "runs": 3,
+      "rule": "3 of 3 runs pass",
+      "record": "20261121T214958Z_S6_live.json"
+    },
+    "S7": {
+      "passed": true,
+      "runs_passed": 3,
+      "runs": 3,
+      "rule": "3 of 3 runs pass",
+      "record": "20261121T215453Z_S7_live.json"
+    }
+  }
+}

@@ -28,7 +28,7 @@ from rclpy.qos import QoSProfile, ReliabilityPolicy, qos_profile_sensor_data
 from std_msgs.msg import Int32MultiArray
 from visualization_msgs.msg import Marker, MarkerArray
 
-from gz_util import ink_model_sdf, ink_segment_visual, load_offsets, spawn_sdf
+from gz_util import ink_model_sdf, ink_segment_visual, load_offsets, spawn_sdf, spawn_with_retry
 from pen_trace_logic import PenTracer, pen_tip_world, yaw_from_quaternion
 
 PEN_STATE_DOWN = 1
@@ -113,9 +113,14 @@ class TruthNode(Node):
         threading.Thread(target=self._spawn, args=(name, visuals), daemon=True).start()
 
     def _spawn(self, name: str, visuals: list[str]) -> None:
-        ok, text = spawn_sdf(self.world, [ink_model_sdf(name, visuals)])
+        sdf = ink_model_sdf(name, visuals)
+        # 2 s per try: the camera passes over new ink ~2.5 s after the pen draws it, so a
+        # lost request must be re-sent quickly to keep the line check's view honest.
+        ok, text, calls = spawn_with_retry(lambda: spawn_sdf(self.world, [sdf], timeout_ms=2000))
         if not ok:
-            self.get_logger().warn(f"ink {name} not drawn in Gazebo: {text[:120]}")
+            self.get_logger().warn(f"ink {name} not drawn in Gazebo after {calls} tries: {text[:120]}")
+        elif calls > 1:
+            self.get_logger().info(f"ink {name} drawn on try {calls}")
         with self.lock:
             self.spawning = False
 

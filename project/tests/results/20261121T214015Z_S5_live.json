@@ -1,0 +1,125 @@
+{
+  "scenario": "S5",
+  "title": "Lidar update dropped for 2 s, and a false update 50 cm off",
+  "requirements": [
+    "LC-3",
+    "LC-4"
+  ],
+  "pass_rule": "3 of 3 runs pass",
+  "runs": 3,
+  "runs_passed": 3,
+  "passed": true,
+  "adapter": "live",
+  "git_commit": "3648ebb4d490f96ee57a8147fe2b34aa7fb22559",
+  "written": "2026-11-21T21:40:15.794227+00:00",
+  "details": [
+    {
+      "run_dir": "sim/20261121T213402Z_sim_S5_01",
+      "passed": true,
+      "checks": {
+        "LC-4_gap_reported": true,
+        "LC-4_stopped_in_1.3s": true,
+        "LC-4_pen_up_in_1.3s": true,
+        "LC-4_no_other_gaps": true,
+        "LC-4_line_finished_after": true,
+        "LC-3_false_update_rejected": true,
+        "LC-3_rejection_logged": true,
+        "LC-3_estimate_within_5cm": true,
+        "L2_finished": true
+      },
+      "evidence": {
+        "t_dropout": 35.56569739885082,
+        "gaps_outside": {
+          "max_gap_s": 0.18599999999999994,
+          "gaps_over_limit": [],
+          "n_over_limit": 0,
+          "mean_rate_hz": 7.924889931352825,
+          "lc4_passed": true
+        },
+        "t_false": 93.5065206545199,
+        "estimate_after_false": {
+          "n": 149,
+          "median_m": 0.002602037663062963,
+          "p95_m": 0.0028924902765610715,
+          "max_m": 0.002920273959751293,
+          "heading_median_deg": 0.021142142640331027,
+          "heading_p95_deg": 0.028292655923565762,
+          "lc6_passed": true
+        }
+      },
+      "error": ""
+    },
+    {
+      "run_dir": "sim/20261121T213607Z_sim_S5_02",
+      "passed": true,
+      "checks": {
+        "LC-4_gap_reported": true,
+        "LC-4_stopped_in_1.3s": true,
+        "LC-4_pen_up_in_1.3s": true,
+        "LC-4_no_other_gaps": true,
+        "LC-4_line_finished_after": true,
+        "LC-3_false_update_rejected": true,
+        "LC-3_rejection_logged": true,
+        "LC-3_estimate_within_5cm": true,
+        "L2_finished": true
+      },
+      "evidence": {
+        "t_dropout": 35.167154709963526,
+        "gaps_outside": {
+          "max_gap_s": 0.14115470996352286,
+          "gaps_over_limit": [],
+          "n_over_limit": 0,
+          "mean_rate_hz": 9.739094181458764,
+          "lc4_passed": true
+        },
+        "t_false": 94.07874567865913,
+        "estimate_after_false": {
+          "n": 150,
+          "median_m": 0.0032894395079056697,
+          "p95_m": 0.003446862866215291,
+          "max_m": 0.0035115950791631233,
+          "heading_median_deg": 0.021629156766183967,
+          "heading_p95_deg": 0.03625390448690434,
+          "lc6_passed": true
+        }
+      },
+      "error": ""
+    },
+    {
+      "run_dir": "sim/20261121T213811Z_sim_S5_03",
+      "passed": true,
+      "checks": {
+        "LC-4_gap_reported": true,
+        "LC-4_stopped_in_1.3s": true,
+        "LC-4_pen_up_in_1.3s": true,
+        "LC-4_no_other_gaps": true,
+        "LC-4_line_finished_after": true,
+        "LC-3_false_update_rejected": true,
+        "LC-3_rejection_logged": true,
+        "LC-3_estimate_within_5cm": true,
+        "L2_finished": true
+      },
+      "evidence": {
+        "t_dropout": 35.19626661822641,
+        "gaps_outside": {
+          "max_gap_s": 0.1622666182264112,
+          "gaps_over_limit": [],
+          "n_over_limit": 0,
+          "mean_rate_hz": 8.33063892960162,
+          "lc4_passed": true
+        },
+        "t_false": 93.20443510350475,
+        "estimate_after_false": {
+          "n": 150,
+          "median_m": 0.003390132740764,
+          "p95_m": 0.003602346457518994,
+          "max_m": 0.003651972069991705,
+          "heading_median_deg": 0.008594366926942319,
+          "heading_p95_deg": 0.014066113870438077,
+          "lc6_passed": true
+        }
+      },
+      "error": ""
+    }
+  ]
+}

@@ -1,0 +1,8 @@
+{"t": 1795295046.4961686, "from": "agent", "kind": "approval", "line_id": "L1", "text": "Operator> Draw L1 (0.58 m, from (0.72, 0.45) to (1.30, 0.45))? [y/n/skip/abort] "}
+{"t": 1795295046.4961686, "from": "operator", "text": "yes"}
+{"t": 1795295076.444156, "from": "agent", "kind": "approval", "line_id": "L4", "text": "Operator> Draw L4 (0.53 m, from (1.55, 0.55) to (1.55, 1.08))? [y/n/skip/abort] "}
+{"t": 1795295076.444156, "from": "operator", "text": "yes"}
+{"t": 1795295108.4235833, "from": "agent", "kind": "approval", "line_id": "L2", "text": "Operator> Draw L2 (0.58 m, from (0.72, 0.80) to (1.30, 0.80))? [y/n/skip/abort] "}
+{"t": 1795295108.4235833, "from": "operator", "text": "yes"}
+{"t": 1795295142.6794376, "from": "agent", "kind": "approval", "line_id": "L3", "text": "Operator> Draw L3 (0.67 m, from (0.70, 1.10) to (1.35, 1.25))? [y/n/skip/abort] "}
+{"t": 1795295142.6794376, "from": "operator", "text": "yes"}

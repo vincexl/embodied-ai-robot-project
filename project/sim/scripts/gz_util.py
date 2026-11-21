@@ -89,16 +89,33 @@ def ign_service(service: str, reqtype: str, reptype: str, req: str,
     return ("data: true" in text), text
 
 
-def spawn_sdf(world: str, sdfs: list[str]) -> tuple[bool, str]:
+def spawn_sdf(world: str, sdfs: list[str], timeout_ms: int = 5000) -> tuple[bool, str]:
     """Spawn one or more <sdf> strings in one call (EntityFactory_V)."""
     if not sdfs:
         return True, ""
     if len(sdfs) == 1:
         return ign_service(f"/world/{world}/create", "ignition.msgs.EntityFactory",
-                           "ignition.msgs.Boolean", "sdf: " + _proto_string(sdfs[0]))
+                           "ignition.msgs.Boolean", "sdf: " + _proto_string(sdfs[0]), timeout_ms)
     req = " ".join("data { sdf: " + _proto_string(s) + " }" for s in sdfs)
     return ign_service(f"/world/{world}/create_multiple", "ignition.msgs.EntityFactory_V",
-                       "ignition.msgs.Boolean", req)
+                       "ignition.msgs.Boolean", req, timeout_ms)
+
+
+def spawn_with_retry(spawn, attempts: int = 3) -> tuple[bool, str, int]:
+    """Call spawn() (-> (ok, text)) until it succeeds, at most `attempts` times.
+
+    Under load Gazebo can take longer than the 5 s service timeout to answer (seen in live
+    S5 and S6 runs: an ink batch was lost, the camera saw a 5 cm gap and the line check
+    rightly stopped the line). Retry with the SAME model name: Gazebo's create service
+    queues the request, so if the timed-out call did land, the retry is refused by name
+    and nothing is drawn twice. Returns (ok, last text, calls made).
+    Added 2026-11-21 (Claude-written)."""
+    text = ""
+    for i in range(1, attempts + 1):
+        ok, text = spawn()
+        if ok:
+            return True, text, i
+    return False, text, attempts
 
 
 def remove_entity(world: str, name: str, kind: str = "MODEL") -> tuple[bool, str]:

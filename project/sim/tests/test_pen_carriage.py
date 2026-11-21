@@ -58,3 +58,17 @@ def test_cad_meshes_exist_for_every_visual():
     for m in root.iter("mesh"):
         path = m.get("filename").replace("file://", "")
         assert os.path.exists(path), path
+
+
+def test_ink_spawn_is_retried_until_it_lands():
+    from gz_util import spawn_with_retry
+    replies = iter([(False, "timeout"), (False, "timeout"), (True, "data: true")])
+    ok, _, calls = spawn_with_retry(lambda: next(replies), attempts=3)
+    assert ok and calls == 3
+
+
+def test_ink_spawn_gives_up_after_the_attempts():
+    from gz_util import spawn_with_retry
+    calls = []
+    ok, text, n = spawn_with_retry(lambda: calls.append(1) or (False, "timeout"), attempts=3)
+    assert not ok and n == 3 and len(calls) == 3 and text == "timeout"

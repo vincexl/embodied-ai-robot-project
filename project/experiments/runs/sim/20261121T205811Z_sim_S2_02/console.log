@@ -1,0 +1,238 @@
+[INFO] [launch]: All log files can be found below /root/.ros/log/2026-11-21-20-58-11-535582-0be624ef51f5-1452
+[INFO] [launch]: Default logging verbosity is set to INFO
+[sim.launch] world 'paper_test' from /workspace/maps/paper_test/world.sdf; dock (0.22, 0.62, 0.000 rad); run folder /workspace/project/experiments/runs/sim/20261121T205811Z_sim_S2_02/ground_truth
+[INFO] [ign-1]: process started with pid [1454]
+[INFO] [robot_state_publisher-2]: process started with pid [1456]
+[INFO] [parameter_bridge-3]: process started with pid [1458]
+[INFO] [python3-4]: process started with pid [1460]
+[INFO] [python3-5]: process started with pid [1462]
+[INFO] [python3-6]: process started with pid [1464]
+[INFO] [python3-7]: process started with pid [1466]
+[robot_state_publisher-2] [WARN] [1795294691.775514638] [kdl_parser]: The root link base_link has an inertia specified in the URDF, but KDL does not support a root link with an inertia.  As a workaround, you can add an extra dummy link to your URDF.
+[robot_state_publisher-2] [INFO] [1795294691.775598483] [robot_state_publisher]: got segment base_link
+[robot_state_publisher-2] [INFO] [1795294691.775664095] [robot_state_publisher]: got segment camera_down
+[robot_state_publisher-2] [INFO] [1795294691.775670656] [robot_state_publisher]: got segment camera_down_link
+[robot_state_publisher-2] [INFO] [1795294691.775673478] [robot_state_publisher]: got segment caster_link
+[robot_state_publisher-2] [INFO] [1795294691.775676023] [robot_state_publisher]: got segment imu_link
+[robot_state_publisher-2] [INFO] [1795294691.775678431] [robot_state_publisher]: got segment laser
+[robot_state_publisher-2] [INFO] [1795294691.775680765] [robot_state_publisher]: got segment left_wheel_link
+[robot_state_publisher-2] [INFO] [1795294691.775683252] [robot_state_publisher]: got segment pen_carriage
+[robot_state_publisher-2] [INFO] [1795294691.775685473] [robot_state_publisher]: got segment pen_tip
+[robot_state_publisher-2] [INFO] [1795294691.775687660] [robot_state_publisher]: got segment right_wheel_link
+[python3-4] [INFO] [1795294692.274284197] [sim_pico]: Simulated Pico ready: /pico/* topics as on the car
+[python3-7] [INFO] [1795294692.295493974] [sim_objects]: Object services ready for world 'paper_test'
+[python3-6] [INFO] [1795294692.641490067] [sim_truth]: Logging ground truth and pen trace to /workspace/project/experiments/runs/sim/20261121T205811Z_sim_S2_02/ground_truth
+[parameter_bridge-3] [INFO] [1795294692.785554880] [ros_gz_bridge]: Creating GZ->ROS Bridge: [/clock (ignition.msgs.Clock) -> /clock (rosgraph_msgs/msg/Clock)] (Lazy 0)
+[parameter_bridge-3] [INFO] [1795294692.786679959] [ros_gz_bridge]: Creating ROS->GZ Bridge: [/sim/cmd_vel_gz (geometry_msgs/msg/Twist) -> /sim/gz/cmd_vel (ignition.msgs.Twist)] (Lazy 0)
+[parameter_bridge-3] [INFO] [1795294692.787964682] [ros_gz_bridge]: Creating GZ->ROS Bridge: [/sim/gz/joint_states (ignition.msgs.Model) -> /sim/joint_states (sensor_msgs/msg/JointState)] (Lazy 0)
+[parameter_bridge-3] [INFO] [1795294692.788907769] [ros_gz_bridge]: Creating GZ->ROS Bridge: [/sim/gz/imu (ignition.msgs.IMU) -> /sim/imu_raw (sensor_msgs/msg/Imu)] (Lazy 0)
+[parameter_bridge-3] [INFO] [1795294692.789496589] [ros_gz_bridge]: Creating GZ->ROS Bridge: [/sim/gz/scan (ignition.msgs.LaserScan) -> /sim/scan_raw (sensor_msgs/msg/LaserScan)] (Lazy 0)
+[parameter_bridge-3] [INFO] [1795294692.789874362] [ros_gz_bridge]: Creating GZ->ROS Bridge: [/sim/gz/camera_down (ignition.msgs.Image) -> /sim/camera_down_raw (sensor_msgs/msg/Image)] (Lazy 0)
+[parameter_bridge-3] [INFO] [1795294692.790275669] [ros_gz_bridge]: Creating GZ->ROS Bridge: [/sim/gz/ground_truth (ignition.msgs.Odometry) -> /sim/ground_truth (nav_msgs/msg/Odometry)] (Lazy 0)
+[parameter_bridge-3] [INFO] [1795294692.791006172] [ros_gz_bridge]: Creating ROS->GZ Bridge: [/sim/pen_lift_cmd (std_msgs/msg/Float64) -> /sim/gz/pen_lift_cmd (ignition.msgs.Double)] (Lazy 0)
+[parameter_bridge-3] [INFO] [1795294693.870594475] [ros_gz_bridge]: Passing message from ROS geometry_msgs/msg/Twist to Gazebo gz.msgs.Twist (showing msg only once per type)
+[parameter_bridge-3] [INFO] [1795294693.870748891] [ros_gz_bridge]: Passing message from ROS std_msgs/msg/Float64 to Gazebo gz.msgs.Double (showing msg only once per type)
+[python3-4] [INFO] [1795294694.667759421] [sim_pico]: pen homed: top edge found, position set to 0
+[INFO] [create-8]: process started with pid [1637]
+[create-8] [INFO] [1795294696.107478573] [ros_gz_sim]: Waiting messages on topic [robot_description].
+[create-8] [INFO] [1795294696.320826119] [ros_gz_sim]: Requested creation of entity.
+[create-8] [INFO] [1795294696.320898012] [ros_gz_sim]: OK creation of entity.
+[INFO] [create-8]: process has finished cleanly [pid 1637]
+[ign-1] [1;33m[Wrn] [Ogre2Camera.cc:390] [0m[1;33mOgre2Camera::SetVisibilityMask: Mask bits [0m[1;33mc0000000[0m[1;33m are set but will be ignored as they conflict with the [0m[1;33mreserved bits used internally by the ogre2 backend.[0m[1;33m[0m
+[ign-1] [1;33m[Wrn] [Ogre2RenderTarget.cc:574] [0m[1;33mAnti-aliasing level of '[0m[1;33m2[0m[1;33m' [0m[1;33mis not supported; valid FSAA levels are: [0m[1;33m[ 0 4 ][0m[1;33m. Setting to 0[0m[1;33m[0m
+[INFO] [launch]: All log files can be found below /root/.ros/log/2026-11-21-20-58-19-557478-0be624ef51f5-1785
+[INFO] [launch]: Default logging verbosity is set to INFO
+[INFO] [python3-1]: process started with pid [1809]
+[INFO] [ekf_node-2]: process started with pid [1811]
+[INFO] [python3-3]: process started with pid [1813]
+[INFO] [python3-4]: process started with pid [1815]
+[python3-1] [INFO] [1795294700.565324527] [wheel_odometry]: Wheel odometry ready: D = 0.0659 m, L = 0.1338 m, CPR = 4320 (0.0479 mm per count)
+[INFO] [launch]: All log files can be found below /root/.ros/log/2026-11-21-20-58-20-601068-0be624ef51f5-1900
+[INFO] [launch]: Default logging verbosity is set to INFO
+[INFO] [python3-1]: process started with pid [1931]
+[INFO] [python3-2]: process started with pid [1933]
+[python3-3] [INFO] [1795294700.859441203] [drawing_localizer]: Localizer (icp) on 'paper_test' (16 map segments), laser (0.0731, 0.0, 0.0), geometry from /workspace/project/sim/robot/cad_offsets.yaml
+[python3-4] [INFO] [1795294701.171325232] [job_planner]: 
+[python3-4] Job plan for 'paper_test': 4 line(s) in this order: L1, L4, L2, L3
+[python3-4]   L1#0: transit 0.25 m (1 leg(s), 2 turn(s), pen up) -> approach 0.15 m on the line axis -> pen down at (0.720, 0.450) -> draw 0.580 m at 0.0 deg -> pen up at (1.300, 0.450)
+[python3-4]   L4#0: transit 0.47 m (1 leg(s), 2 turn(s), pen up) -> approach 0.15 m on the line axis -> pen down at (1.550, 0.550) -> draw 0.530 m at 90.0 deg -> pen up at (1.550, 1.080)
+[python3-4]   L2#0: transit 0.13 m (1 leg(s), 2 turn(s), pen up) -> approach 0.15 m on the line axis -> pen down at (1.300, 0.800) -> draw 0.580 m at 180.0 deg -> pen up at (0.720, 0.800)
+[python3-4]   L3#0: transit 0.54 m (1 leg(s), 2 turn(s), pen up) -> approach 0.15 m on the line axis -> pen down at (0.700, 1.100) -> draw 0.667 m at 13.0 deg -> pen up at (1.350, 1.250)
+[python3-4] Total: draw 2.36 m, transit 1.39 m, 8 turns (666 deg), 3 crossing(s) of drawn lines, estimated time 2.1 min
+[python3-1] [INFO] [1795294701.233775292] [unexpected_object_detector]: map from /workspace/project/experiments/runs/sim/20261121T205811Z_sim_S2_02/mission.json: 16 edges
+[python3-1] [INFO] [1795294701.260910677] [unexpected_object_detector]: lidar at (0.0731, 0.0) m, offsets: /workspace/project/sim/robot/cad_offsets.yaml
+[python3-2] [WARN] [1795294701.294599252] [line_check]: camera_down.yaml is the uncalibrated placeholder: offsets are only as good as the CAD guess (run VS-2)
+[python3-3] [INFO] [1795294702.495325438] [drawing_localizer]: Start pose matched to the drawing: (0.221, 0.619, 0.0 deg), sigma 3.0 mm
+[python3-1] [WARN] [1795294702.570451288] [unexpected_object_detector]: safety stop off: clear
+stdin is not a terminal device. Keyboard handling disabled.[INFO] [1795294702.668896838] [rosbag2_recorder]: Press SPACE for pausing/resuming
+[INFO] [1795294702.703138329] [rosbag2_storage]: Opened database '/workspace/project/experiments/runs/sim/20261121T205811Z_sim_S2_02/bag/bag_0.db3' for READ_WRITE.
+[INFO] [1795294702.704589619] [rosbag2_recorder]: Listening for topics...
+[INFO] [1795294702.704617105] [rosbag2_recorder]: Event publisher thread: Starting
+[INFO] [1795294702.709276689] [rosbag2_recorder]: Subscribed to topic '/pico/drive/status'
+[INFO] [1795294702.713438456] [rosbag2_recorder]: Subscribed to topic '/odometry/global'
+[INFO] [1795294702.717659410] [rosbag2_recorder]: Subscribed to topic '/odometry/filtered'
+[INFO] [1795294702.722284318] [rosbag2_recorder]: Subscribed to topic '/line_check'
+[INFO] [1795294702.722631451] [rosbag2_recorder]: Recording...
+[INFO] [1795294703.734734265] [rosbag2_recorder]: Subscribed to topic '/objects/unexpected'
+[INFO] [1795294703.745327213] [rosbag2_recorder]: Subscribed to topic '/scan'
+[INFO] [1795294705.063449452] [rosbag2_recorder]: Subscribed to topic '/job/state'
+[INFO] [1795294705.068781555] [rosbag2_recorder]: Subscribed to topic '/pico/cmd_vel'
+[INFO] [1795294705.074170626] [rosbag2_recorder]: Subscribed to topic '/pico/pen/cmd'
+[INFO] [1795294705.074448870] [rosbag2_recorder]: All requested topics are subscribed. Stopping discovery...
+[python3-4] [INFO] [1795294723.843682885] [sim_pico]: pen down at position 60
+[python3-2] [INFO] [1795294738.571135558] [line_check]: line summary: {"source": "downward_camera", "line_id": "L1", "start_stamp": 28.186, "end_stamp": 41.48, "travel_m": 0.5813, "frames": 133, "frames_present": 108, "present_fraction": 0.812, "max_missing_m": 0.0062, "missing_alarm": false, "offset_mm_mean": -0.04, "offset_mm_median": -0.03, "offset_mm_std": 0.29, "offset_mm_max_abs": 0.66, "angle_deg_mean": -0.025, "straightness_mm": 0.71, "straightness_rms_mm": 0.29, "measured_length_m": 0.4686}
+[python3-4] [INFO] [1795294739.172592990] [sim_pico]: pen up at position 0
+[python3-4] [INFO] [1795294756.743021052] [sim_pico]: pen down at position 60
+[python3-2] [INFO] [1795294770.238063364] [line_check]: line summary: {"source": "downward_camera", "line_id": "L4", "start_stamp": 59.564, "end_stamp": 71.84, "travel_m": 0.5312, "frames": 123, "frames_present": 99, "present_fraction": 0.805, "max_missing_m": 0.0062, "missing_alarm": false, "offset_mm_mean": -0.31, "offset_mm_median": -0.26, "offset_mm_std": 0.34, "offset_mm_max_abs": 0.96, "angle_deg_mean": -0.021, "straightness_mm": 0.71, "straightness_rms_mm": 0.34, "measured_length_m": 0.4216}
+[python3-4] [INFO] [1795294770.945559409] [sim_pico]: pen up at position 0
+[python3-4] [INFO] [1795294789.725805113] [sim_pico]: pen down at position 60
+[python3-2] [INFO] [1795294804.450221056] [line_check]: line summary: {"source": "downward_camera", "line_id": "L2", "start_stamp": 91.244, "end_stamp": 104.54, "travel_m": 0.5812, "frames": 133, "frames_present": 109, "present_fraction": 0.82, "max_missing_m": 0.0062, "missing_alarm": false, "offset_mm_mean": -0.13, "offset_mm_median": -0.39, "offset_mm_std": 0.53, "offset_mm_max_abs": 0.93, "angle_deg_mean": 0.032, "straightness_mm": 1.05, "straightness_rms_mm": 0.53, "measured_length_m": 0.4715}
+[python3-4] [INFO] [1795294805.052578295] [sim_pico]: pen up at position 0
+[python3-4] [INFO] [1795294823.688386920] [sim_pico]: pen down at position 60
+[python3-2] [INFO] [1795294840.209017239] [line_check]: line summary: {"source": "downward_camera", "line_id": "L3", "start_stamp": 123.686, "end_stamp": 138.68, "travel_m": 0.6678, "frames": 150, "frames_present": 125, "present_fraction": 0.833, "max_missing_m": 0.007, "missing_alarm": false, "offset_mm_mean": 0.07, "offset_mm_median": 0.03, "offset_mm_std": 0.24, "offset_mm_max_abs": 0.73, "angle_deg_mean": 0.097, "straightness_mm": 0.71, "straightness_rms_mm": 0.23, "measured_length_m": 0.5541}
+[python3-4] [INFO] [1795294840.925220123] [sim_pico]: pen up at position 0
+[INFO] [1795294856.124715441] [rosbag2_cpp]: Writing remaining messages from cache to the bag. It may take a while
+[INFO] [1795294856.135546940] [rosbag2_recorder]: Event publisher thread: Exiting
+[INFO] [1795294856.136635505] [rosbag2_recorder]: Recording stopped
+[WARNING] [launch]: user interrupted with ctrl-c (SIGINT)
+[INFO] [python3-2]: sending signal 'SIGINT' to process[python3-2]
+[INFO] [python3-1]: sending signal 'SIGINT' to process[python3-1]
+[python3-2] Traceback (most recent call last):
+[python3-2]   File "/workspace/project/perception/scripts/line_check_node.py", line 178, in <module>
+[python3-1] Traceback (most recent call last):
+[python3-1]   File "/workspace/project/perception/scripts/object_detector_node.py", line 151, in <module>
+[python3-1]     main()
+[python3-1]   File "/workspace/project/perception/scripts/object_detector_node.py", line 146, in main
+[python3-2]     main()
+[python3-2]   File "/workspace/project/perception/scripts/line_check_node.py", line 173, in main
+[python3-1]     node.destroy_node()
+[python3-1]   File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/node.py", line 1687, in destroy_node
+[python3-1]     self.destroy_subscription(self._subscriptions[0])
+[python3-1]   File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/node.py", line 1583, in destroy_subscription
+[python3-1]     subscription.destroy()
+[python3-1]   File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/subscription.py", line 80, in destroy
+[python3-1]     self.handle.destroy_when_not_in_use()
+[python3-1] KeyboardInterrupt
+[python3-2]     node.destroy_node()
+[python3-2]   File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/node.py", line 1687, in destroy_node
+[python3-2]     self.destroy_subscription(self._subscriptions[0])
+[python3-2]   File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/node.py", line 1583, in destroy_subscription
+[python3-2]     subscription.destroy()
+[python3-2]   File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/subscription.py", line 80, in destroy
+[python3-2]     self.handle.destroy_when_not_in_use()
+[python3-2] KeyboardInterrupt
+[ERROR] [python3-1]: process has died [pid 1931, exit code -2, cmd 'python3 /workspace/project/perception/scripts/object_detector_node.py --ros-args -p mission_path:='/workspace/project/experiments/runs/sim/20261121T205811Z_sim_S2_02/mission.json' -p use_sim_time:=true'].
+[ERROR] [python3-2]: process has died [pid 1933, exit code -2, cmd 'python3 /workspace/project/perception/scripts/line_check_node.py --ros-args -p mission_path:='/workspace/project/experiments/runs/sim/20261121T205811Z_sim_S2_02/mission.json' -p calibration_path:='/workspace/project/perception/config/camera_down_sim.yaml' -p summary_log:='/workspace/project/experiments/runs/sim/20261121T205811Z_sim_S2_02/events/line_summary.jsonl' -p use_sim_time:=true'].
+[WARNING] [launch]: user interrupted with ctrl-c (SIGINT)
+[INFO] [python3-4]: sending signal 'SIGINT' to process[python3-4]
+[INFO] [python3-3]: sending signal 'SIGINT' to process[python3-3]
+[INFO] [ekf_node-2]: sending signal 'SIGINT' to process[ekf_node-2]
+[INFO] [python3-1]: sending signal 'SIGINT' to process[python3-1]
+[ekf_node-2] [INFO] [1795294856.666843473] [rclcpp]: signal_handler(SIGINT/SIGTERM)
+[python3-4] Traceback (most recent call last):
+[python3-4]   File "/workspace/project/navigation/nodes/planner_node.py", line 86, in <module>
+[python3-3] Traceback (most recent call last):
+[python3-3]   File "/workspace/project/navigation/nodes/localizer_node.py", line 302, in <module>
+[python3-1] Traceback (most recent call last):
+[python3-1]   File "/workspace/project/localization/scripts/odometry_node.py", line 194, in <module>
+[ERROR] [ekf_node-2]: process has died [pid 1811, exit code -2, cmd '/opt/ros/humble/lib/robot_localization/ekf_node --ros-args -r __node:=ekf_filter_node --params-file /workspace/project/localization/config/ekf_odom.yaml --params-file /tmp/launch_params_7ub3d2ys'].
+[python3-4]     main()
+[python3-4]   File "/workspace/project/navigation/nodes/planner_node.py", line 81, in main
+[python3-3]     main()
+[python3-3]   File "/workspace/project/navigation/nodes/localizer_node.py", line 297, in main
+[python3-1]     main()
+[python3-1]   File "/workspace/project/localization/scripts/odometry_node.py", line 189, in main
+[python3-4]     node.destroy_node()
+[python3-4]   File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/node.py", line 1691, in destroy_node
+[python3-4]     self.destroy_service(self._services[0])
+[python3-4]   File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/node.py", line 1615, in destroy_service
+[python3-4]     service.destroy()
+[python3-4]   File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/service.py", line 93, in destroy
+[python3-4]     self.__service.destroy_when_not_in_use()
+[python3-4] KeyboardInterrupt
+[python3-3]     node.destroy_node()
+[python3-3]   File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/node.py", line 1691, in destroy_node
+[python3-3]     self.destroy_service(self._services[0])
+[python3-3]   File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/node.py", line 1615, in destroy_service
+[python3-3]     service.destroy()
+[python3-3]   File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/service.py", line 93, in destroy
+[python3-3]     self.__service.destroy_when_not_in_use()
+[python3-3] KeyboardInterrupt
+[python3-1]     node.destroy_node()
+[python3-1]   File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/node.py", line 1691, in destroy_node
+[python3-1]     self.destroy_service(self._services[0])
+[python3-1]   File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/node.py", line 1615, in destroy_service
+[python3-1]     service.destroy()
+[python3-1]   File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/service.py", line 93, in destroy
+[python3-1]     self.__service.destroy_when_not_in_use()
+[python3-1] KeyboardInterrupt
+[ERROR] [python3-1]: process has died [pid 1809, exit code -2, cmd 'python3 /workspace/project/localization/scripts/odometry_node.py --ros-args -p use_sim_time:=true -p wheel_diameter:=0.0659 -p wheel_separation:=0.1338 -p linear_speed_std:=0.03 -p turn_rate_std:=0.10'].
+[ERROR] [python3-4]: process has died [pid 1815, exit code -2, cmd 'python3 /workspace/project/navigation/nodes/planner_node.py --ros-args -p use_sim_time:=true -p mission:=/workspace/project/experiments/runs/sim/20261121T205811Z_sim_S2_02/mission.json'].
+[ERROR] [python3-3]: process has died [pid 1813, exit code -2, cmd 'python3 /workspace/project/navigation/nodes/localizer_node.py --ros-args -p use_sim_time:=true -p mission:=/workspace/project/experiments/runs/sim/20261121T205811Z_sim_S2_02/mission.json -p matcher:=icp -p laser_x:=0.0731 -p laser_y:=0.0 -p laser_yaw:=0.0 -p run_dir:=/workspace/project/experiments/runs/sim/20261121T205811Z_sim_S2_02 -p allow_injection:=true -p corrections:=true'].
+[WARNING] [launch]: user interrupted with ctrl-c (SIGINT)
+[INFO] [python3-7]: sending signal 'SIGINT' to process[python3-7]
+[INFO] [python3-6]: sending signal 'SIGINT' to process[python3-6]
+[INFO] [python3-5]: sending signal 'SIGINT' to process[python3-5]
+[INFO] [python3-4]: sending signal 'SIGINT' to process[python3-4]
+[INFO] [parameter_bridge-3]: sending signal 'SIGINT' to process[parameter_bridge-3]
+[INFO] [robot_state_publisher-2]: sending signal 'SIGINT' to process[robot_state_publisher-2]
+[INFO] [ign-1]: sending signal 'SIGINT' to process[ign-1]
+[parameter_bridge-3] [INFO] [1795294856.831065023] [rclcpp]: signal_handler(SIGINT/SIGTERM)
+[robot_state_publisher-2] [INFO] [1795294856.831045688] [rclcpp]: signal_handler(SIGINT/SIGTERM)
+[python3-7] Traceback (most recent call last):
+[python3-7]   File "/workspace/project/sim/scripts/sim_objects_node.py", line 218, in <module>
+[python3-6] Traceback (most recent call last):
+[python3-6]   File "/workspace/project/sim/scripts/sim_truth_node.py", line 160, in <module>
+[python3-5] Traceback (most recent call last):
+[python3-5]   File "/workspace/project/sim/scripts/sim_sensor_relay.py", line 117, in <module>
+[python3-4] Traceback (most recent call last):
+[python3-4]   File "/workspace/project/sim/scripts/sim_pico_node.py", line 151, in <module>
+[parameter_bridge-3] [INFO] [1795294856.845168015] [rclcpp]: signal_handler(SIGINT/SIGTERM)
+[robot_state_publisher-2] [INFO] [1795294856.846282323] [rclcpp]: signal_handler(SIGINT/SIGTERM)
+[python3-6]     main()
+[python3-6]   File "/workspace/project/sim/scripts/sim_truth_node.py", line 155, in main
+[python3-7]     main()
+[python3-7]   File "/workspace/project/sim/scripts/sim_objects_node.py", line 213, in main
+[python3-5]     main()
+[python3-5]   File "/workspace/project/sim/scripts/sim_sensor_relay.py", line 112, in main
+[python3-4]     main()
+[python3-4]   File "/workspace/project/sim/scripts/sim_pico_node.py", line 146, in main
+[python3-5]     node.destroy_node()
+[python3-5]   File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/node.py", line 1691, in destroy_node
+[python3-5]     self.destroy_service(self._services[0])
+[python3-5]   File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/node.py", line 1615, in destroy_service
+[python3-5]     service.destroy()
+[python3-5]   File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/service.py", line 93, in destroy
+[python3-6]     node.destroy_node()
+[python3-6]   File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/node.py", line 1691, in destroy_node
+[python3-5]     self.__service.destroy_when_not_in_use()
+[python3-5] KeyboardInterrupt
+[python3-6]     self.destroy_service(self._services[0])
+[python3-6]   File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/node.py", line 1615, in destroy_service
+[python3-6]     service.destroy()
+[python3-6]   File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/service.py", line 93, in destroy
+[python3-6]     self.__service.destroy_when_not_in_use()
+[python3-6] KeyboardInterrupt
+[python3-7]     node.destroy_node()
+[python3-7]   File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/node.py", line 1691, in destroy_node
+[python3-7]     self.destroy_service(self._services[0])
+[python3-7]   File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/node.py", line 1615, in destroy_service
+[python3-7]     service.destroy()
+[python3-7]   File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/service.py", line 93, in destroy
+[python3-7]     self.__service.destroy_when_not_in_use()
+[python3-7] KeyboardInterrupt
+[python3-4]     node.destroy_node()
+[python3-4]   File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/node.py", line 1691, in destroy_node
+[python3-4]     self.destroy_service(self._services[0])
+[python3-4]   File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/node.py", line 1615, in destroy_service
+[python3-4]     service.destroy()
+[python3-4]   File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/service.py", line 93, in destroy
+[python3-4]     self.__service.destroy_when_not_in_use()
+[python3-4] KeyboardInterrupt
+[ERROR] [python3-6]: process has died [pid 1464, exit code -2, cmd 'python3 /workspace/project/sim/scripts/sim_truth_node.py --ros-args -p use_sim_time:=true -p run_dir:=/workspace/project/experiments/runs/sim/20261121T205811Z_sim_S2_02/ground_truth -p world:=paper_test -p offsets:=/workspace/project/sim/robot/cad_offsets.yaml'].
+[ERROR] [python3-5]: process has died [pid 1462, exit code -2, cmd 'python3 /workspace/project/sim/scripts/sim_sensor_relay.py --ros-args -p use_sim_time:=true -p hfov:=1.05'].
+[ERROR] [python3-4]: process has died [pid 1460, exit code -2, cmd 'python3 /workspace/project/sim/scripts/sim_pico_node.py --ros-args -p use_sim_time:=true -p track:=0.1338 -p slip_std:=0.005 -p seed:=2'].
+[ERROR] [python3-7]: process has died [pid 1466, exit code -2, cmd 'python3 /workspace/project/sim/scripts/sim_objects_node.py --ros-args -p use_sim_time:=true -p run_dir:=/workspace/project/experiments/runs/sim/20261121T205811Z_sim_S2_02/ground_truth -p world:=paper_test -p person_speed_mps:=0.15'].
+[INFO] [parameter_bridge-3]: process has finished cleanly [pid 1458]
+[INFO] [robot_state_publisher-2]: process has finished cleanly [pid 1456]
+[INFO] [ign-1]: process has finished cleanly [pid 1454]

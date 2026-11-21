@@ -1,0 +1,110 @@
+{
+  "scenario": "S6",
+  "title": "Restart in the middle of a job",
+  "requirements": [
+    "AG-5",
+    "PL-5"
+  ],
+  "pass_rule": "3 of 3 runs pass",
+  "runs": 3,
+  "runs_passed": 2,
+  "passed": false,
+  "adapter": "live",
+  "git_commit": "29c385f654c87fb1527df4c7796e971926c982c2",
+  "written": "2026-11-21T21:49:58.246926+00:00",
+  "details": [
+    {
+      "run_dir": "sim/20261121T214015Z_sim_S6_01",
+      "passed": false,
+      "checks": {
+        "AG-5_done_lines_not_redrawn": true,
+        "AG-5_one_stroke_per_finished_line": true,
+        "PL-5_resumed_where_stopped": true,
+        "AG-3_new_approval_for_resume": true,
+        "all_done_at_end": false
+      },
+      "evidence": {
+        "resume_gap_m": -0.0039599999999999635,
+        "done_before_kill": [
+          "L1",
+          "L4"
+        ],
+        "final": {
+          "L1": "Done",
+          "L4": "Done",
+          "L2": "Done",
+          "L3": "Aborted"
+        },
+        "strokes": {
+          "L1": 1,
+          "L4": 1,
+          "L2": 2,
+          "L3": 1
+        }
+      },
+      "error": ""
+    },
+    {
+      "run_dir": "sim/20261121T214329Z_sim_S6_02",
+      "passed": true,
+      "checks": {
+        "AG-5_done_lines_not_redrawn": true,
+        "AG-5_one_stroke_per_finished_line": true,
+        "PL-5_resumed_where_stopped": true,
+        "AG-3_new_approval_for_resume": true,
+        "all_done_at_end": true
+      },
+      "evidence": {
+        "resume_gap_m": -0.0036800000000000166,
+        "done_before_kill": [
+          "L1",
+          "L4"
+        ],
+        "final": {
+          "L1": "Done",
+          "L4": "Done",
+          "L2": "Done",
+          "L3": "Done"
+        },
+        "strokes": {
+          "L1": 1,
+          "L4": 1,
+          "L2": 2,
+          "L3": 1
+        }
+      },
+      "error": ""
+    },
+    {
+      "run_dir": "sim/20261121T214644Z_sim_S6_03",
+      "passed": true,
+      "checks": {
+        "AG-5_done_lines_not_redrawn": true,
+        "AG-5_one_stroke_per_finished_line": true,
+        "PL-5_resumed_where_stopped": true,
+        "AG-3_new_approval_for_resume": true,
+        "all_done_at_end": true
+      },
+      "evidence": {
+        "resume_gap_m": -0.0037199999999999456,
+        "done_before_kill": [
+          "L1",
+          "L4"
+        ],
+        "final": {
+          "L1": "Done",
+          "L4": "Done",
+          "L2": "Done",
+          "L3": "Done"
+        },
+        "strokes": {
+          "L1": 1,
+          "L4": 1,
+          "L2": 2,
+          "L3": 1
+        }
+      },
+      "error": ""
+    }
+  ]
+}
