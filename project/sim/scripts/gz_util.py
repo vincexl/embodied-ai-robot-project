@@ -152,24 +152,27 @@ def valid_speed(speed: float) -> float:
     return min(max(speed, 0.05), 2.0)
 
 
-def walk_waypoints(x0: float, y0: float, x1: float, y1: float,
-                   speed: float = WALK_SPEED) -> list[tuple[float, float, float, float]]:
-    """(time, x, y, yaw) of the actor's looping script: walk out, turn round on the spot,
-    walk back, turn round. The last time is the loop period."""
+def walk_waypoints(x0: float, y0: float, x1: float, y1: float, speed: float = WALK_SPEED,
+                   loop: bool = True) -> list[tuple[float, float, float, float]]:
+    """(time, x, y, yaw) of the actor's script. Looping: walk out, turn round on the spot,
+    walk back, turn round; the last time is the loop period. Not looping: walk out once."""
     dist = math.hypot(x1 - x0, y1 - y0)
     out_yaw = math.atan2(y1 - y0, x1 - x0)
     back_yaw = out_yaw + math.pi
     t_walk = max(dist / speed, 0.5)
     turn = WALK_TURN_S
+    if not loop:
+        return [(0.0, x0, y0, out_yaw), (t_walk, x1, y1, out_yaw)]
     return [(0.0, x0, y0, out_yaw), (t_walk, x1, y1, out_yaw), (t_walk + turn, x1, y1, back_yaw),
             (2 * t_walk + turn, x0, y0, back_yaw), (2 * t_walk + 2 * turn, x0, y0, out_yaw)]
 
 
 def walk_position(t: float, x0: float, y0: float, x1: float, y1: float,
-                  speed: float = WALK_SPEED) -> tuple[float, float]:
-    """Where the walking actor is t seconds after it was created (the script loops)."""
-    wps = walk_waypoints(x0, y0, x1, y1, speed)
-    t = t % wps[-1][0]
+                  speed: float = WALK_SPEED, loop: bool = True) -> tuple[float, float]:
+    """Where the walking actor is t seconds after its script started (looping, or once and
+    then standing at the end)."""
+    wps = walk_waypoints(x0, y0, x1, y1, speed, loop)
+    t = t % wps[-1][0] if loop else min(max(t, 0.0), wps[-1][0])
     for (ta, xa, ya, _), (tb, xb, yb, _) in zip(wps, wps[1:]):
         if t <= tb:
             f = 0.0 if tb == ta else (t - ta) / (tb - ta)
@@ -178,14 +181,17 @@ def walk_position(t: float, x0: float, y0: float, x1: float, y1: float,
 
 
 def walking_person_sdf(name: str, x0: float, y0: float, x1: float, y1: float,
-                       speed: float = WALK_SPEED, start_s: float = 0.0) -> str:
+                       speed: float = WALK_SPEED, start_s: float = 0.0, loop: bool = True) -> str:
     """A Gazebo actor walking back and forth between two points (looping script).
 
     Gazebo plays an actor's script on the world's sim time, not from the moment the actor is
     created: an actor spawned at sim time 30.8 s started 13 s into its 17.6 s loop, walking the
     other way from where objects.csv said (live S4, W8 2026-11-21). delay_start = start_s (the
-    sim time of the insert) makes the script start at the insert, as walk_position assumes."""
-    wps = walk_waypoints(x0, y0, x1, y1, speed)
+    sim time of the insert) makes the script start at the insert, as walk_position assumes.
+    loop=False: one crossing, then the actor stands at (x1, y1). (Removing an actor does not
+    take it out of the lidar's rendering in Fortress: a removed looping actor went on walking
+    through every later scan in live S4, W8.)"""
+    wps = walk_waypoints(x0, y0, x1, y1, speed, loop)
     waypoints = "".join(f"<waypoint><time>{t:.2f}</time><pose>{px:.4f} {py:.4f} 1.0 0 0 {yaw:.4f}</pose></waypoint>"
                         for t, px, py, yaw in wps)
     mesh = os.path.join(ACTOR_MESH_DIR, "walk.dae")
@@ -193,7 +199,7 @@ def walking_person_sdf(name: str, x0: float, y0: float, x1: float, y1: float,
             f"<skin><filename>file://{mesh}</filename><scale>1.0</scale></skin>"
             f"<animation name='walking'><filename>file://{mesh}</filename>"
             f"<interpolate_x>true</interpolate_x></animation>"
-            f"<script><loop>true</loop><delay_start>{max(start_s, 0.0):.3f}</delay_start><auto_start>true</auto_start>"
+            f"<script><loop>{'true' if loop else 'false'}</loop><delay_start>{max(start_s, 0.0):.3f}</delay_start><auto_start>true</auto_start>"
             f"<trajectory id='0' type='walking'>{waypoints}</trajectory></script></actor></sdf>")
 
 

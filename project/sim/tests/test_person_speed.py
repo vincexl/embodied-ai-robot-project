@@ -40,3 +40,12 @@ def test_actor_script_starts_at_the_insert_time():
     """Gazebo runs the script on world sim time; delay_start puts its start at the insert."""
     sdf = walking_person_sdf("p1", 0.0, 0.0, 1.2, 0.0, 0.15, start_s=30.782)
     assert "<delay_start>30.782</delay_start>" in sdf
+
+
+def test_walk_once_then_stand():
+    """Default person: one crossing, then it stands at walk_to (a removed actor kept walking
+    in the lidar's view, live S4)."""
+    assert walk_position(4.0, 0.0, 0.0, 1.2, 0.0, 0.15, loop=False) == pytest.approx((0.6, 0.0))
+    assert walk_position(30.0, 0.0, 0.0, 1.2, 0.0, 0.15, loop=False) == pytest.approx((1.2, 0.0))
+    sdf = walking_person_sdf("p1", 0.0, 0.0, 1.2, 0.0, 0.15, start_s=5.0, loop=False)
+    assert "<loop>false</loop>" in sdf and sdf.count("<waypoint>") == 2

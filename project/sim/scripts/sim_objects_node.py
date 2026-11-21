@@ -18,7 +18,8 @@ Service types: W1's InsertObject/RemoveObject (contract 6.1: id, kind, x, y, yaw
 size_y, size_z, walk_to_x, walk_to_y; reply success, message), package sim_interfaces.
 Objects are never added to the map or mission (they are "unexpected"). A box is a static
 model; a standing person is a static model with two legs, torso and head; a walking person
-is a Gazebo actor looping between (x, y) and (walk_to_x, walk_to_y) at the ROS parameter
+is a Gazebo actor walking from (x, y) to (walk_to_x, walk_to_y) once and then standing there
+(parameter person_loop:=true: back and forth, the earlier behaviour) at the ROS parameter
 person_speed_mps (default 0.15 m/s, S4's walking speed; W8 2026-11-21; it was a fixed
 0.4 m/s, and the frozen InsertObject.srv has no speed field). Its logged
 position comes from the same script Gazebo plays (gz_util.walk_position), started at the
@@ -61,6 +62,8 @@ class ObjectsNode(Node):
         self.declare_parameter("world", "default")
         self.declare_parameter("run_dir", "/tmp/sim_run")
         self.declare_parameter("person_speed_mps", PERSON_SPEED_DEFAULT)
+        # false (default): a walking person crosses once and then stands at walk_to (W8)
+        self.declare_parameter("person_loop", False)
         self.world = str(self.get_parameter("world").value)
         run_dir = str(self.get_parameter("run_dir").value)
         os.makedirs(run_dir, exist_ok=True)
@@ -129,8 +132,9 @@ class ObjectsNode(Node):
             speed = self.person_speed()
             obj["speed"] = speed
             obj["t_inserted"] = self.now()      # the script starts here (delay_start), see gz_util
+            obj["loop"] = bool(self.get_parameter("person_loop").value)
             sdf, gz_kind = walking_person_sdf(obj_id, req.x, req.y, req.walk_to_x, req.walk_to_y,
-                                              speed, obj["t_inserted"]), "ACTOR"
+                                              speed, obj["t_inserted"], obj["loop"]), "ACTOR"
         ok, text = spawn_sdf(self.world, [sdf])
         if not ok:
             res.message = f"Gazebo refused to create '{obj_id}': {text[:200]}"
@@ -171,7 +175,7 @@ class ObjectsNode(Node):
         if obj["path"] is None:
             return obj["x"], obj["y"]
         (x0, y0), (x1, y1) = obj["path"]
-        return walk_position(t - obj["t_inserted"], x0, y0, x1, y1, obj["speed"])
+        return walk_position(t - obj["t_inserted"], x0, y0, x1, y1, obj["speed"], obj.get("loop", True))
 
     def log_truth(self) -> None:
         """10 Hz: the true position of every object now in the world."""
