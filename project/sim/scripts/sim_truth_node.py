@@ -9,7 +9,7 @@ Subscribes  /sim/ground_truth     nav_msgs/Odometry   Gazebo's true base_link po
 Publishes   /sim/pen_trace        visualization_msgs/MarkerArray   ink polylines for RViz, 2 Hz
 Writes, in <run_dir>:
             ground_truth.csv      t_wall, t_sim, x, y, yaw, pen_x, pen_y, pen_state   (50 Hz)
-            pen_trace.csv         stroke, t_wall, x, y   (pen tip while down, every >= 1 mm)
+            pen_trace.csv         stroke, t_wall, x, y, t_sim   (pen tip while down, every >= 1 mm)
 Draws ink in Gazebo: thin dark boxes, no collision, batched into one model per second.
 """
 
@@ -56,7 +56,7 @@ class TruthNode(Node):
         self.gt.writerow(["t_wall", "t_sim", "x", "y", "yaw", "pen_x", "pen_y", "pen_state"])
         self.trace_file = open(os.path.join(run_dir, "pen_trace.csv"), "w", newline="")
         self.trace = csv.writer(self.trace_file)
-        self.trace.writerow(["stroke", "t_wall", "x", "y"])
+        self.trace.writerow(["stroke", "t_wall", "x", "y", "t_sim"])
         self.rows = 0
 
         self.pen_state = 4                   # not homed until the sim Pico says otherwise
@@ -90,7 +90,7 @@ class TruthNode(Node):
                           f"{tip[0]:.5f}", f"{tip[1]:.5f}", self.pen_state])
         new_points, segments = self.tracer.update(tip, self.pen_state == PEN_STATE_DOWN)
         for stroke, px, py in new_points:
-            self.trace.writerow([stroke, f"{t_wall:.3f}", f"{px:.5f}", f"{py:.5f}"])
+            self.trace.writerow([stroke, f"{t_wall:.3f}", f"{px:.5f}", f"{py:.5f}", f"{t_sim:.3f}"])
         if segments and self.draw_ink:
             with self.lock:
                 for a, b in segments:

@@ -50,9 +50,10 @@ The sensors render on the virtual screen `:1` even with `gui:=false`, so the des
 car. The real-robot services (`ros2`, `micro-ros-agent`) use host networking. In sim mode run
 the agent, localization and web service inside the `sim` container (port 8080 is published).
 
-**Clock.** Everything runs on wall-clock time, like the real stack (no `use_sim_time`); the
-sim nodes restamp Gazebo's messages with `now()`. If Gazebo runs slower than real time, the
-robot simply moves slower; distances stay consistent.
+**Clock.** Gazebo's clock is bridged to `/clock` and every sim node runs with
+`use_sim_time:=true` (launch argument `use_sim_time`, default true), the same as W3's
+`system.launch.py mode:=sim` runs the rest of the stack. The sim nodes restamp Gazebo's
+messages with the node clock's `now()`, so all stamps in a sim run are sim time.
 
 ## Topics (same as the car, section 6.1)
 
@@ -62,7 +63,7 @@ robot simply moves slower; distances stay consistent.
 | `/pico/pen/cmd` (in) | `std_msgs/Int32` | reliable | 0 up, 1 down, 2 home |
 | `/pico/wheel_ticks` | `std_msgs/Int32MultiArray` `[left, right]` | best effort, 50 Hz | total x4 counts, 4320 per wheel turn, both count up driving forward |
 | `/pico/imu/data` | `sensor_msgs/Imu`, frame `imu_link` | best effort, 50 Hz | Gazebo IMU; firmware covariances |
-| `/pico/drive/status` | `std_msgs/Int32MultiArray` `[drive, battery_mV, pen_state, pen_position]` | reliable | on change and every 1 s; battery 12000 |
+| `/pico/drive/status` | `std_msgs/Int32MultiArray` `[drive, battery_mV, pen_state, pen_position]` | reliable | on change and every 1 s; battery 12000, change it live with `ros2 param set /sim_pico battery_mv 10800` |
 | `/scan` | `sensor_msgs/LaserScan`, frame `laser` | best effort, 10 Hz | 720 bins from −π, 0.12–12 m, no return = +inf, σ 1 cm |
 | `/camera/down/image`, `/camera/down/camera_info` | `sensor_msgs/Image`, frame `camera_down` | best effort, 10 Hz | 320×240, ideal pinhole |
 | `/tf_static` | | | `base_link` → `laser`, `imu_link`, `camera_down`, `camera_down_link`, `pen_tip`, wheels, caster |
@@ -75,7 +76,7 @@ homed, an "up" interrupts a move, and the pen lifts 2 s after the last down comm
 robot right, y = image down = robot backward. The image top is the robot's front.
 
 Sim only: `/sim/ground_truth` (`nav_msgs/Odometry`, true `base_link` pose in `map`, 50 Hz),
-`/sim/pen_trace` (`MarkerArray`), `/sim/objects` (`String` JSON, latched), `/sim/clock`, and
+`/sim/pen_trace` (`MarkerArray`), `/sim/objects` (`String` JSON, latched), `/clock`, and
 the raw Gazebo topics `/sim/*_raw`, `/sim/joint_states`, `/sim/cmd_vel_gz` (do not use).
 
 ## Object insertion (SM-7)
@@ -91,6 +92,8 @@ into the package `sim_interfaces` (built into both images at `/opt/linemarker_ws
   float64 x, y       # map (= drawing = Gazebo world) frame, m: box centre / person position
   float64 yaw        # rad, counter-clockwise from +x
   float64 size_x, size_y, size_z   # box size, m (0 = 0.2 x 0.2 x 0.3); ignored for a person
+  float64 walk_to_x, walk_to_y     # person only: walks back and forth (x,y) <-> here at 0.4 m/s;
+                                   # both 0 = stands still
   ---
   bool success
   string message     # plain-words reason when success is false
@@ -105,20 +108,26 @@ into the package `sim_interfaces` (built into both images at `/opt/linemarker_ws
 ```
 ros2 service call /sim/insert_object sim_interfaces/srv/InsertObject   "{kind: box, id: crate1, x: 1.0, y: 0.5, yaw: 0.3, size_x: 0.3, size_y: 0.2, size_z: 0.3}"
 ros2 service call /sim/insert_object sim_interfaces/srv/InsertObject "{kind: person, id: p1, x: 1.0, y: 0.2}"
+ros2 service call /sim/insert_object sim_interfaces/srv/InsertObject   "{kind: person, id: p2, x: 1.0, y: 0.2, walk_to_x: 1.0, walk_to_y: 1.2}"
 ros2 service call /sim/remove_object sim_interfaces/srv/RemoveObject "{id: crate1}"
 ```
 
-A box is a static model. A person is a static model with two legs (what the 0.13 m-high
-lidar sees), a torso and a head, standing at (x, y). Inserted objects are never added to the
-map. Each call is logged in `objects.csv`, and `/sim/objects` (latched) always holds the
-current list: `[{"id", "kind", "x", "y", "yaw", "size", "walk_to"}]`.
+A box is a static model. A standing person is a static model with two legs (what the
+0.13 m-high lidar sees), a torso and a head. A walking person is a Gazebo actor that loops
+(x, y) → walk_to → (x, y) at 0.4 m/s, turning round in 0.8 s at each end. Inserted objects
+are never added to the map. `/sim/objects` (latched) always holds the current list:
+`[{"id", "kind", "x", "y", "yaw", "size", "walk_to", "path", "speed", "t_inserted"}]`
+(`path` = `[[x, y], [walk_to_x, walk_to_y]]` and `speed` for a walking person, else null;
+`t_inserted` in sim time).
 
-**Walking person (SM-7 "walks a short path").** The contract type has no walk target, so
-through the service a person stands. The walking actor works (`gz_util.walking_person_sdf`,
-checked in the smoke test: the lidar sees it move) and `sim_objects_node.py` already uses it
-when the request carries `walk_to_x, walk_to_y`. Requested contract addition: append
-`float64 walk_to_x` and `float64 walk_to_y` to `InsertObject.srv` (0, 0 = stand), the person
-then walks back and forth between (x, y) and (walk_to_x, walk_to_y) at 0.4 m/s.
+## Lidar dropout (scenario S5, sim only)
+
+```
+ros2 service call /sim/lidar_dropout sim_interfaces/srv/LidarDropout "{duration_s: 2.0}"
+ros2 topic pub --once /sim/lidar_fault std_msgs/msg/Float32 "{data: 2.0}"     # same, as W6's adapter sends it
+```
+`/scan` stops for that many seconds of sim time; a new call replaces a dropout in progress,
+0 ends it.
 
 ## Run folder (SM-8, NF-5)
 
@@ -127,11 +136,17 @@ then walks back and forth between (x, y) and (walk_to_x, walk_to_y) at 0.4 m/s.
   sim_config.yaml     world source, world name, mission, dock pose, offsets used, noise, start time
   world.sdf           the world actually loaded (W1's world + any missing system plugins)
   ground_truth.csv    t_wall, t_sim, x, y, yaw, pen_x, pen_y, pen_state     50 Hz, map frame
-  pen_trace.csv       stroke, t_wall, x, y        pen tip while pen_state = 1, a point per >= 1 mm
-  objects.csv         t_wall, action, id, kind, x, y, yaw, sx, sy, sz, walk_to_x, walk_to_y
+  pen_trace.csv       stroke, t_wall, x, y, t_sim   pen tip while pen_state = 1, a point per >= 1 mm
+  objects.csv         t, id, x, y, radius_m     true position of every inserted object, 10 Hz
+                      (walking person included), t = sim time; W6's schema, opened for append
+  objects_log.csv     t, t_wall, action, id, kind, x, y, yaw, sx, sy, sz, walk_to_x, walk_to_y
+                      one row per insert / remove
 ```
 
-`t_wall` is Unix time, the same clock as every ROS stamp in the system. `x, y, yaw` is
+`t_sim` and `t` are sim time (the clock of every ROS stamp in a sim run); `t_wall` is Unix
+time. A walking person's logged position is computed from the same script Gazebo plays,
+started at the sim time the insert call returned (Gazebo starts it up to ~0.3 s earlier).
+`radius_m` is half the larger box side, or 0.2 m for a person. `x, y, yaw` is
 `base_link`; `pen_x, pen_y` is the pen tip. A stroke is one pen-down period. The ink also
 appears in Gazebo as thin dark boxes (2 mm wide, z 0.0005-0.0007 m, just above W1's paper
 sheet, no collision, about 2 cm each, added once a second), so the downward camera sees it.

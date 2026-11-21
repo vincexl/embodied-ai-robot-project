@@ -83,6 +83,7 @@ RUN python3 -m pip install --no-cache-dir --retries 10 --timeout 60 \
     uvicorn \
     python-multipart \
     pillow \
+    'matplotlib>=3.8' \
     'pytest>=7,<8'
 
 # The walking-person mesh for Gazebo actors (SM-7), baked in so the simulation

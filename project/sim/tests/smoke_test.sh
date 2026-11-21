@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Headless Gazebo smoke test (SM-1, SM-3..SM-9). Claude-written, 2026-11-20.
 # Starts a virtual screen (sensors render even headless), the sim with gui:=false on the
-# paper_test job (maps/paper_test), the REAL wheel odometry node and EKF (unchanged project/localization code),
+# paper_test job (maps/paper_test), the REAL wheel odometry node and EKF (unchanged
+# project/localization code, on sim time as system.launch.py mode:=sim runs them),
 # then runs smoke_check.py. Run in the sim image from the repository root:
 #   docker run --rm -v "<repo>:/workspace" -w /workspace -e ROS_DOMAIN_ID=12 \
 #       rosa-ws-sim:latest bash project/sim/tests/smoke_test.sh
@@ -19,10 +20,10 @@ ros2 launch /workspace/project/sim/launch/sim.launch.py gui:=false rviz:=false \
 SIM=$!
 # The real system's odometry and EKF, as localization.launch.py starts them
 python3 /workspace/project/localization/scripts/odometry_node.py --ros-args \
-    -p wheel_diameter:=0.0659 -p wheel_separation:=0.1338 > /tmp/odom.log 2>&1 &
+    -p wheel_diameter:=0.0659 -p wheel_separation:=0.1338 -p use_sim_time:=true > /tmp/odom.log 2>&1 &
 ODOM=$!
 ros2 run robot_localization ekf_node --ros-args -r __node:=ekf_filter_node \
-    --params-file /workspace/project/localization/config/ekf_odom.yaml > /tmp/ekf.log 2>&1 &
+    --params-file /workspace/project/localization/config/ekf_odom.yaml -p use_sim_time:=true > /tmp/ekf.log 2>&1 &
 EKF=$!
 
 sleep 15

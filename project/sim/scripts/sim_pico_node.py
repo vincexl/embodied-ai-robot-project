@@ -14,8 +14,9 @@ Publishes   /pico/wheel_ticks    std_msgs/Int32MultiArray    [left, right] total
                                                              pen_position], on change and every 1 s
             /sim/cmd_vel_gz      geometry_msgs/Twist         ramped command to the Gazebo motors
 
-Clock: wall time (no use_sim_time), like the real stack, so odometry_node and the EKF run
-unchanged. Stamps from Gazebo (sim time) are replaced with now().
+Clock: the node clock. The launch runs every sim node with use_sim_time:=true (Gazebo's
+/clock), as W3's system.launch.py does for the rest of the stack in mode:=sim; the IMU
+stamp is set to now().
 """
 
 from __future__ import annotations
@@ -117,6 +118,9 @@ class SimPico(Node):
             ticks.data = [self.ticks_left.update(self.angles[0]), self.ticks_right.update(self.angles[1])]
             self.ticks_pub.publish(ticks)
 
+        # battery_mv is read every step so a scenario can lower it live (S7):
+        #   ros2 param set /sim_pico battery_mv 10800
+        self.battery_mv = int(self.get_parameter("battery_mv").value)
         status = [self.drive.status, self.battery_mv, self.pen.state(), self.pen.position]
         if status[0] != (self.last_status or [None])[0] or status[2] != (self.last_status or [0, 0, None])[2] \
                 or now >= self.next_status:

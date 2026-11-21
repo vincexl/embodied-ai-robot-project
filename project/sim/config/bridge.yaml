@@ -4,7 +4,7 @@
 # (/pico/*, /scan, /camera/down/image). Gazebo's own /tf is NOT bridged: the EKF owns
 # odom -> base_link, as on the car.
 
-- ros_topic_name: "/sim/clock"
+- ros_topic_name: "/clock"
   gz_topic_name: "/clock"
   ros_type_name: "rosgraph_msgs/msg/Clock"
   gz_type_name: "ignition.msgs.Clock"

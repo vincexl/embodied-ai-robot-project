@@ -138,17 +138,39 @@ def standing_person_sdf(name: str, x: float, y: float, yaw: float) -> str:
             f"<pose>{x:.4f} {y:.4f} 0 0 0 {yaw:.4f}</pose><link name='link'>{body}</link></model></sdf>")
 
 
-def walking_person_sdf(name: str, x0: float, y0: float, x1: float, y1: float,
-                       speed: float = 0.4) -> str:
-    """A Gazebo actor walking back and forth between two points (looping script)."""
+WALK_SPEED = 0.4        # m/s, a slow walk
+WALK_TURN_S = 0.8       # s to turn round at each end
+
+
+def walk_waypoints(x0: float, y0: float, x1: float, y1: float,
+                   speed: float = WALK_SPEED) -> list[tuple[float, float, float, float]]:
+    """(time, x, y, yaw) of the actor's looping script: walk out, turn round on the spot,
+    walk back, turn round. The last time is the loop period."""
     dist = math.hypot(x1 - x0, y1 - y0)
     out_yaw = math.atan2(y1 - y0, x1 - x0)
     back_yaw = out_yaw + math.pi
     t_walk = max(dist / speed, 0.5)
-    turn = 0.8
-    # Waypoints: walk out, turn round on the spot, walk back, turn round.
-    wps = [(0.0, x0, y0, out_yaw), (t_walk, x1, y1, out_yaw), (t_walk + turn, x1, y1, back_yaw),
-           (2 * t_walk + turn, x0, y0, back_yaw), (2 * t_walk + 2 * turn, x0, y0, out_yaw)]
+    turn = WALK_TURN_S
+    return [(0.0, x0, y0, out_yaw), (t_walk, x1, y1, out_yaw), (t_walk + turn, x1, y1, back_yaw),
+            (2 * t_walk + turn, x0, y0, back_yaw), (2 * t_walk + 2 * turn, x0, y0, out_yaw)]
+
+
+def walk_position(t: float, x0: float, y0: float, x1: float, y1: float,
+                  speed: float = WALK_SPEED) -> tuple[float, float]:
+    """Where the walking actor is t seconds after it was created (the script loops)."""
+    wps = walk_waypoints(x0, y0, x1, y1, speed)
+    t = t % wps[-1][0]
+    for (ta, xa, ya, _), (tb, xb, yb, _) in zip(wps, wps[1:]):
+        if t <= tb:
+            f = 0.0 if tb == ta else (t - ta) / (tb - ta)
+            return xa + f * (xb - xa), ya + f * (yb - ya)
+    return wps[-1][1], wps[-1][2]
+
+
+def walking_person_sdf(name: str, x0: float, y0: float, x1: float, y1: float,
+                       speed: float = WALK_SPEED) -> str:
+    """A Gazebo actor walking back and forth between two points (looping script)."""
+    wps = walk_waypoints(x0, y0, x1, y1, speed)
     waypoints = "".join(f"<waypoint><time>{t:.2f}</time><pose>{px:.4f} {py:.4f} 1.0 0 0 {yaw:.4f}</pose></waypoint>"
                         for t, px, py, yaw in wps)
     mesh = os.path.join(ACTOR_MESH_DIR, "walk.dae")
