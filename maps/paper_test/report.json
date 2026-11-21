@@ -1,0 +1,21 @@
+{
+  "plan": "paper_test",
+  "sha256": "a071d2228c28c1b114ee08df7eddfec084d86629c4fa6f224b1497404725d027",
+  "source": "paper_test.dxf",
+  "converter_version": "1.0.0",
+  "drawing_units": "m",
+  "dxf_version": "AC1024",
+  "bounds_source": "boundary",
+  "errors": [],
+  "warnings": [],
+  "files": [
+    "paper_test.dxf",
+    "mission.json",
+    "map.pgm",
+    "map.yaml",
+    "world.sdf",
+    "preview.png",
+    "reference_marks.json",
+    "report.json"
+  ]
+}
