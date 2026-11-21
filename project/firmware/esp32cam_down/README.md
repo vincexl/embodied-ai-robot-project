@@ -59,3 +59,15 @@ behind the axle, 4 cm behind the pen tip), about 8 cm above the paper. Put the
 top of the image toward the robot's front. The calibration (VS-2) measures the
 real mounting, so the numbers above are only a guide. At 8 cm with the standard
 lens, the view on the floor is about 90 x 70 mm, at about 0.29 mm per pixel.
+
+## Build status
+
+Not compiled yet. On 2026-11-20 a compile-only `pio run` was tried on a scratch
+copy, using the placeholder `wifi_config.h`. It stopped before compiling: the
+host's PlatformIO could not install the pioarduino platform's Python
+dependencies ("Failed to install Python dependencies into penv"). This is
+probably the same HTTPS-intercepting certificate problem that the course
+machine has with uv and pip. The first `pio run` on a working PlatformIO is
+therefore also the first compile. If it fails, compare the code with the
+Module 8 sketch: only the stream handler, the LED (core 3 `ledcAttach` /
+`ledcWrite`) and the status JSON are new.
