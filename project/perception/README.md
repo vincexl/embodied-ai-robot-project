@@ -123,7 +123,7 @@ link over micro-ROS and Wi-Fi.
 - **Objects lower than the lidar beam are invisible.** The beam is about
   12.7 cm above the floor. Anything shorter than about 13 cm, such as a shoe,
   a tape roll or a low box, is not detected. The real-world test uses objects
-  at least 20 cm tall. The report must state this limit.
+  at least 15 cm tall (the test boxes are 175 mm). The report must state this limit.
 - Under 12 cm from the lidar the returns are dropped: about 1.4 cm ahead of
   the pen stage, more at the sides and rear.
 - Thin objects (a chair leg, a table leg under 2 cm) may give fewer than 3

@@ -95,8 +95,8 @@ the runs (sections 10–14).</p>
   <title id="sheet-title">Paper test sheet: 2.0 by 1.5 m, lines L1 to L4, boxes, reference marks R1 to R4, dock, and the seven primary object-trial points</title>
   <rect x="20" y="20" width="400" height="300" fill="#fff" stroke="#333" stroke-width="1.5"/>
   <g fill="#d9c7a8" stroke="#7a6a50">
-    <polygon points="46.6,77.8 84.2,64.2 73.4,34.2 35.8,47.8"/><polygon points="368.6,83 404.8,66 391.4,37 355.2,54"/>
-    <polygon points="372,304 404,304 404,268 372,268"/><polygon points="40,300 80,300 80,268 40,268"/></g>
+    <polygon points="51,70.2 76,61 69,41.8 44,51"/><polygon points="372.2,74.8 396.4,63.6 387.8,45.2 363.6,56.4"/>
+    <polygon points="377.8,299.4 398.2,299.4 398.2,272.8 377.8,272.8"/><polygon points="46.8,294.2 73.4,294.2 73.4,273.8 46.8,273.8"/></g>
   <g font-size="10" fill="#7a6a50"><text x="88" y="58">BOX1</text><text x="330" y="50">BOX2</text>
     <text x="340" y="290">BOX3</text><text x="84" y="290">BOX4</text></g>
   <g stroke="#1f4e79" stroke-width="3" stroke-linecap="round">
@@ -112,14 +112,14 @@ the runs (sections 10–14).</p>
     <line x1="64" y1="196" x2="92" y2="196"/><polygon points="92,192 100,196 92,200"/></g>
   <text x="48" y="214" font-size="10" fill="#0f766e">dock (0.22, 0.62), heading 0°</text>
   <g font-size="9" text-anchor="middle">
-    <g fill="#fde68a" stroke="#a16207"><rect x="213" y="78" width="9" height="9"/><rect x="184" y="156" width="9" height="9"/>
-      <rect x="204" y="80" width="9" height="9"/><rect x="157" y="226" width="9" height="9"/><rect x="200" y="156" width="9" height="9"/></g>
-    <g fill="#fbcfe8" stroke="#9d174d"><circle cx="182.4" cy="160" r="5"/><circle cx="180.4" cy="230" r="5"/></g>
-    <text x="218" y="74">1</text><text x="183" y="150">2</text><text x="180" y="248">3</text><text x="194" y="176">4</text>
-    <text x="203" y="96">5</text><text x="161" y="248">6</text><text x="210" y="150">7</text></g>
+    <g fill="#fde68a" stroke="#a16207"><rect x="239.9" y="76.1" width="9" height="9"/><rect x="212.9" y="155.5" width="9" height="9"/>
+      <rect x="325.5" y="143.3" width="9" height="9"/><rect x="194.7" y="225.5" width="9" height="9"/><rect x="223.9" y="155.5" width="9" height="9"/></g>
+    <g fill="#fbcfe8" stroke="#9d174d"><circle cx="215.4" cy="87.2" r="5"/><circle cx="212" cy="230" r="5"/></g>
+    <text x="252" y="76">1</text><text x="206" y="104">2</text><text x="216" y="248">3</text><text x="214" y="176">4</text>
+    <text x="345" y="152">5</text><text x="196" y="248">6</text><text x="232" y="176">7</text></g>
   <g font-size="10" fill="#555"><text x="20" y="338">x →  (0, 0) at R1's corner; 1 m = 200 px</text><text x="430" y="25">y ↑</text></g>
 </svg>
-<figcaption>Paper test (<code>maps/paper_test/mission.json</code>). Blue: lines. Brown: taped boxes (0.25 m tall).
+<figcaption>Paper test (<code>maps/paper_test/mission.json</code>). Blue: lines. Brown: taped boxes, 102 × 133 mm, 175 mm tall.
 Red: reference marks, 5 cm in from each corner. Yellow squares: box trials 1, 4–7; pink circles: person trials 2, 3.</figcaption>
 </figure>
 
@@ -182,8 +182,8 @@ container = <code>docker compose exec ros2 bash -l</code>, then <code>cd /worksp
   <li>Do not regenerate <code>data/randomization.json</code>, <code>data/run_order.csv</code>, <code>data/object_trials.csv</code> (seed 1125).</li>
   <li>Charge the battery (above 12.0 V at rest). Ollama on the host with <code>qwen3:8b</code>:
       <code>curl http://localhost:11434/api/tags</code>.</li>
-  <li>Objects: four boxes ≥ 20 cm tall for the EQUIPMENT outlines, one more box ≥ 20 cm tall and ≥ 15 cm wide for the
-      trials and the beam check, a helper for the person trials. Tools: steel rule ≥ 1 m (0.5 mm marks), 1 m
+  <li>Objects: five boxes of 102 × 133 × 175 mm: four for the EQUIPMENT outlines, one for the trials and the beam check
+      (175 mm clears the lidar beam at about 127 mm), a helper for the person trials. Tools: steel rule ≥ 1 m (0.5 mm marks), 1 m
       straightedge, fine pen, masking tape, phone on a tripod, a second camera for video, a fresh Sharpie (the CAD model's, 0.126 m long).</li>
   <li>Start the session (once per day):
 <pre>cd project/experiments/real_world
@@ -261,7 +261,7 @@ ros2 run rplidar_ros rplidar_node --ros-args -p channel_type:=tcp -p tcp_ip:=PIC
 <p>In simulation the raised Sharpie crosses the lidar scan plane and hides about 7.5° straight ahead; pen down clears it by about 1 mm.
 This measures the real car. Only the pen moves.</p>
 <ol class="steps">
-  <li>Robot on the floor, a box (≥ 15 cm wide) 0.3 m straight ahead of the lidar.</li>
+  <li>Robot on the floor, a test box (102 × 133 × 175 mm) upright, its 133 mm face toward the robot, 0.3 m straight ahead of the lidar.</li>
   <li><code>python3 beam_check.py</code> (lidar node running). It lifts the pen, records 20 scans, holds the pen down, records 20 scans, lifts it.</li>
   <li>Read the verdict. If <b>pen down blocks the lidar</b>, stop and lower the pen holder (or shorten the pen) before any run.
       If only pen up blocks it, note it as a limit for transits.</li>
@@ -400,22 +400,22 @@ D1 pass/fail, and the AC-5 estimate error.</div>
 <p>At least five box trials and two person trials, in this order (<code>data/object_trials.csv</code>); spares 8–11 replace scrapped trials in order.</p>
 <table>
   <tr><th>Trial</th><th>Kind</th><th>Line</th><th>Point x, y (m)</th><th>Run id</th><th>Contact</th><th>Clearance (cm)</th><th>Result</th></tr>
-  <tr><td>1</td><td>box</td><td>L3</td><td>0.987, 1.190</td><td class="blank"></td><td class="blank"></td><td class="blank"></td><td class="blank"></td></tr>
-  <tr><td>2</td><td>person</td><td>L2</td><td>0.812, 0.800</td><td class="blank"></td><td class="blank"></td><td class="blank"></td><td class="blank"></td></tr>
-  <tr><td>3</td><td>person</td><td>L1</td><td>0.802, 0.450</td><td class="blank"></td><td class="blank"></td><td class="blank"></td><td class="blank"></td></tr>
-  <tr><td>4</td><td>box</td><td>L2</td><td>0.841, 0.800</td><td class="blank"></td><td class="blank"></td><td class="blank"></td><td class="blank"></td></tr>
-  <tr><td>5</td><td>box</td><td>L3</td><td>0.941, 1.180</td><td class="blank"></td><td class="blank"></td><td class="blank"></td><td class="blank"></td></tr>
-  <tr><td>6</td><td>box</td><td>L1</td><td>0.708, 0.450</td><td class="blank"></td><td class="blank"></td><td class="blank"></td><td class="blank"></td></tr>
-  <tr><td>7</td><td>box</td><td>L2</td><td>0.922, 0.800</td><td class="blank"></td><td class="blank"></td><td class="blank"></td><td class="blank"></td></tr>
-  <tr><td>8 (spare)</td><td>box</td><td>L4</td><td>1.550, 0.730</td><td class="blank"></td><td class="blank"></td><td class="blank"></td><td class="blank"></td></tr>
-  <tr><td>9 (spare)</td><td>box</td><td>L2</td><td>0.979, 0.800</td><td class="blank"></td><td class="blank"></td><td class="blank"></td><td class="blank"></td></tr>
-  <tr><td>10 (spare)</td><td>box</td><td>L1</td><td>0.898, 0.450</td><td class="blank"></td><td class="blank"></td><td class="blank"></td><td class="blank"></td></tr>
-  <tr><td>11 (spare)</td><td>person</td><td>L1</td><td>0.897, 0.450</td><td class="blank"></td><td class="blank"></td><td class="blank"></td><td class="blank"></td></tr>
+  <tr><td>1</td><td>box</td><td>L3</td><td>1.122, 1.197</td><td class="blank"></td><td class="blank"></td><td class="blank"></td><td class="blank"></td></tr>
+  <tr><td>2</td><td>person</td><td>L3</td><td>0.977, 1.164</td><td class="blank"></td><td class="blank"></td><td class="blank"></td><td class="blank"></td></tr>
+  <tr><td>3</td><td>person</td><td>L1</td><td>0.960, 0.450</td><td class="blank"></td><td class="blank"></td><td class="blank"></td><td class="blank"></td></tr>
+  <tr><td>4</td><td>box</td><td>L2</td><td>0.987, 0.800</td><td class="blank"></td><td class="blank"></td><td class="blank"></td><td class="blank"></td></tr>
+  <tr><td>5</td><td>box</td><td>L4</td><td>1.550, 0.861</td><td class="blank"></td><td class="blank"></td><td class="blank"></td><td class="blank"></td></tr>
+  <tr><td>6</td><td>box</td><td>L1</td><td>0.896, 0.450</td><td class="blank"></td><td class="blank"></td><td class="blank"></td><td class="blank"></td></tr>
+  <tr><td>7</td><td>box</td><td>L2</td><td>1.042, 0.800</td><td class="blank"></td><td class="blank"></td><td class="blank"></td><td class="blank"></td></tr>
+  <tr><td>8 (spare)</td><td>box</td><td>L4</td><td>1.550, 0.771</td><td class="blank"></td><td class="blank"></td><td class="blank"></td><td class="blank"></td></tr>
+  <tr><td>9 (spare)</td><td>box</td><td>L2</td><td>1.081, 0.800</td><td class="blank"></td><td class="blank"></td><td class="blank"></td><td class="blank"></td></tr>
+  <tr><td>10 (spare)</td><td>box</td><td>L1</td><td>1.026, 0.450</td><td class="blank"></td><td class="blank"></td><td class="blank"></td><td class="blank"></td></tr>
+  <tr><td>11 (spare)</td><td>person</td><td>L1</td><td>1.025, 0.450</td><td class="blank"></td><td class="blank"></td><td class="blank"></td><td class="blank"></td></tr>
 </table>
 <h3>For each trial</h3>
 <ol class="steps">
   <li><code>python3 enter_line.py new --trial &lt;n&gt;</code>: it prints where to put the object and which line to request.</li>
-  <li><b>Box:</b> place it (≥ 20 cm tall) centred on the point. <b>Person:</b> the helper waits off the sheet.</li>
+  <li><b>Box:</b> place the test box upright (175 mm tall) centred on the point. <b>Person:</b> the helper waits off the sheet.</li>
   <li><code>bash start_run.sh &lt;run folder&gt;</code>, start the videos, request the line, approve it.
       For a person trial the helper steps onto the point when the robot is about 1 m away on the line, and off after it stops.</li>
   <li>Watch: the robot stops without contact, lifts the pen, and the agent asks

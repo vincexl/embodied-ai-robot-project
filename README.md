@@ -314,7 +314,8 @@ rosa-ws/
 ## Known limits
 
 - The lidar beam is about 12.7 cm above the floor; anything lower is invisible
-  to it. Objects in the paper test must be at least 20 cm tall.
+  to it. Objects in the paper test must be at least 15 cm tall; the boxes used are
+  102 × 133 × 175 mm.
 - If the agent is killed while drawing, the wheels coast about 0.5 s with the
   pen down before the firmware's command timeout stops them. On restart the
   agent resumes from where the pen actually is, so the line is not drawn twice.

@@ -232,7 +232,7 @@ def test_paper_test_meets_d3():
               for ln in m.lines}
     assert len(angles) >= 3                                  # at least one line not parallel to the others
     boxes = [o for o in m.obstacles if o.layer == "EQUIPMENT"]
-    assert len(boxes) == 4 and all(o.height_m >= 0.20 for o in boxes)
+    assert len(boxes) == 4 and all(o.height_m >= 0.15 for o in boxes)   # SF-6/RW-2: 15 cm (175 mm boxes, 2026-11-21)
     assert all(m.in_bounds(x, y) for o in boxes for x, y in o.polygon)
     # every line at least 0.15 m from every box and from the paper edge
     paper = segments_of([(0, 0), (2, 0), (2, 1.5), (0, 1.5)], True)

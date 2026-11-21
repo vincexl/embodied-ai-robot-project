@@ -44,7 +44,7 @@ CONDITIONS = ("map", "odom")    # map = /odometry/global (scan-to-drawing); odom
 N_PER_CONDITION = 5
 N_BOX, N_PERSON, N_SPARE_BOX, N_SPARE_PERSON = 5, 2, 3, 1
 FRACTION = (0.3, 0.7)           # object on the middle of a line: room to see it and stop (SF-1, SF-4)
-MIN_HEIGHT_M = 0.20             # SF-6: lidar beam at about 13 cm
+MIN_HEIGHT_M = 0.15             # SF-6: lidar beam at about 13 cm (was 0.20; 175 mm boxes, 2026-11-21)
 
 
 def run_order(line_ids: list[str], rng: np.random.Generator) -> list[dict]:

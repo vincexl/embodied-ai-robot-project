@@ -16,9 +16,12 @@ Only the operator moves the robot. Keep a hand ready for Ctrl+C at all times.
 - [ ] `data/randomization.json`, `data/run_order.csv` and `data/object_trials.csv`
       are committed (seed 1125, made from `maps/paper_test/mission.json` before any
       run). Do not regenerate them. Run slots in the listed order.
+      (Regenerated once, 2026-11-21 22:40 UTC, same seed, before any real run: the
+      boxes changed to 102 x 133 x 175 mm, and the earlier file's trial points had
+      been drawn from an older line layout. The run order came out identical.)
 - [ ] Battery charged (above 12.0 V at rest).
-- [ ] Objects: four boxes at least 20 cm tall for the plan's `EQUIPMENT`, one more
-      box at least 20 cm tall for the object trials (SF-6: lower objects are invisible
+- [ ] Objects: four 102 x 133 x 175 mm boxes for the plan's `EQUIPMENT`, one more
+      of the same for the object trials (SF-6: objects under about 13 cm are invisible
       to the lidar), and a helper for the two person trials.
 
 ## 1. Pen press and holding tests (RW-6)
@@ -154,7 +157,7 @@ At least five box trials and two person trials, at the points of
 `data/object_trials.csv` in order (spares replace scrapped trials, in order).
 
 - [ ] `python3 enter_line.py new --trial <n>` prints where to put the object and
-      which line to request. Place a box (at least 20 cm tall) centered on that point,
+      which line to request. Place a box (102 x 133 x 175 mm, upright) centered on that point,
       or, for a person trial, have the helper step onto that point when the robot is
       about 1 m away on the line, and step off after the robot stops.
 - [ ] Request the line. Watch: the robot must stop without contact, lift the pen,

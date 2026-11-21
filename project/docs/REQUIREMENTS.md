@@ -159,7 +159,7 @@ are written into the requirements below.
 | SF-3 | An object that moves between scans is treated as a person: the robot stops, lifts the pen and waits until the path has been clear for 3 s, then still asks the operator before going on. | Must | S |
 | SF-4 | The robot keeps at least 20 cm between its footprint and any detected object while moving (the lidar cannot see closer than 12 cm). Stopping from drawing or transit speed must fit inside that margin. | Must | S, R |
 | SF-5 | Existing safety checks stay: battery under 11.0 V refuses motion; a status older than 3 s refuses motion; the firmware's `cmd_vel` timeout stops the wheels; the pen watchdog lifts the pen; `stop_robot` and Ctrl+C always stop the wheels and lift the pen. | Must | T, R |
-| SF-6 | Objects lower than the lidar beam (about 13 cm) are not detected. The real-world test uses objects at least 20 cm tall, and the report states this limit. | Must | I |
+| SF-6 | Objects lower than the lidar beam (about 13 cm) are not detected. The real-world test uses objects at least 15 cm tall (the boxes bought are 175 mm; changed from 20 cm on 2026-11-21), and the report states this limit. | Must | I |
 | SF-7 | The robot never leaves the area of the drawing (the paper sheet, or the room in simulation). A planned or commanded point outside it is refused. | Must | T |
 
 ### 3.8 Agent and operator interaction (AG)
@@ -179,7 +179,7 @@ are written into the requirements below.
 | ID | Requirement | Pri. | Ver. |
 |---|---|---|---|
 | RW-1 | The real-world test has its own DXF, drawn at paper scale, with the paper's outline, every taped box on `EQUIPMENT`, the lines to draw and the dock pose. It goes through the same upload and conversion as any plan. | Must | I |
-| RW-2 | The boxes are tall enough for the lidar (at least 20 cm) and placed so the lidar sees at least three box faces that are not all parallel from every point of every line, so the position is fixed in both directions. | Must | I, R |
+| RW-2 | The boxes are tall enough for the lidar (at least 15 cm; the test uses 102 x 133 x 175 mm boxes, changed 2026-11-21) and placed so the lidar sees at least three box faces that are not all parallel from every point of every line, so the position is fixed in both directions. | Must | I, R |
 | RW-3 | One launch argument (`mode:=sim` or `mode:=real`) selects the robot. Nothing else changes: same agent, tools, planner, localizer and topic names. | Must | I |
 | RW-4 | Real mode is unlocked only after the simulation acceptance tests (section 7.1) have passed on the same plan, and the pass record is in the run folder. | Should | I |
 | RW-5 | Before the first motion in real mode, a start-up check confirms: exactly one Pico session, scans at 10 Hz, IMU and wheel ticks at 50 Hz, battery above 11.5 V, pen homed, camera answering, localization matched. A failed check is reported and blocks motion. | Must | T, R |
