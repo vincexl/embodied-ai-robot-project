@@ -2,3 +2,4 @@
 *.dxf -text
 *.pgm binary
 *.png binary
+*.sh text eol=lf
