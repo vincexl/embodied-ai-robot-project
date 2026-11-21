@@ -46,6 +46,7 @@ class PlannerParams:
     min_approach_m: float = 0.06    # shortest approach tried when a box leaves no room
     draw_margin_m: float = 0.01     # footprint clearance from obstacles while approaching/drawing
     transit_margin_m: float = 0.05  # PL-4: footprint + 5 cm during transits and turns
+    object_margin_m: float = 0.20   # SF-4 / PL-6: footprint + 20 cm from unexpected objects, always
     smear_penalty_m: float = 1.0    # extra cost per crossing of a drawn line (PL-4 Should)
     wheel_half_track_m: float = 0.08  # a wheel passes this close to the path: counts as a crossing
     bounds_margin_m: float = 0.0    # base_link must stay this far inside the bounds (negative = may leave)
@@ -147,7 +148,8 @@ class Planner:
             return float("inf")
         key = (round(p[0], 6), round(p[1], 6))
         if key not in self._pt_cache:
-            self._pt_cache[key] = min(point_polygon_distance(p, ob.polygon) for ob in self.obstacles)
+            self._pt_cache[key] = min(point_polygon_distance(p, ob.polygon) - self._extra(ob)
+                                      for ob in self.obstacles)
         return self._pt_cache[key]
 
     def seg_clearance(self, a: Point, b: Point) -> float:
@@ -155,11 +157,19 @@ class Planner:
             return float("inf")
         key = (round(a[0], 6), round(a[1], 6), round(b[0], 6), round(b[1], 6))
         if key not in self._seg_cache:
-            self._seg_cache[key] = min(segment_polygon_distance(a, b, ob.polygon) for ob in self.obstacles)
+            self._seg_cache[key] = min(segment_polygon_distance(a, b, ob.polygon) - self._extra(ob)
+                                       for ob in self.obstacles)
         return self._seg_cache[key]
 
     def in_bounds(self, p: Point) -> bool:
         return self.m.in_bounds(p, -self.p.bounds_margin_m)
+
+    def _extra(self, ob: Obstacle) -> float:
+        """Extra clearance for inserted/detected objects (they get object_margin_m, not transit_margin_m)."""
+        return 0.0 if ob.mapped else max(0.0, self.p.object_margin_m - self.p.transit_margin_m)
+
+    def _margin(self, ob: Obstacle, margin: float) -> float:
+        return margin if ob.mapped else max(margin, self.p.object_margin_m)
 
     def footprint_at(self, base: Point, heading: float) -> list[Point]:
         return transform_polygon((base[0], base[1], heading), self.robot.footprint)
@@ -167,13 +177,13 @@ class Planner:
     def sweep_clear(self, b0: Point, b1: Point, heading: float, margin: float) -> tuple[bool, str]:
         """Straight move with fixed heading: convex hull of the footprint at both ends."""
         hull = _convex_hull(self.footprint_at(b0, heading) + self.footprint_at(b1, heading))
-        far = self.robot.radius + margin
         for ob in self.obstacles:
-            if segment_polygon_distance(b0, b1, ob.polygon) >= far:
+            mg = self._margin(ob, margin)
+            if segment_polygon_distance(b0, b1, ob.polygon) >= self.robot.radius + mg:
                 continue          # cannot touch: farther than the footprint reaches
             d = polygon_distance(hull, ob.polygon)
-            if d < margin:
-                return False, f"the robot body would pass {d * 100:.1f} cm from {ob.id} (need {margin * 100:.0f} cm)"
+            if d < mg:
+                return False, f"the robot body would pass {d * 100:.1f} cm from {ob.id} (need {mg * 100:.0f} cm)"
         return True, ""
 
     def turn_clear(self, base: Point, h0: float, h1: float, margin: float) -> tuple[bool, str]:
@@ -181,23 +191,37 @@ class Planner:
         dh = wrap(h1 - h0)
         n = max(1, int(abs(dh) / math.radians(5.0)) + 1)
         near = [ob for ob in self.obstacles
-                if point_polygon_distance(base, ob.polygon) < self.robot.radius + margin]
+                if point_polygon_distance(base, ob.polygon) < self.robot.radius + self._margin(ob, margin)]
         for k in range(n + 1):
             if not near:
                 break
             fp = self.footprint_at(base, h0 + dh * k / n)
             for ob in near:
                 d = polygon_distance(fp, ob.polygon)
-                if d < margin:
+                if d < self._margin(ob, margin):
                     return False, f"no room to turn at ({base[0]:.2f}, {base[1]:.2f}): {d * 100:.1f} cm from {ob.id}"
         return True, ""
 
     # ----- transit: visibility graph --------------------------------------
     def _graph_nodes(self) -> list[Point]:
         """Points just outside the required clearance at each convex obstacle corner."""
-        R = self.req + 0.01
         nodes: list[Point] = []
         for ob in self.obstacles:
+            R = self.req + self._extra(ob) + 0.01
+            if len(ob.polygon) == 2:          # wall segment: points beyond both ends
+                (ax, ay), (bx_, by_) = ob.polygon
+                L = math.hypot(bx_ - ax, by_ - ay) or 1.0
+                ux, uy = (bx_ - ax) / L, (by_ - ay) / L
+                for (ex, ey), sgn in (((ax, ay), -1.0), ((bx_, by_), 1.0)):
+                    for side in (-1.0, 0.0, 1.0):
+                        dx, dy = sgn * ux - side * uy, sgn * uy + side * ux
+                        # along the wall's end (side 0), or diagonally past it (sides +-1)
+                        n = math.hypot(dx, dy)
+                        r = R if side == 0.0 else R * math.sqrt(2.0)
+                        c = (ex + r * dx / n, ey + r * dy / n)
+                        if self.in_bounds(c) and self.clearance(c) >= self.req:
+                            nodes.append(c)
+                continue
             pts = [e[0] for e in polygon_edges(ob.polygon)]
             n = len(pts)
             area2 = sum(pts[i][0] * pts[(i + 1) % n][1] - pts[(i + 1) % n][0] * pts[i][1] for i in range(n))
