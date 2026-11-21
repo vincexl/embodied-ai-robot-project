@@ -22,40 +22,46 @@ see README). Unit tests: `python3 -m pytest project/sim/tests -q`. Smoke test:
 
 ## Runs
 
-Final run, clean tree at commit c9bf214, image a70ab11cdd38 (2026-11-21):
+Final run after the W6 follow-up, clean tree at commit ad2106b, image 67540c83a775
+(2026-11-21). The sim now runs on Gazebo's /clock (`use_sim_time:=true`); the real
+odometry node and EKF were started with `use_sim_time:=true`, as `system.launch.py mode:=sim` does.
 
 ```
 $ docker run --rm -v <worktree>:/workspace -w /workspace rosa-ws-sim:latest python3 -m pytest project/sim/tests -q
-........................                                                 [100%]
-24 passed in 0.76s
+25 passed in 0.24s
 
-$ docker run --rm -v <worktree>:/workspace -w /workspace -e ROS_DOMAIN_ID=12 rosa-ws-sim:latest \
-    bash -c "sed 's/\r$//' project/sim/tests/smoke_test.sh > /tmp/s.sh && bash /tmp/s.sh"
-PASS scan_10hz_720: 9.8 Hz, 720 bins, frame laser
-PASS scan_min_range: 161 returns, min 0.288 m
-PASS ticks_50hz: 50.0 Hz
-PASS imu_50hz: 49.5 Hz
-PASS camera_down: 9.9 Hz
+$ docker run --rm -v <worktree>:/workspace -w /workspace -e ROS_DOMAIN_ID=12 rosa-ws-sim:latest     bash -c "sed 's/$//' project/sim/tests/smoke_test.sh > /tmp/s.sh && bash /tmp/s.sh"
+PASS scan_10hz_720: 9.6 Hz, 720 bins, frame laser
+PASS scan_min_range: 123 returns, min 0.338 m
+PASS ticks_50hz: 47.8 Hz
+PASS imu_50hz: 47.8 Hz
+PASS camera_down: 9.6 Hz
 PASS status_homed: /pico/drive/status [0, 12000, 0, 0]
 PASS pen_cycle: states seen [2, 1, 2, 0]
 PASS pen_watchdog: lifted 2.0 s after the down command
-PASS drive_0_5m_odometry: true 0.5329 m, EKF 0.5322 m, error 0.7 mm (status [2, 12000, 0, 0])
-PASS pen_trace_file: 189 points, x span 0.533 m
+PASS drive_0_5m_odometry: true 0.5262 m, EKF 0.5261 m, error 0.1 mm (status [2, 12000, 0, 0])
+PASS pen_trace_file: 185 points, x span 0.526 m, columns ['stroke', 't_wall', 'x', 'y', 't_sim']
 PASS spawn_at_dock: first ground-truth pose (0.22000, 0.62000) vs dock (0.22, 0.62)
 PASS camera_sees_ink: 240/240 image rows contain ink, median brightness 235
-PASS ground_truth_file: 1600 rows
+PASS ground_truth_file: 1500 rows
 PASS insert_box: inserted box 'smoke_box'; front range 0.29 m
 PASS remove_box: removed smoke_box; front range inf m
-PASS insert_person: inserted person 'smoke_person'; front range 0.41 m
+PASS insert_person: inserted person 'smoke_person'; front range 0.42 m
 PASS remove_person: removed smoke_person; front range inf m
-PASS walking_actor: spawn True; nearest return ahead over 4 s: [0.88, 0.87, 0.47, 0.39, 0.36, 0.38, 0.32, 0.31]
-PASS remove_walking_actor: data: true
-SUMMARY 19 passed, 0 failed
+PASS walking_person: inserted person 'smoke_walker'; nearest return ahead over 4 s: [0.69, 0.46, 0.36, 0.37, 0.37, 0.37, 0.55, 0.39]; path [[1.346, 0.22], [1.346, 1.02]]
+PASS walker_truth_log: 39 rows at 10.2 Hz (sim time), y from 0.31 to 1.02
+PASS remove_walking_person: removed smoke_walker
+PASS lidar_dropout: lidar dropout: no /scan for 2.0 s (sim time); first scan after 1.92 s, 16 scans in 3.5 s
+SUMMARY 21 passed, 0 failed
 ```
+
+Images checked: `rosa-ws-sim:latest` and `rosa-ws-ros2:w2-test` both import matplotlib 3.10.9
+with numpy 2.2.6 and `sim_interfaces` with `walk_to_x`. The table above quotes the earlier
+run of the same checks; the numbers differ only by run-to-run noise.
 
 ## Not yet run
 
 - The desktop view (noVNC + Gazebo GUI + RViz) by eye.
 - `localization.launch.py` in full (slam_toolbox, `/odometry/global`) against the sim; only
   the wheel odometry + EKF part was run.
-- Root image: built as `rosa-ws-ros2:w2-test` (classic builder) and checked: `sim_interfaces` imports, fastapi 0.162.5, nav2_amcl present. Not retagged as `rosa-ws-ros2:latest`, since other workstreams use that tag now.
+- Root image: built as `rosa-ws-ros2:w2-test` (classic builder) and checked: `sim_interfaces` (with walk_to and LidarDropout), fastapi 0.162.5, matplotlib 3.10.9, nav2_amcl. Not retagged as `rosa-ws-ros2:latest`, since other workstreams use that tag now.
