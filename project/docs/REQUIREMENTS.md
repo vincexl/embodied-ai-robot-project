@@ -263,7 +263,7 @@ the integration lead's approval and an update here.
 | `/line_check/missing` | `std_msgs/Bool`, latched | line detector | ink missing for over 5 cm while the pen is down; the executor stops |
 | `/line_check/detail`, `/line_check/summary` | `std_msgs/String` (JSON) | line detector | per-frame detail; per-line summary for the job log |
 | `/job/path` | `nav_msgs/Path` (map frame) | executor | base_link path of the current motion; the object detector's corridor |
-| `/sim/insert_object`, `/sim/remove_object` | `InsertObject.srv` / `RemoveObject.srv` (`project/floorplan/interfaces/`) | sim | fields `id, kind (box\|person), x, y, yaw (rad), size_x, size_y, size_z`; reply `success, message` |
+| `/sim/insert_object`, `/sim/remove_object` | `InsertObject.srv` / `RemoveObject.srv` (`project/floorplan/interfaces/`) | sim | fields `id, kind (box\|person), x, y, yaw (rad), size_x, size_y, size_z, walk_to_x, walk_to_y` (walk_to: person only; 0, 0 = stand); reply `success, message` |
 
 In `/line_check`, `offset_mm` and `angle_deg` are `null` when `present` is
 false. Object `x, y` is the centroid of the visible face. Drawings may also

@@ -11,6 +11,8 @@ float64 yaw      # rad, counter-clockwise from +x
 float64 size_x   # m; box: size along its own x; person: footprint (default 0.5)
 float64 size_y   # m; box: size along its own y; person: footprint (default 0.5)
 float64 size_z   # m; height (box default 0.3, person default 1.7)
+float64 walk_to_x  # m, map frame; person only: walks back and forth between (x, y) and here
+float64 walk_to_y  # m; walk_to_x = walk_to_y = 0 means the person stands still (added 2026-11-21)
 ---
 bool success
 string message   # why it failed, or a note (shown on the web page)
