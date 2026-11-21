@@ -202,13 +202,24 @@ def read_gt_pose(run: str) -> np.ndarray:
                      for r in rows]).reshape(-1, 4)
 
 
+def _is_w6_pen_file(path: str) -> bool:
+    """True if path is a pen trace in the W6 layout (t,x,y,pen_down), not W2's stroke file."""
+    if not os.path.exists(path):
+        return False
+    with open(path) as fh:
+        header = fh.readline().strip().split(",")
+    return "t" in header
+
+
 def read_pen_trace(run: str):
     """(xy N x 2, t, pen_down, line_ids or None) of the pen tip.
 
     W6 layout ground_truth/pen_trace.csv (t,x,y,pen_down[,line_id]) if present; else
     W2's ground_truth.csv, whose pen_x, pen_y, pen_state columns at 50 Hz carry the
     sim clock. (W2's own pen_trace.csv has wall time only, so it is not used for timing.)"""
-    if not os.path.exists(os.path.join(run, GT_PEN)) and _w2_rows(run):
+    # W2 writes its own ground_truth/pen_trace.csv (stroke, t_wall, x, y, t_sim: pen-down points
+    # only, no "t" column); that file is not this layout, so the 50 Hz truth file is used.
+    if not _is_w6_pen_file(os.path.join(run, GT_PEN)) and _w2_rows(run):
         rows = _w2_rows(run)
         xy = np.array([[float(r["pen_x"]), float(r["pen_y"])] for r in rows])
         t = np.array([float(r["t_sim"]) for r in rows])

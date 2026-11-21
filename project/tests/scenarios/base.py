@@ -59,6 +59,7 @@ def progress_at_least(line_id: str, metres: float):
         return (r.get("event") == "line_progress" and r.get("line_id") == line_id
                 and float(r.get("progress_m", 0)) >= metres)
     when.line_id = line_id
+    when.metres = metres          # live adapter: measured on the true pen trace (W7)
     when.running_delay_s = metres / DRAW_SPEED_M_S
     return when
 

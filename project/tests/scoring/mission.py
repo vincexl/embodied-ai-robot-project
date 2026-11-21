@@ -46,6 +46,9 @@ def validate_mission(m: dict) -> list[str]:
             if not (x0 <= x <= x1 and y0 <= y <= y1):
                 p.append(f"line {ln['id']} point ({x}, {y}) is outside the bounds")
     for ob in m["obstacles"]:
-        if len(ob.get("polygon", [])) < 3:
+        # W1's converter writes a wall as a 2-point segment (floorplan/README.md, inside the
+        # section 6.3 schema); every other obstacle is an outline. W7 integration, 2026-11-21.
+        wall = ob.get("layer") == "WALLS" and len(ob.get("polygon", [])) == 2
+        if len(ob.get("polygon", [])) < 3 and not wall:
             p.append(f"obstacle {ob.get('id')} polygon has fewer than three corners")
     return p

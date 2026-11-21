@@ -33,3 +33,16 @@ def test_w2_ground_truth_csv_is_read_and_scored(tmp_path):
     assert l1["passed"] and l1["worst"]["position_error_mm"] == pytest.approx(1.0, abs=0.6)
     assert out["draw_speed"]["median_m_s"] == pytest.approx(0.05, rel=0.01)
     json.load(open(os.path.join(run, rf.SCORE)))
+
+
+def test_w2_stroke_file_beside_truth_is_not_read_as_w6_trace(tmp_path):
+    """W2 also writes ground_truth/pen_trace.csv (stroke, t_wall, x, y, t_sim) with no "t"
+    column; the reader must keep using the 50 Hz truth file. W7 integration, 2026-11-21."""
+    run = rf.create_run("sim", "w2pen", FIX, root=str(tmp_path))
+    rows = [[f"{1.7e9 + i * 0.02:.3f}", f"{i * 0.02:.3f}", "0.5", "0.35", "0.0", f"{0.6 + i * 0.001:.5f}",
+             "0.35", 1 if 10 <= i < 90 else 0] for i in range(100)]
+    rf.write_csv(os.path.join(run, rf.W2_TRUTH), ["t_wall", "t_sim", "x", "y", "yaw", "pen_x", "pen_y", "pen_state"], rows)
+    rf.write_csv(os.path.join(run, rf.GT_PEN), ["stroke", "t_wall", "x", "y", "t_sim"],
+                 [[1, f"{1.7e9 + 0.2:.3f}", "0.61", "0.35", "0.2"]])
+    xy, t, down, ids = rf.read_pen_trace(run)
+    assert len(t) == 100 and down.sum() == 80 and t[0] == 0.0
