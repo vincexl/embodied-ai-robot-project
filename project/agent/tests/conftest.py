@@ -102,3 +102,14 @@ def mission_with(tmp_path: Path, **changes) -> Mission:
 
 OBJ = {"id": "OBJ1", "x": 0.80, "y": 0.70, "size_m": 0.25, "moving": False, "distance_m": 0.30}
 PERSON = {"id": "P1", "x": 0.80, "y": 0.72, "size_m": 0.40, "moving": True, "distance_m": 0.35}
+
+
+@pytest.fixture(autouse=True)
+def placeholder_pen_offset(monkeypatch):
+    """Stub-planner tests use the brief's placeholder pen tip (-0.08, 0) so the line order
+    they script against does not change when W2's cad_offsets.yaml changes. The real
+    geometry is exercised by test_w3_backend.py through W3's planner."""
+    import mission
+    import stub_nav
+    monkeypatch.setattr(mission, "pen_tip_offset", lambda: mission.PEN_TIP_PLACEHOLDER)
+    monkeypatch.setattr(stub_nav, "pen_tip_offset", lambda: mission.PEN_TIP_PLACEHOLDER)

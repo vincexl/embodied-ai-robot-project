@@ -1,0 +1,1 @@
+{"ts": "2026-11-21T12:50:00.389473+00:00", "kind": "note", "line_id": "-", "note": "battery 10.60 V is below 11.00 V; charge it before driving", "source": "refusal", "tool": "start_marking_job", "arguments": {"line_ids": ["L3"]}}

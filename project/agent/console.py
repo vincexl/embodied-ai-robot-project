@@ -84,7 +84,11 @@ class Console:
         # Through a pipe (W6's scenario runner reads the agent line by line) a prompt must
         # end with a newline, or the reader never sees the question.
         self.write(f"Operator> {prompt}" + ("" if sys.stdin.isatty() else "\n"), "operator")
-        answer = input()
+        try:
+            answer = input()
+        except EOFError:            # no operator any more: the safe answer
+            answer = "abort"
+            self.write("abort   (input closed)\n", "operator")
         if self.trace:
             self.trace.write(answer + "\n")
         return answer

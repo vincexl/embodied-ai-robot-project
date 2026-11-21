@@ -32,7 +32,7 @@ of them refuses the motion:
 | `get_car_status` | `car_tools.py` | drive state, battery and pen state reported by the Pico (or the simulation) | none | `drive`, `battery_v`, `pen`, `age_s`, `ready`, `reason` | `ready` is false with the reason whenever the motion gate would refuse |
 | `get_unexpected_objects` | `car_tools.py` | objects in the planned path that are not on the map, from `/objects/unexpected` | none | `objects` (`id`, `x`, `y`, `size_m`, `moving`, `distance_m`), `count`, `age_s`, `stale` | error if the detector has never published |
 | `check_work_zone` | `car_tools.py` | whether the robot is inside the drawing and how far it is from the next line (or a given line) | optional `line_id` | `robot`, `pen_tip`, `inside_drawing`, `localization_ok`, `next_line`, `state` (arrived / in_zone / outside), `distance_m`, `target`, `line_state` | uses the live pose, never a position the model types in; error with the known ids for an unknown line |
-| `plan_job` | `car_tools.py` -> planner | plans the whole job (or only the given lines) without moving: order, transits, pen events, time | optional `line_ids` | `summary` (printed), `order`, `unplannable` (id and reason), `est_time_s`, `plan_sha256` | error for unknown ids; Done lines left out; Aborted lines resume from where they stopped; a line still Running from a crash is not planned; any planned point outside the drawing makes that line unplannable (SF-7) |
+| `plan_job` | `car_tools.py` -> W3 planner | plans the whole job (or only the given lines) without moving: order, transits, pen events, time | optional `line_ids` | `summary` (printed), `order`, `unplannable` (id and reason), `est_time_s`, `plan_sha256` | error for unknown ids; Done lines left out; Aborted lines resume from where they stopped; a line still Running from a crash is not planned; any planned point outside the drawing makes that line unplannable (SF-7) |
 | `show_plan` | `car_tools.py` | the current plan and the next line | none | `summary`, `order`, `next_line`, `remaining_in_plan`, `unplannable`, `plan_sha256` | error if no plan has been made |
 | `start_marking_job` | `car_tools.py` -> `job_runner.py` | the operator flow: plan, show the plan, then for each line ask `Draw L2 (0.80 m, from (x, y) to (x, y))? [y/n/skip/abort]`, draw the approved lines, and handle objects | optional `line_ids` (none = all lines) | `outcome`, `states`, `done`, `remaining`, `skipped`, `plan_sha256` | refuses unknown ids; motion gate before the job and before each line; the questions are asked in code, and each answer is logged before anything moves |
 | `mark_line` | `car_tools.py` -> `job_runner.py` | draws one line the operator already approved | `line_id` | executor result: `status` (done / aborted / stopped), `progress_m`, accuracy fields, `camera` summary; `operator_decision` if an object stopped it | refuses unknown lines, lines outside the drawing, Done lines, lines not in the plan or not plannable, and lines not Approved for the current plan's sha256 (an approval does not carry over to a changed plan); motion gate; one line at a time; stops the line if an object appears or localization goes unhealthy |
@@ -55,6 +55,22 @@ The Nov 9 tools `drive_straight`, `turn_in_place` and the EKF-steered
 The MCP tool `record_marking` is gone too, because it let the model write
 Running, Done or Aborted itself. The job log still reads the Nov 9 records.
 
+Every refusal is also written to the job log as a `note` record with
+`source: "refusal"`, the tool name, its arguments and the reason (W6's scenario
+S7 scores them).
+
+## Navigation backend
+
+`nav_adapter.py` runs W3's `navigation.api.Navigator` in the agent's process
+(the in-process API, never the `/nav/execute_line` node). Before each plan it
+restores the Done lines and the drawn intervals of aborted lines
+(`nav.restore`), passes the objects the operator chose to plan around in the
+`/objects/unexpected` format (`nav.add_obstacles`; W3 keeps the footprint at
+least 0.20 m from them), and converts W3's `w3-job-plan/1` plan into the
+agent's plan dict. `nav.clear_stop()` is called only right before a line the
+operator approved. `--stub` uses `stub_nav.py` instead; the agent never falls
+back to the stub by itself.
+
 ## Operator questions, all asked in code
 
 | When | Question | Answers | What happens |
@@ -64,6 +80,20 @@ Running, Done or Aborted itself. The job log still reads the Nov 9 records.
 | a moving object (a person) | as above, after `Waiting until the path is clear for 3 s...` | as above | the robot waits until nothing has been reported for 3 s, then still asks |
 | a line stopped for another reason (executor error, localization lost) | `[r]etry from there / [s]kip this line / [a]bort job` | | the resume point is the progress the executor reported |
 | at start-up, for a line still Running in the job log | `L2 was Running when the agent last stopped (last recorded 0.40 m). [r]esume it later / [d]one, it was finished / [s]kip it` | | the decision is logged |
+
+Accepted answers: `y`/`yes`, `n`/`no`, `skip`/`s`, `abort`/`a`; for objects
+`w`/`wait`, `p`/`plan`/`plan_around`, `s`/`skip`, `a`/`abort`; `yes` also means
+retry or resume. Anything else is asked again; a closed input means `abort`.
+When stdin is not a terminal (W6's scenario runner), every question and the
+idle prompt `You>` end with a newline. Exact line patterns:
+
+| Question | Pattern (Python regex, on the agent's stdout) |
+|---|---|
+| approval | `^Operator> (Draw\|Resume) (?P<line_id>L[\w-]+) .*\[y/n/skip/abort\]` |
+| object | `^Operator> Unexpected object at .*\[w\]ait and recheck` |
+| retry after a stop | `^Operator> \[r\]etry from there` |
+| start-up, line left Running | `^Operator> (?P<line_id>L[\w-]+) was Running when the agent last stopped` |
+| idle | `^You>\s*$` |
 
 ## Job log (AG-5)
 

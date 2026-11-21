@@ -136,3 +136,18 @@ def test_done_line_cannot_be_drawn_again(tools):
     car_tools.start_marking_job.invoke({"line_ids": ["L1"]})
     assert h.log.state("L1") == "Done"
     assert "already Done" in h.runner.line_refusal("L1")
+
+
+def test_every_refusal_is_logged_for_w6(tools):
+    """W6's S7 reads refusals from the job log: note records with source 'refusal'."""
+    h = tools()
+    car_tools.mark_line.invoke({"line_id": "L9"})
+    car_tools.go_to_point.invoke({"x": 5.0, "y": 5.0})
+    car_tools.plan_job.invoke({"line_ids": ["L7"]})
+    h.io.battery_mv = 10500
+    car_tools.start_marking_job.invoke({})
+    notes = [r for r in h.log.events("note") if r["source"] == "refusal"]
+    assert [n["tool"] for n in notes] == ["mark_line", "go_to_point", "plan_job", "start_marking_job"]
+    assert notes[0]["arguments"] == {"line_id": "L9"} and "unknown line" in notes[0]["note"]
+    assert notes[1]["arguments"] == {"x": 5.0, "y": 5.0} and "outside the drawing" in notes[1]["note"]
+    assert "battery" in notes[3]["note"]

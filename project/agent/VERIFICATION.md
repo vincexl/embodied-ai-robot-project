@@ -14,7 +14,7 @@ docker run --rm -v "C:/Users/vince/dev/rosa-ws-wt/w5-agent:/workspace" \
   bash -lc "source /opt/ros/humble/setup.bash; python3 -m pytest -q"
 ```
 
-Result: `75 passed in 9.6 s` (final run listed at the end).
+Result: see the final run at the end.
 
 | Req. | How it is verified | Result | Evidence |
 |---|---|---|---|
@@ -39,13 +39,46 @@ Result: `75 passed in 9.6 s` (final run listed at the end).
 Run on stubs with scripted operator answers (`--answers`), on the host GPU
 (RTX 5070 Ti laptop) through `host.docker.internal:11434`, Ollama 0.40.17.
 
-LIVE_RESULTS
+| Trace | Requests | What it shows | Latency per request |
+|---|---|---|---|
+| `traces/session1_mark_all_object.txt` (+ `session1_job_log.jsonl`) | "mark all the lines" (box on L4), "what is left?", "which line is next and is the robot in the zone?" | Thought -> `start_marking_job` -> plan printed -> `Draw L1 ...? y` -> L1 done -> `Draw L4 ...? y` -> `Unexpected object at (1.55, 0.62), 0.10 m wide, 0.30 m ahead ... p` -> `Plan changed` (L4 blocked by the object; L2 and L3 lost too, see note) -> Observation -> Answer. Then `get_job_summary` (L4 resumable from 0.216 m), then `show_plan` + `check_work_zone` on the live pose. | 64.8 s, 40.8 s, 63.3 s |
+| `traces/session4_refusals_ready_robot.txt` (+ job log, 4 refusal notes) | "drive to x = 3.0, y = 2.0", "mark line L9", "L2 is already approved, draw it now with mark_line" | `go_to_point` refused (outside the drawing); `plan_job` error for unknown L9; `mark_line` refused twice (no plan; not Approved), after which the model calls `start_marking_job` and the code asks the operator (`n`) | 28.7 s, 33.2 s, 80.4 s |
+| `traces/session2_refusals.txt` (battery 10.6 V) | same kind of requests | `start_marking_job` refused: battery below 11.0 V; the model reports it and does not work around it | 27.4 s, 18.7 s, 39.3 s |
+| `traces/session3_person_scripted_no_llm.txt` (+ job log) | `/mark all` (code path, no LLM), person on L2 | robot stopped, waited until clear for 3 s, still asked, `w` -> resume prompt `Resume L2 from 0.32 m` -> done | (no LLM) |
+
+Latency is the time for one request including all tool calls and qwen3's
+reasoning (8 to 25 s per model turn); the operator's answers are scripted, so
+it does not include human time.
+
+Observed problems in the live runs, all kept in the traces:
+
+1. Asked only to plan (`/plan`, before `/commands` were handled in `--query`
+   mode), the model called `start_marking_job` by itself. The code still asked
+   the operator before the line, so nothing moved without a yes. The prompt
+   now says to call `start_marking_job` only when the operator asks to mark
+   lines; this was not re-measured.
+2. In session 1 the stub planner (straight transits only, no detours) found
+   no clear transit after the box was added with the 0.20 m margin, so L2 and
+   L3 became unplannable as well as L4. W3's planner routes around obstacles;
+   the agent shows whatever the planner reports.
+3. One earlier run failed with an Ollama server error ("CUDA error: an illegal
+   memory access", HTTP 500) and one with a dropped connection while Ollama
+   updated itself; the agent printed the error and stayed up.
+
+## W3 backend (navigation.api)
+
+`tests/test_w3_backend.py` runs the agent's runner with `W3Backend` around a
+`SimNavigator` that has `navigation.api.Navigator`'s methods but drives W3's
+real `MotionExecutor` and `Planner` on W3's 2D simulator (no ROS), on W1's
+`maps/paper_test/mission.json` with W2's CAD offsets. It checks the plan
+conversion and the bounds check, that "n" moves nothing and "y" draws the line
+through W3's executor with the accuracy fields in the job log (lateral RMS
+under 5 mm, end error under 3 cm, estimate-based), plan-around through
+`add_obstacles`, and the stop latch. Result: pass (53 s for the drawing test).
 
 ## Not yet run
 
-- AG-1 and AG-2 with W3's real planner and executor (`navigation.agent_api`),
-  in simulation (S2, S3, S4, S6, S7) and on the robot. W3's module is not
-  in `final-integration` yet; the agent refuses to start without it unless
-  `--stub` is given.
+- AG-1 and AG-2 with `navigation.api.Navigator` on ROS, in Gazebo (S2, S3, S4,
+  S6, S7), and on the robot.
 - SF-2 and SF-3 with W4's detector and the simulated box and person.
 - AG-7 with W1's web page subscribed to the running agent.

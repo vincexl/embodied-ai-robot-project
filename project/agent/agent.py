@@ -61,8 +61,10 @@ PROMPTS = dict(
         "Running, Aborted, Done, Skipped) come from the job log tools get_job_summary and "
         "get_line_status."),
     critical_instructions=(
-        "To mark lines, call start_marking_job: it plans the whole job, shows the plan, and asks "
-        "the operator before each line. Use line_ids for specific lines, nothing for all lines. "
+        "Call start_marking_job only when the operator asks you to mark or draw lines: it plans "
+        "the whole job, shows the plan, and asks the operator before each line. Use line_ids for "
+        "specific lines, nothing for all lines. If the operator only asks for a plan, call "
+        "plan_job and stop there. "
         "It checks the robot's readiness itself; do not use the generic ros2_ tools to decide "
         "whether you can work. "
         "You cannot approve a line and you must not ask the operator for approval yourself: the "
@@ -140,7 +142,7 @@ def build_runner(args, console: Console) -> JobRunner:
         dock = mission.dock
         io = StubRobotIO(dock["x"], dock["y"], dock.get("heading_deg", 0.0))
         if args.scenario == "object":
-            io.scenario["L3"] = {"object": {"id": "OBJ1", "x": 0.90, "y": 1.00, "size_m": 0.25,
+            io.scenario["L4"] = {"object": {"id": "OBJ1", "x": 1.55, "y": 0.62, "size_m": 0.10,
                                             "moving": False, "distance_m": 0.30}}
         elif args.scenario == "person":
             io.scenario["L2"] = {"object": {"id": "P1", "x": 0.80, "y": 0.72, "size_m": 0.40,
@@ -252,7 +254,7 @@ async def main() -> None:
     p = argparse.ArgumentParser(description="Line-marking ROSA agent")
     p.add_argument("--stub", action="store_true", help="stub robot and stub planner, no ROS")
     p.add_argument("--scenario", choices=("none", "object", "person", "low_battery"), default="none",
-                   help="stub only: a box appears on L3, a person on L2, or the battery is low")
+                   help="stub only: a box appears on L4, a person on L2, or the battery is low")
     p.add_argument("--mission", help="mission.json (default: the active job, see mission.py)")
     p.add_argument("--answers", help="scripted operator answers, comma-separated (for traces)")
     p.add_argument("--query", action="append", help="run these requests and exit")
@@ -277,8 +279,9 @@ async def main() -> None:
         if args.query:
             for q in args.query:
                 console.say(f"\nYou> {q}")
-                latency = await run_query(agent, runner, console, q)
-                console.say(f"[latency {latency:.1f} s]")
+                if not run_command(q, runner, console):
+                    latency = await run_query(agent, runner, console, q)
+                    console.say(f"[latency {latency:.1f} s]")
             return
         console.say(f"\nLine-marking agent ready. Commands: {COMMANDS}\n")
         while True:

@@ -162,3 +162,14 @@ def test_object_seen_while_the_executor_is_driving(tmp_path):
     assert h.log.state("L1") == "Aborted"
     assert h.op.prompts[-1].startswith("Unexpected object")
     assert job_runner  # imported for clarity of what is under test
+
+
+def test_w6_answer_words_and_object_passed_through(harness):
+    """W6's scripted operator answers 'yes' and 'plan_around'; the object keeps x, y, size_m
+    so W3 can hold the footprint 0.20 m away (PL-6)."""
+    h = harness(["yes", "yes", "yes", "yes", "plan_around"])
+    _l2_object(h)
+    h.runner.run_job()
+    obs = h.runner.extra_obstacles[0]
+    assert (obs["x"], obs["y"], obs["size_m"]) == (0.80, 0.70, 0.25)
+    assert h.log.events("object")[-1]["decision"] == "plan"
