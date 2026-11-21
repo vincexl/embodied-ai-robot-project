@@ -153,3 +153,17 @@ def test_w3_result_conversion():
     r = convert_w3_result({"status": "done", "rms_lateral_error_mm": 1.2, "max_lateral_error_mm": 3.0,
                            "end_error_mm": {"along": 3.0, "lateral": 4.0}, "progress_m": 0.85})
     assert r["lateral_rms_mm"] == 1.2 and r["end_error_m"] == 0.005
+
+
+def test_a_line_drawn_from_its_far_end_reports_what_was_drawn():
+    """Live trace 2026-11-21: 'L2 done (0.00 m)'. W3's progress_m is the pen's position along
+    the line (0 at the first point); the agent reports the drawn length (W8)."""
+    r = convert_w3_result({"status": "done", "drawn_m": 0.58, "progress_m": 0.0,
+                           "drawn_intervals": [[0.0, 0.58]]})
+    assert r["progress_m"] == 0.58 and r["position_m"] == 0.0
+    r = convert_w3_result({"status": "aborted", "drawn_m": 0.2, "progress_m": 0.18,
+                           "drawn_intervals": [[0.18, 0.58], [0.0, 0.1]]})       # resumed, overlap-free
+    assert r["progress_m"] == 0.5
+    r = convert_w3_result({"status": "aborted", "drawn_m": 0.2, "progress_m": 0.3,
+                           "drawn_intervals": [[0.0, 0.3], [0.25, 0.4]]})       # overlap counted once
+    assert r["progress_m"] == 0.4

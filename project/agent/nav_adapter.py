@@ -135,6 +135,19 @@ def convert_w3_plan(plan: dict, mission: dict) -> dict:
             "planner": "navigation.api", "planner_text": plan.get("text", "")}
 
 
+def union_length(intervals) -> float:
+    """Length covered by intervals [[a, b], ...] along a line, overlaps counted once."""
+    total, end = 0.0, None
+    for a, b in sorted((min(a, b), max(a, b)) for a, b in intervals):
+        if end is None or a > end:
+            total += b - a
+            end = b
+        elif b > end:
+            total += b - end
+            end = b
+    return round(total, 4)
+
+
 def convert_w3_result(r: dict) -> dict:
     """W3's execute_line result -> the agent's result (keeps W3's fields too)."""
     out = dict(r)
@@ -144,7 +157,14 @@ def convert_w3_result(r: dict) -> dict:
         out["reason"] = f"executor refused: {r.get('reason', '')}"
     elif status == "aborted" and r.get("abort_code") == "safety_stop":
         out["status"] = "stopped"
-    out["progress_m"] = float(r.get("progress_m", r.get("drawn_m", 0.0)) or 0.0)
+    # W3's progress_m is where along the line (from its first point) the pen stopped: 0.0 for
+    # a line drawn in full from its far end, so the terminal said "L2 done (0.00 m)". The
+    # agent's progress_m is how much of the line is drawn: the union of the drawn intervals
+    # (W8, 2026-11-21). W3's value is kept as position_m.
+    out["position_m"] = float(r.get("progress_m", r.get("drawn_m", 0.0)) or 0.0)
+    intervals = r.get("drawn_intervals") or []
+    out["progress_m"] = (union_length(intervals) if intervals
+                         else float(r.get("drawn_m", r.get("progress_m", 0.0)) or 0.0))
     if r.get("rms_lateral_error_mm") is not None:
         out["lateral_rms_mm"] = r["rms_lateral_error_mm"]
     if r.get("max_lateral_error_mm") is not None:
