@@ -181,6 +181,20 @@ def cmd_new(args) -> None:
     print(f"run folder: {run}")
 
 
+def estimate_end(args):
+    """AC-5 estimate: --est-end x,y if given, else <run>/estimate/end_estimate.json (written by
+    capture_end.py right after the line; added 2026-11-21), else None."""
+    if args.est_end:
+        return tuple(float(v) for v in args.est_end.split(","))
+    path = os.path.join(args.run, "estimate", "end_estimate.json")
+    if os.path.exists(path):
+        with open(path) as fh:
+            tip = json.load(fh)["pen_tip"]
+        print(f"estimate end from {os.path.relpath(path, args.run)}: {tip[0]:.3f}, {tip[1]:.3f}")
+        return float(tip[0]), float(tip[1])
+    return None
+
+
 def cmd_rule(args) -> None:
     marks = {m["id"]: (m["x"], m["y"]) for m in json.load(open(os.path.join(args.run, "reference_marks.json")))["marks"]}
     ln = next(x for x in rf.read_mission(args.run)["lines"] if x["id"] == args.line)
@@ -189,7 +203,7 @@ def cmd_rule(args) -> None:
     end = trilaterate(parse_dists(args.end), marks, seg[1])
     offsets = [float(v) for v in args.offsets.split(",")] if args.offsets else [0.0, 0.0]
     pts = rule_points(start, end, offsets)
-    est = tuple(float(v) for v in args.est_end.split(",")) if args.est_end else None
+    est = estimate_end(args)
     store(args.run, args.line, args.segment, args.repeat, "rule", pts,
           {"start": args.start, "end": args.end, "offsets_mm": args.offsets}, args.note or "", args.overwrite, est)
     rf.update_run_json(args.run, status="completed", ended=rf.read_run_json(args.run).get("ended")
@@ -201,7 +215,7 @@ def cmd_photo(args) -> None:
     groups: dict = {}
     for r in rows:
         groups.setdefault((r["line_id"], int(r["segment"])), []).append([float(r["x_m"]), float(r["y_m"])])
-    est = tuple(float(v) for v in args.est_end.split(",")) if args.est_end else None
+    est = estimate_end(args)
     for (lid, seg), pts in groups.items():
         if args.line and lid != args.line:
             continue
