@@ -37,6 +37,7 @@ add_executable(pico_fusion
   pico_fusion.c
   picow_udp_transport.c
   tb6612.c
+  pen_stage.c
 )
 
 # Added: import the Cortex-M33 micro-ROS archive and headers.

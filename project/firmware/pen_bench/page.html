@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pen stage bench</title>
+<!-- Served by the pen_bench firmware (Claude-written, 2026-11-19). No external files. -->
+<style>
+:root { --ink:#1d2733; --mute:#5b6876; --line:#d5dde6; --bg:#f4f6f9; --card:#fff; --blue:#1f5fa8; --ok:#1e7b3a; --bad:#b3261e; --warn:#a15c00; }
+* { box-sizing: border-box; }
+body { margin:0; font:15px/1.45 system-ui, "Segoe UI", sans-serif; color:var(--ink); background:var(--bg); }
+header { position:sticky; top:0; z-index:5; display:flex; align-items:center; gap:14px; padding:10px 18px; background:#16212e; color:#fff; }
+header h1 { font-size:17px; margin:0; font-weight:600; }
+#link { font-size:13px; padding:2px 8px; border-radius:10px; background:#3a4756; }
+#link.on { background:var(--ok); } #link.off { background:var(--bad); }
+#stop { margin-left:auto; background:var(--bad); color:#fff; border:0; border-radius:6px; padding:9px 26px; font-size:16px; font-weight:700; cursor:pointer; }
+main { max-width:1180px; margin:0 auto; padding:16px; display:grid; grid-template-columns:repeat(auto-fit,minmax(340px,1fr)); gap:14px; }
+section { background:var(--card); border:1px solid var(--line); border-radius:8px; padding:14px 16px; }
+section.wide { grid-column:1/-1; }
+h2 { font-size:15px; margin:0 0 10px; }
+h3 { font-size:14px; margin:14px 0 6px; }
+p { margin:6px 0; } .mute { color:var(--mute); font-size:13px; }
+.big { font-size:30px; font-weight:700; font-variant-numeric:tabular-nums; }
+.row { display:flex; flex-wrap:wrap; gap:6px; align-items:center; margin:6px 0; }
+button { font:inherit; padding:6px 12px; border:1px solid #9fb0c2; border-radius:5px; background:#eef2f6; cursor:pointer; }
+button:hover { background:#e1e8f0; } button.main { background:var(--blue); color:#fff; border-color:var(--blue); }
+input, select { font:inherit; padding:5px 7px; border:1px solid #9fb0c2; border-radius:5px; width:90px; }
+select { width:auto; min-width:90px; }
+label.f { display:flex; flex-direction:column; font-size:13px; color:var(--mute); gap:2px; }
+table { border-collapse:collapse; width:100%; font-size:14px; }
+td { padding:3px 6px; border-bottom:1px solid #eef1f4; } td:first-child { color:var(--mute); width:46%; }
+.badge { display:inline-block; padding:1px 8px; border-radius:10px; font-size:13px; font-weight:600; }
+.b-ok { background:#e3f2e7; color:var(--ok); } .b-bad { background:#fbe5e3; color:var(--bad); } .b-mid { background:#fff1dc; color:var(--warn); } .b-off { background:#eceff3; color:var(--mute); }
+#sw { font-size:22px; padding:6px 14px; }
+#fault { display:none; background:#fbe5e3; border:1px solid #e9b4ae; color:var(--bad); border-radius:6px; padding:8px 10px; margin-top:8px; }
+#log { height:240px; overflow:auto; font:12.5px/1.4 ui-monospace, Consolas, monospace; background:#0f1720; color:#d6e2ee; border-radius:6px; padding:8px; }
+#log .cmd { color:#8ec5ff; } #log .bad { color:#ff9c92; } #log .ok { color:#9fe0b0; }
+ol.steps { margin:0; padding-left:20px; } ol.steps li { margin:6px 0; }
+.result { background:#f2f6fa; border-radius:6px; padding:6px 9px; margin:6px 0; font-size:14px; }
+.zeros { display:flex; flex-wrap:wrap; gap:4px; margin-top:6px; }
+.zeros span { min-width:34px; text-align:center; padding:2px 4px; border-radius:4px; font-variant-numeric:tabular-nums; font-size:13px; }
+kbd { border:1px solid #b9c4d0; border-bottom-width:2px; border-radius:3px; padding:0 4px; font-size:12px; background:#fafbfc; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Pen stage bench</h1>
+  <span id="link">connecting</span>
+  <span class="mute" style="color:#b9c6d4">Keys: <kbd>↓</kbd> jog +1 (toward paper) <kbd>↑</kbd> jog −1 <kbd>Esc</kbd> stop</span>
+  <button id="stop" title="Stop (Esc)">STOP</button>
+</header>
+<main>
+
+<section>
+  <h2>Stage</h2>
+  <div class="row" style="justify-content:space-between">
+    <div><div class="mute">Position (steps from the top edge)</div><div class="big" id="pos">–</div><div class="mute" id="mm"></div></div>
+    <div style="text-align:right"><div class="mute">Photo interrupter beam</div><span id="sw" class="badge b-off">–</span><div class="mute" id="swraw"></div></div>
+  </div>
+  <table>
+    <tr><td>Job</td><td id="job">–</td></tr>
+    <tr><td>Homed</td><td id="homed">–</td></tr>
+    <tr><td>Span (top edge to bottom edge)</td><td id="span">–</td></tr>
+    <tr><td>Top edge error: last / largest</td><td id="zlast">–</td></tr>
+    <tr><td>Bottom edge error: last / largest</td><td id="blast">–</td></tr>
+    <tr><td>Steps taken since power-up</td><td id="steps">–</td></tr>
+  </table>
+  <div id="fault"><b>Fault:</b> <span id="faulttext"></span><div class="row"><button data-c="home">Home (clears it)</button><button data-c="clear">Clear only</button></div></div>
+</section>
+
+<section>
+  <h2>Move</h2>
+  <div class="row"><button class="main" data-c="home">Home</button><button data-c="up">Up (to the top edge)</button><button data-c="down">Down (to the bottom edge)</button></div>
+  <p class="mute">Every move stops where the beam goes from clear to blocked, so a jog cannot run past an edge of the limiter window.</p>
+  <h3>Jog (+ is toward the paper)</h3>
+  <div class="row">
+    <button data-c="jog -10">−10</button><button data-c="jog -1">−1</button>
+    <button data-c="jog 1">+1</button><button data-c="jog 10">+10</button>
+  </div>
+  <div class="row"><input id="jogN" type="number" value="5"><button id="jogBtn">Jog</button>
+    <input id="gotoN" type="number" value="0"><button id="gotoBtn">Go to</button></div>
+  <h3>Type a command</h3>
+  <div class="row"><input id="cmdline" style="flex:1;width:auto" placeholder="e.g. cycle 5 500   (help for the list)"><button id="cmdBtn">Send</button></div>
+</section>
+
+<section>
+  <h2>Settings</h2>
+  <div class="row">
+    <label class="f">Step rate (steps/s)<input id="s_rate" type="number" min="1" max="1000"></label>
+    <label class="f">Run duty (%)<input id="s_run" type="number" min="0" max="100"></label>
+    <label class="f">Hold duty (%)<input id="s_hold" type="number" min="0" max="100"></label>
+  </div>
+  <div class="row">
+    <label class="f">Idle coils<select id="s_idle"><option value="off">off (STBY low)</option><option value="hold">hold (hold duty)</option><option value="brake">short brake</option></select></label>
+    <label class="f">GP19 when blocked<select id="s_level"><option value="0">0</option><option value="1">1</option></select></label>
+    <label class="f">Debounce (reads)<input id="s_debounce" type="number" min="1" max="20"></label>
+  </div>
+  <div class="row">
+    <label class="f">Direction<select id="s_invert"><option value="0">normal</option><option value="1">inverted</option></select></label>
+    <label class="f">Stepping<select id="s_micro"><option value="1">full steps</option><option value="2">1/2 steps</option><option value="4">1/4 steps</option><option value="8">1/8 steps</option><option value="16">1/16 steps</option></select></label>
+    <label class="f">Span (steps, 0 = learn)<input id="s_span" type="number" min="0"></label>
+    <label class="f">Press (steps past bottom edge)<input id="s_press" type="number" min="0" max="20"></label>
+  </div>
+  <p class="mute">Changes are sent as soon as you leave a box. The firmware starts from <code>pen_config.h</code> (<span id="cfg"></span>) and forgets your changes at power-off; copy final values into the guide.</p>
+</section>
+
+<section class="wide">
+  <h2>Bench checks, in order (Test 1 of the companion guide)</h2>
+  <ol class="steps">
+    <li><b>Direction.</b> Press <b>+1</b> a few times. The carriage must move <i>down</i>, toward the paper. If it moves up, set Direction to inverted.</li>
+    <li><b>Sensor level.</b> With the carriage inside the limiter window, slide a card into the photo interrupter's slot and take it out again, watching the beam badge and the GP19 reading. The level it shows while the card is in is the one to set as "GP19 when blocked": your KS0487 measured 1 (high). Then the badge reads BLOCKED only while the slot is blocked.</li>
+    <li><b>Home.</b> Press <b>Home</b>. The carriage rises until the limiter blocks the beam at the top edge, and the position becomes 0. If it starts at an end, it first steps up to find out which end it is at. Home again a few times: the top edge error should stay within ±1 step.</li>
+    <li><b>Span and steps per millimetre.</b> Press <b>Down</b>. The carriage goes to the bottom edge, and the firmware learns the span in steps. Measure how far the carriage moved between Up and Down with calipers.
+      <div class="row">Measured: <input id="m100" type="number" step="0.01"> mm <button id="m100calc">Check</button></div>
+      <div class="result" id="m100out">Expected: span ÷ <span class="k"></span> steps/mm = <b id="m100exp">press Down first</b> mm.</div></li>
+    <li><b>Pen contact.</b> Tape paper under the car and press <b>Down</b>. Slide the paper a little: at the bottom edge the pen should <i>just</i> not mark. If it already marks, raise the pen in its clamp and press Down again. Then press <b>+1</b> (or <kbd>↓</kbd>) one step at a time, sliding the paper after each step. At the first step that leaves a line:
+      <div class="row"><button id="touch">This step left the first mark</button></div>
+      <div class="result" id="touchout">Not recorded yet. Press is the number of steps past the bottom edge that the pen goes down; the first mark plus one step.</div></li>
+    <li><b>Holding (only if the slide slipped in the no-power test).</b> Press Down, set Idle coils to "hold", and lower the hold duty in 5 % steps until the paper pushes the pen up. Note the lowest duty that still holds, plus 10 %.</li>
+    <li><b>Repeat test.</b> Goes down to the bottom edge (plus the press), waits, and goes up to the top edge, each time measuring where both edges were found. All dots should look the same and every error should be 0 or ±1.
+      <div class="row"><input id="cyCount" type="number" value="20"> cycles, wait <input id="cyDwell" type="number" value="500"> ms at each end <button class="main" id="cyBtn">Start</button></div>
+      <div class="result" id="cyout">No test run yet.</div>
+      <div class="mute">Top edge errors</div><div class="zeros" id="zeros"></div>
+      <div class="mute">Bottom edge errors</div><div class="zeros" id="bzeros"></div></li>
+    <li><b>Faster pen moves (optional).</b> Raise the step rate and run the repeat test with 5 cycles at each rate. The first rate where errors appear, or the motor buzzes instead of moving, is the stall rate. Enter it in section 3.3 of the guide.</li>
+  </ol>
+</section>
+
+<section class="wide">
+  <h2>Log</h2>
+  <div id="log"></div>
+</section>
+</main>
+
+<script>
+"use strict";
+const $ = (id) => document.getElementById(id);
+let st = null, since = 0, busy = false, fails = 0, touch = null;
+
+function log(text, cls) {
+  const box = $("log"), line = document.createElement("div");
+  const t = new Date().toLocaleTimeString();
+  line.textContent = t + "  " + text;
+  if (cls) line.className = cls;
+  const atEnd = box.scrollTop + box.clientHeight >= box.scrollHeight - 4;
+  box.appendChild(line);
+  while (box.childNodes.length > 400) box.removeChild(box.firstChild);
+  if (atEnd) box.scrollTop = box.scrollHeight;
+}
+
+async function cmd(c) {
+  log("> " + c, "cmd");
+  try {
+    const r = await fetch("/api/cmd?c=" + encodeURIComponent(c));
+    const j = await r.json();
+    log((j.ok ? "" : "refused: ") + j.msg, j.ok ? "ok" : "bad");
+  } catch (e) {
+    log("no reply from the Pico: " + e.message, "bad");
+  }
+  poll();
+}
+
+function setField(id, value) {
+  const el = $(id);
+  if (document.activeElement !== el && el.dataset.sent !== String(value)) { el.value = value; el.dataset.sent = String(value); }
+}
+
+function badge(el, text, kind) { el.textContent = text; el.className = "badge b-" + kind; }
+function sign(n) { return (n > 0 ? "+" : "") + n; }
+function chips(box, history) {
+  box.innerHTML = "";
+  history.forEach((e) => {
+    const c = document.createElement("span");
+    c.textContent = sign(e);
+    c.className = "badge " + (e === 0 ? "b-ok" : Math.abs(e) === 1 ? "b-mid" : "b-bad");
+    box.appendChild(c);
+  });
+}
+
+function render(s) {
+  const k = s.config.steps_per_mm;
+  $("pos").textContent = s.position;
+  $("mm").textContent = (s.position / k).toFixed(2) + " mm below the top edge";
+  badge($("sw"), s.blocked ? "BLOCKED" : "clear", s.blocked ? "ok" : "off");
+  $("swraw").textContent = "GP19 reads " + s.sensor_raw + " (blocked = " + s.level + ")";
+  $("job").textContent = s.job === "none" ? "idle, coils " + s.idle : s.job + ": " + s.phase + (s.job === "cycle" ? " (" + s.cycle_done + "/" + s.cycle_total + ")" : "");
+  $("homed").innerHTML = s.homed ? '<span class="badge b-ok">yes</span>' : '<span class="badge b-mid">no: press Home</span>';
+  $("span").textContent = s.span ? s.span + " steps = " + (s.span / k).toFixed(2) + " mm" + (s.press ? ", press " + s.press : "") : "not learned yet: press Down";
+  const errText = (e) => e.count ? sign(e.last) + " / " + e.max + " steps (" + e.count + " times)" : "none yet";
+  $("zlast").textContent = errText(s.top);
+  $("blast").textContent = errText(s.bottom);
+  $("steps").textContent = s.steps_total;
+  $("fault").style.display = s.fault ? "block" : "none";
+  $("faulttext").textContent = s.fault;
+
+  setField("s_rate", s.rate); setField("s_run", s.run); setField("s_hold", s.hold);
+  setField("s_idle", s.idle); setField("s_level", s.level); setField("s_debounce", s.debounce);
+  setField("s_invert", s.invert ? 1 : 0); setField("s_span", s.span); setField("s_press", s.press); setField("s_micro", s.micro);
+  $("cfg").textContent = k + " steps/mm, stroke " + s.config.stroke + " steps" + (s.config.complete ? "" : ", not complete yet");
+  document.querySelectorAll(".k").forEach((e) => (e.textContent = k));
+  $("m100exp").textContent = s.span ? (s.span / k).toFixed(2) : "press Down first";
+
+  chips($("zeros"), s.top.history);
+  chips($("bzeros"), s.bottom.history);
+  if (s.cycle_total) {
+    const done = s.job !== "cycle", worst = Math.max(s.top.max, s.bottom.max);
+    $("cyout").innerHTML = (done ? "Done: " : "Running: ") + s.cycle_done + " of " + s.cycle_total + " cycles. Largest error: top edge <b>" + s.top.max + "</b>, bottom edge <b>" + s.bottom.max + "</b> steps. " +
+      (done ? (worst <= 1 ? '<span class="badge b-ok">no lost steps</span>' : '<span class="badge b-bad">steps lost: lower the step rate</span>') : "");
+  }
+  for (const [i, text] of s.events) { log(text, /FAULT/.test(text) ? "bad" : ""); since = i + 1; }
+}
+
+async function poll() {
+  if (busy) return;
+  busy = true;
+  try {
+    const r = await fetch("/api/status?since=" + since);
+    st = await r.json();
+    fails = 0;
+    $("link").textContent = "connected"; $("link").className = "on";
+    render(st);
+  } catch (e) {
+    if (++fails >= 3) { $("link").textContent = "no connection"; $("link").className = "off"; }
+  } finally {
+    busy = false;
+  }
+}
+
+document.querySelectorAll("[data-c]").forEach((b) => b.addEventListener("click", () => cmd(b.dataset.c)));
+$("stop").addEventListener("click", () => cmd("stop"));
+$("jogBtn").addEventListener("click", () => cmd("jog " + parseInt($("jogN").value, 10)));
+$("gotoBtn").addEventListener("click", () => cmd("goto " + parseInt($("gotoN").value, 10)));
+$("cmdBtn").addEventListener("click", () => { const c = $("cmdline").value.trim(); if (c) cmd(c); });
+$("cmdline").addEventListener("keydown", (e) => { if (e.key === "Enter") $("cmdBtn").click(); });
+
+const settings = { s_rate: "rate", s_run: "run", s_hold: "hold", s_idle: "idle", s_level: "level", s_debounce: "debounce", s_invert: "invert", s_span: "span", s_press: "press", s_micro: "micro" };
+for (const [id, word] of Object.entries(settings)) {
+  $(id).addEventListener("change", () => { const v = $(id).value.trim(); if (v !== "") { $(id).dataset.sent = v; cmd(word + " " + v); } });
+}
+
+$("m100calc").addEventListener("click", () => {
+  const mm = parseFloat($("m100").value);
+  if (!(mm > 0) || !st) return;
+  if (!st.span) { log("press Down first, so the firmware knows the span in steps", "bad"); return; }
+  const k = st.span / mm, angle = 360 / (k * 3);
+  const expected = st.span / st.config.steps_per_mm;
+  const off = Math.abs(mm - expected) / expected;
+  $("m100out").innerHTML = "Measured " + mm + " mm: <b>" + k.toFixed(2) + " steps/mm</b>, which with the 3 mm screw pitch means a step angle of <b>" + angle.toFixed(1) + "°</b>. " +
+    (off < 0.05 ? '<span class="badge b-ok">matches the listing</span>' : '<span class="badge b-bad">differs from the listing: enter ' + angle.toFixed(1) + '° in section 3.2</span>');
+});
+
+$("touch").addEventListener("click", () => {
+  if (!st) return;
+  if (!st.homed || !st.span) { log("home and press Down first, so the position counts from the edges", "bad"); return; }
+  touch = st.position - st.span;
+  if (touch < 0) { log("the pen marked above the bottom edge: raise the pen in its clamp", "bad"); return; }
+  const press = touch + 1;
+  $("touchout").innerHTML = "First mark " + touch + " steps past the bottom edge, so <b>press = " + press + "</b> (" + (press / st.config.steps_per_mm).toFixed(2) + " mm). " +
+    (press > 20 ? '<span class="badge b-bad">more than 20: lower the pen in its clamp instead</span>' : '<button id="usePress">Use ' + press + " as the press</button>");
+  const b = $("usePress");
+  if (b) b.addEventListener("click", () => cmd("press " + press));
+});
+
+$("cyBtn").addEventListener("click", () => cmd("cycle " + parseInt($("cyCount").value, 10) + " " + parseInt($("cyDwell").value, 10)));
+
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape") { e.preventDefault(); cmd("stop"); return; }
+  const tag = document.activeElement.tagName;
+  if (tag === "INPUT" || tag === "SELECT" || tag === "TEXTAREA") return;
+  if (e.key === "ArrowDown") { e.preventDefault(); cmd("jog 1"); }
+  if (e.key === "ArrowUp") { e.preventDefault(); cmd("jog -1"); }
+});
+
+poll();
+setInterval(poll, 300);
+</script>
+</body>
+</html>

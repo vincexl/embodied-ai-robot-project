@@ -2,13 +2,16 @@
 //
 // Publishes   /pico/wheel_ticks   std_msgs/Int32MultiArray  [left, right] counts, 50 Hz
 //             /pico/imu/data      sensor_msgs/Imu           orientation, gyro, accel, 50 Hz
-//             /pico/drive/status  std_msgs/Int32MultiArray  [status, battery_mV], on change
-//                                 and every 1 s; status: 0 stopped, 1 driving, 2 timeout.
-//                                 (Was Int32 [status]; the battery rides along because the
-//                                 micro-ROS library allows only 3 publishers.)
+//             /pico/drive/status  std_msgs/Int32MultiArray
+//                                 [status, battery_mV, pen_state, pen_position], on change
+//                                 and every 1 s; status: 0 stopped, 1 driving, 2 timeout;
+//                                 pen_state: PEN_STATE_* in pen_stage.h. (The battery and
+//                                 the pen ride along because the micro-ROS library allows
+//                                 only 3 publishers.)
 // Subscribes  /pico/cmd_vel       geometry_msgs/Twist       drive command
 //             /pico/imu/std       std_msgs/Float32MultiArray
 //                                 [orientation_deg, gyro_rad_s, accel_m_s2] uncertainty
+//             /pico/pen/cmd       std_msgs/Int32            0 up, 1 down, 2 home (reliable)
 
 #include <math.h>
 #include <stdio.h>
@@ -33,6 +36,7 @@
 #include "wheel_control.h"   // wheel-speed PID (from Module 7 pico_pid)
 #include "encoders.h"
 #include "lidar_bridge.h"
+#include "pen_stage.h"        // pen-lift stage on motor driver no. 2
 #include "picow_udp_transport.h"
 #include "tb6612.h"
 #include "wifi_config.h"
@@ -68,7 +72,8 @@ static char imu_frame_id[] = "imu_link";
 static std_msgs__msg__Float32MultiArray imu_std_message;
 static float imu_std_buffer[3];
 static std_msgs__msg__Int32MultiArray drive_status_message;
-static int32_t drive_status_buffer[2];   // [status, battery_mV]
+static int32_t drive_status_buffer[4];   // [status, battery_mV, pen_state, pen_position]
+static std_msgs__msg__Int32 pen_cmd_message;
 static uint32_t commands_received;
 
 static float orientation_std_deg = DEFAULT_ORIENTATION_STD_DEG;
@@ -82,6 +87,8 @@ static uint32_t now_ms(void) {
 static void publish_drive_status(int32_t status) {
     drive_status_buffer[0] = status;
     drive_status_buffer[1] = battery_millivolts();
+    drive_status_buffer[2] = pen_stage_state();
+    drive_status_buffer[3] = pen_stage_position();
     if (rcl_publish(&drive_status_publisher, &drive_status_message, NULL) !=
         RCL_RET_OK) {
         printf("Failed to publish drive status.\n");
@@ -95,6 +102,13 @@ static void cmd_vel_callback(const void *incoming) {
     wheel_control_command(
         (float) command->linear.x, (float) command->angular.z, now_ms());
     commands_received++;
+}
+
+// /pico/pen/cmd: 0 up, 1 down, 2 home. Only records the command; the stage's
+// step timer does the moving, so this returns at once.
+static void pen_cmd_callback(const void *incoming) {
+    const std_msgs__msg__Int32 *command = incoming;
+    pen_stage_command(command->data);
 }
 
 // /pico/imu/std: [orientation_deg, gyro_rad_s, accel_m_s2]. A value of 0 or
@@ -189,6 +203,7 @@ int main(void) {
     stdio_init_all();
     sleep_ms(1500);
     tb6612_init();
+    pen_stage_init();        // starts homing at once, in its timer; nothing here waits for it
     wheel_control_init();
     encoders_init();
     printf("Encoders ready on GP%d/GP%d (left) and GP%d/GP%d (right).\n",
@@ -198,8 +213,8 @@ int main(void) {
 
     // micro-ROS needs all message memory set up in advance.
     drive_status_message.data.data = drive_status_buffer;
-    drive_status_message.data.size = 2;
-    drive_status_message.data.capacity = 2;
+    drive_status_message.data.size = 4;
+    drive_status_message.data.capacity = 4;
     drive_status_message.layout.dim.data = NULL;
     drive_status_message.layout.dim.size = 0;
     drive_status_message.layout.dim.capacity = 0;
@@ -231,13 +246,16 @@ int main(void) {
     cyw43_arch_enable_sta_mode();
     printf("Connecting to %s...\n", WIFI_SSID);
 
-    if (cyw43_arch_wifi_connect_timeout_ms(
+    // Keep trying: on battery power the first attempt can fail (bench lesson), and
+    // giving up would leave the car unreachable until someone power-cycles it.
+    while (cyw43_arch_wifi_connect_timeout_ms(
             WIFI_SSID,
             WIFI_PASSWORD,
             CYW43_AUTH_WPA2_AES_PSK,
             30000)) {
-        printf("Wi-Fi connection failed.\n");
-        return 1;
+        printf("Wi-Fi connection failed; trying again in 5 s.\n");
+        pen_stage_poll();
+        sleep_ms(5000);
     }
 
     uint8_t *ip_address = (uint8_t *) &cyw43_state.netif[0].ip_addr.addr;
@@ -282,10 +300,17 @@ int main(void) {
     printf("Pinging micro-ROS Agent at %s:%u...\n",
            ROS_AGENT_IP,
            (unsigned int) ROS_AGENT_PORT);
+    // Green LED: blinks while waiting for the agent, solid once connected, so the
+    // state shows without a USB cable.
+    bool led = false;
     while (rmw_uros_ping_agent(1000, 1) != RMW_RET_OK) {
         printf("Waiting for micro-ROS Agent...\n");
+        led = !led;
+        cyw43_arch_gpio_put(CYW43_WL_GPIO_LED_PIN, led);
+        pen_stage_poll();
         sleep_ms(1000);
     }
+    cyw43_arch_gpio_put(CYW43_WL_GPIO_LED_PIN, true);
     printf("micro-ROS Agent connected.\n");
 
     rcl_allocator_t allocator = rcl_get_default_allocator();
@@ -293,13 +318,14 @@ int main(void) {
     rcl_node_t node = rcl_get_zero_initialized_node();
     rcl_subscription_t cmd_vel_subscription = rcl_get_zero_initialized_subscription();
     rcl_subscription_t imu_std_subscription = rcl_get_zero_initialized_subscription();
+    rcl_subscription_t pen_cmd_subscription = rcl_get_zero_initialized_subscription();
     wheel_ticks_publisher = rcl_get_zero_initialized_publisher();
     imu_publisher = rcl_get_zero_initialized_publisher();
     drive_status_publisher = rcl_get_zero_initialized_publisher();
     rclc_executor_t executor = rclc_executor_get_zero_initialized_executor();
 
-    // 3 publishers and 2 subscriptions: exactly what the Module 5 micro-ROS
-    // library allows, so no library rebuild is needed.
+    // 3 publishers and 3 subscriptions: the library must be rebuilt with
+    // RMW_UXRCE_MAX_SUBSCRIPTIONS=3 (micro-ros-builder/colcon.meta).
     if (!check_rcl(
             rclc_support_init(&support, 0, NULL, &allocator),
             "rclc_support_init") ||
@@ -344,7 +370,16 @@ int main(void) {
                 "/pico/imu/std"),
             "IMU uncertainty subscription") ||
         !check_rcl(
-            rclc_executor_init(&executor, &support.context, 2, &allocator),
+            // Reliable (default QoS): a pen command is sent once, so a lost one
+            // must be resent. cmd_vel can be best effort; this cannot.
+            rclc_subscription_init_default(
+                &pen_cmd_subscription,
+                &node,
+                ROSIDL_GET_MSG_TYPE_SUPPORT(std_msgs, msg, Int32),
+                "/pico/pen/cmd"),
+            "pen command subscription") ||
+        !check_rcl(
+            rclc_executor_init(&executor, &support.context, 3, &allocator),
             "rclc_executor_init") ||
         !check_rcl(
             rclc_executor_add_subscription(
@@ -361,7 +396,15 @@ int main(void) {
                 &imu_std_message,
                 imu_std_callback,
                 ON_NEW_DATA),
-            "IMU uncertainty executor subscription")) {
+            "IMU uncertainty executor subscription") ||
+        !check_rcl(
+            rclc_executor_add_subscription(
+                &executor,
+                &pen_cmd_subscription,
+                &pen_cmd_message,
+                pen_cmd_callback,
+                ON_NEW_DATA),
+            "pen command executor subscription")) {
         wheel_control_stop();
         return 1;
     }
@@ -378,6 +421,7 @@ int main(void) {
            "listening on /pico/cmd_vel.\n");
     int32_t last_status = WHEEL_STATUS_STOPPED;
     int32_t status = WHEEL_STATUS_STOPPED;
+    int32_t last_pen_state = -1;
     bool gyro_was_calibrated = false;
     bno055_reading_t reading = {0};
     bool reading_valid = false;
@@ -390,6 +434,8 @@ int main(void) {
     while (true) {
         rclc_executor_spin_some(&executor, RCL_MS_TO_NS(5));
         lidar_bridge_poll();
+        pen_stage_poll();            // pen messages; never steps (the watchdog is in its timer)
+        int32_t pen_state = pen_stage_state();
 
         // 50 Hz: encoder counts, one wheel-speed PID step, and IMU data
         if (time_reached(next_publish)) {
@@ -427,13 +473,17 @@ int main(void) {
             }
         }
 
-        if (status != last_status || time_reached(next_status_publish)) {
+        // Also publish at once when the pen state changes, so the host learns
+        // within one loop pass that the pen is down (or up, or faulted).
+        if (status != last_status || pen_state != last_pen_state ||
+            time_reached(next_status_publish)) {
             if (status == WHEEL_STATUS_TIMEOUT_STOP &&
                 last_status != WHEEL_STATUS_TIMEOUT_STOP) {
                 printf("No /pico/cmd_vel for 500 ms; wheels ramped to a stop.\n");
             }
             publish_drive_status(status);
             last_status = status;
+            last_pen_state = pen_state;
             next_status_publish = make_timeout_time_ms(1000);
         }
 
@@ -449,12 +499,13 @@ int main(void) {
             int32_t left = 0, right = 0;
             encoders_read(&left, &right);
             printf("Ticks L %ld  R %ld  (errors %lu) | yaw %.1f deg  gyro z %+.3f rad/s | "
-                   "cal sys %u gyro %u accel %u | drive %ld | %lu commands\n",
+                   "cal sys %u gyro %u accel %u | drive %ld | pen %ld at %ld | %lu commands\n",
                    (long) left, (long) right, (unsigned long) encoders_error_count(),
                    reading_valid ? yaw_degrees(&reading) : 0.0f,
                    reading_valid ? reading.gz : 0.0f,
                    calibration.system, calibration.gyro, calibration.accel,
-                   (long) status, (unsigned long) commands_received);
+                   (long) status, (long) pen_state, (long) pen_stage_position(),
+                   (unsigned long) commands_received);
             float pid[TEL_COUNT];
             wheel_control_telemetry(pid);
             printf("Battery %.2f V\n", battery_volts());
