@@ -50,6 +50,10 @@ class LocalizerParams:
     init_max_sigma_xy_m: float = 0.01
     init_max_offset_m: float = 0.15  # refined pose farther than this from the dock: refuse
     init_max_offset_deg: float = 10.0
+    # D5 comparison (W8, 2026-11-21): False = the dock match (LC-2) is the only lidar fix;
+    # afterwards map -> odom stays frozen and the pose is the dock match composed with the
+    # wheel + IMU EKF. health() says so ("corrections": "off").
+    corrections: bool = True
     icp: IcpParams = field(default_factory=IcpParams)
 
 
@@ -132,6 +136,8 @@ class GlobalLocalizer:
         self.consecutive_rejects = 0
         self.last_match: MatchResult | None = None
         self.rejections: deque[dict] = deque(maxlen=200)
+        self.last_odom_t: float | None = None      # corrections off: the pose's last update
+        self.dr_P: np.ndarray | None = None         # corrections off: dead-reckoning covariance
 
     # ----- LC-2: start pose -------------------------------------------------
     def initialize(self, scans: list[np.ndarray], dock: Pose, odom_pose: Pose, t: float) -> InitResult:
@@ -237,6 +243,8 @@ class GlobalLocalizer:
         """Gate and fuse one map-pose measurement (ICP, or AMCL in the fallback mode)."""
         if self.x is None:
             return {"accepted": False, "reason": "not initialized"}
+        if not self.p.corrections:          # D5: nothing is fused after the dock match
+            return {"accepted": False, "reason": "corrections off", "t": round(t, 3)}
         xp, P = self.predict(odom_at)
         self.x, self.odom_ref, self.P = xp, odom_at, P
         nu = np.array([meas[0] - xp[0], meas[1] - xp[1], wrap(meas[2] - xp[2])])
@@ -280,13 +288,25 @@ class GlobalLocalizer:
             return None
         return compose(self.x, inverse(self.odom_ref))
 
-    def global_pose(self, odom_pose: Pose) -> tuple[Pose, np.ndarray] | None:
+    def global_pose(self, odom_pose: Pose, t: float | None = None) -> tuple[Pose, np.ndarray] | None:
+        """Map pose at odom_pose. With corrections off the covariance stays the dock match's
+        (map -> odom is frozen, so that is the frame's uncertainty); the dead-reckoning growth
+        is kept apart and reported in health() as sigma_xy_dead_reckoning_m."""
         if self.x is None:
             return None
-        return self.predict(odom_pose)
+        xp, P = self.predict(odom_pose)
+        if self.p.corrections:
+            return xp, P
+        if t is not None:
+            self.last_odom_t = t
+        self.dr_P = P
+        return xp, self.P
 
     def health(self, now: float) -> dict:
         age = None if self.last_accept_t is None else now - self.last_accept_t
+        fix_age = age
+        if not self.p.corrections and self.state == "ok" and self.last_odom_t is not None:
+            age = now - self.last_odom_t      # the pose is updated by the odom layer only
         state = self.state
         if state == "ok" and age is not None and age > self.p.silent_timeout_s:
             state = "stale"
@@ -298,6 +318,14 @@ class GlobalLocalizer:
                "sigma_xy_m": round(sig_xy, 4),
                "sigma_yaw_deg": round(math.degrees(math.sqrt(max(self.P[2, 2], 0.0))), 3),
                "quality": round(self.last_match.quality, 3) if self.last_match else 0.0}
+        out["corrections"] = "on" if self.p.corrections else "off"
+        if not self.p.corrections:
+            out["last_lidar_fix_age_s"] = None if fix_age is None else round(fix_age, 3)
+            dr = self.dr_P if self.dr_P is not None else self.P
+            out["sigma_xy_dead_reckoning_m"] = round(
+                float(math.sqrt(max(np.linalg.eigvalsh(dr[:2, :2]).max(), 0.0))), 4)
+            out["note"] = ("lidar corrections off (D5): pose = dock match + wheel/IMU odometry; "
+                           "sigma_xy_m is the dock match's, last_update_age_s is the odometry's")
         if self.refusal:
             out["refusal"] = self.refusal
         if self.rejections:

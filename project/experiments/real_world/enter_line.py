@@ -173,7 +173,11 @@ def cmd_new(args) -> None:
                         extra={"kind": "accuracy", "slot": slot, "line_id": r["line_id"],
                                "localization": r["localization"], "battery_v": args.battery,
                                "randomization_seed": meta["seed"], "notes": args.note or ""})
-    print(f"slot {slot}: draw {r['line_id']} steering by {'/odometry/global (map)' if r['localization'] == 'map' else '/odometry/filtered (wheel + IMU)'}")
+    # Both conditions steer on /odometry/global; "odom" starts the system with corrections:=off
+    # (dock match, then wheel + IMU only; W8, 2026-11-21).
+    how = ("map-based localizer: system.launch.py corrections:=on (default)" if r["localization"] == "map"
+           else "wheel + IMU only: system.launch.py corrections:=off")
+    print(f"slot {slot}: draw {r['line_id']} steering by {how}")
     print(f"run folder: {run}")
 
 

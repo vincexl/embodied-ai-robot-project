@@ -77,6 +77,18 @@ After 20 rejections in a row the state becomes `lost`.
 "rejected", "consecutive_rejects", "sigma_xy_m", "sigma_yaw_deg", "quality" (0..1),
 "pose", "last_rejection", "refusal", "matcher"}`. `stale` = no accepted fix for 1 s.
 
+**Corrections off (D5).** `system.launch.py corrections:=off` (node parameter
+`corrections:=false`) is the "wheel + IMU only" condition of the planned comparison.
+The start-up match (LC-2) runs as usual; after it, no lidar fix (ICP, AMCL or the S5
+injection) is fused, so `map -> odom` stays frozen and `/odometry/global` = dock match
+composed with `/odometry/filtered`. Topic names do not change, so the executor and the
+agent need nothing new. Health keeps `state: ok` while odometry arrives (`stale` after
+1 s without it) and says what it is: `"corrections": "off"`, `last_update_age_s` = age
+of the last odometry sample, `last_lidar_fix_age_s` = age of the dock match,
+`sigma_xy_m` = the dock match's sigma (the frame's uncertainty, which the LC-5 gate
+reads) and `sigma_xy_dead_reckoning_m` = the filter's predicted growth from driving.
+Tests: `test_corrections_off_*` in `tests/test_localization.py`.
+
 **AMCL fallback.** `matcher:=amcl` starts map_server + nav2_amcl on the
 generated `map.pgm`, with AMCL's own TF off. The localizer then fuses
 `/amcl_pose` through the same gate and publishes the same outputs, so nothing

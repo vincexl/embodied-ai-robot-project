@@ -90,8 +90,19 @@ be judged by this method; say so in the report.
 ## 6. Accuracy runs (section 7.2 item 3, decision D5)
 
 Ten lines in the order of `data/run_order.csv`: five steered by the map-based
-localizer (`map`, `/odometry/global`) and five by wheel + IMU only (`odom`,
-`/odometry/filtered`). For each slot:
+localizer (`map`) and five by wheel + IMU only (`odom`). Both use the same
+topics and code; only one launch argument changes:
+
+- `map`: `ros2 launch .../system.launch.py mode:=real` (`corrections:=on`, the default).
+- `odom`: `ros2 launch .../system.launch.py mode:=real corrections:=off`. The
+  localizer still matches the dock from the first scans (LC-2, and it still refuses
+  a bad start), then applies no more lidar fixes: `map -> odom` stays frozen and
+  `/odometry/global` is the dock match composed with `/odometry/filtered`.
+  `/localization/health` shows `"corrections": "off"`, `last_lidar_fix_age_s` and
+  `sigma_xy_dead_reckoning_m`; check that before the line starts. Note the
+  dead-reckoning sigma at the end of the line on the sheet.
+
+For each slot:
 
 - [ ] `python3 enter_line.py new --battery <V read now>` prints the slot, the line
       and the localization to use, and makes the run folder. Start the system with

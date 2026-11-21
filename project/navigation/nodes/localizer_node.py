@@ -18,6 +18,11 @@ Service     /localization/initialize std_srvs/Trigger: redo LC-2 (robot must sta
             /localization/inject_false_update std_srvs/Trigger: S5 hook, sim mode only: one
                                     fix offset by params inject_dx/inject_dy/inject_dyaw_deg
 
+Parameter corrections (default true; system.launch.py corrections:=on|off, D5): with false,
+the dock match below is the only lidar fix; map -> odom then stays frozen and
+/odometry/global is that match composed with /odometry/filtered. /localization/health
+says "corrections": "off" and keeps state "ok" while odometry flows (W8, 2026-11-21).
+
 Start-up (LC-2): waits for init_scans scans while the robot stands still, refines
 the mission's dock pose from them, and refuses with the reason if the match is not
 confident. Until then /odometry/global is not published, so nothing can drive.
@@ -77,6 +82,7 @@ class LocalizerNode(Node):
         self.declare_parameter("deskew", True)
         self.declare_parameter("run_dir", "")                 # writes <run_dir>/estimate/updates.csv
         self.declare_parameter("allow_injection", False)      # sim mode only (system.launch.py)
+        self.declare_parameter("corrections", True)           # D5: false = dock match, then odometry only
         self.declare_parameter("inject_dx", 0.5)
         self.declare_parameter("inject_dy", 0.0)
         self.declare_parameter("inject_dyaw_deg", 0.0)
@@ -84,7 +90,8 @@ class LocalizerNode(Node):
         self.mission = load_mission(g("mission"))
         self.laser = (float(g("laser_x")), float(g("laser_y")), float(g("laser_yaw")))
         params = LocalizerParams(gate_xy_m=float(g("gate_xy_m")), gate_yaw_deg=float(g("gate_yaw_deg")),
-                                 init_scans=int(g("init_scans")))
+                                 init_scans=int(g("init_scans")),
+                                 corrections=bool(g("corrections")))
         self.loc = GlobalLocalizer(segments_array(self.mission.map_segments()), params)
         self.matcher = str(g("matcher"))
         self.still_speed = float(g("still_speed"))
@@ -116,6 +123,8 @@ class LocalizerNode(Node):
                 self.csv_writer.writeheader()
         self.create_timer(0.2, self.publish_health)
         self.create_timer(0.05, self.publish_tf)
+        if not self.loc.p.corrections:
+            self.get_logger().warn("corrections:=off (D5): after the dock match, no lidar fix is applied")
         self.get_logger().info(f"Localizer ({self.matcher}) on '{self.mission.plan}' "
                                f"({len(self.mission.map_segments())} map segments), laser {self.laser}, "
                                f"geometry from {geo.source}")
@@ -132,7 +141,7 @@ class LocalizerNode(Node):
         pose = (p.position.x, p.position.y, yaw_of(p.orientation))
         t = stamp_s(m.header.stamp)
         self.buf.add(t, pose, (m.twist.twist.linear.x, m.twist.twist.angular.z))
-        out = self.loc.global_pose(pose)
+        out = self.loc.global_pose(pose, t)
         if out is None or self.loc.state in ("initializing", "refused"):
             return
         (x, y, th), P = out
@@ -174,7 +183,7 @@ class LocalizerNode(Node):
                 else:
                     self.initialize()
             return
-        if self.matcher != "icp" or self.loc.x is None:
+        if self.matcher != "icp" or self.loc.x is None or not self.loc.p.corrections:
             self.init_scans.append(pts)       # kept for a re-initialization while standing still
             return
         odom = self.buf.at(t)
@@ -187,7 +196,7 @@ class LocalizerNode(Node):
 
     def on_amcl(self, m: PoseWithCovarianceStamped) -> None:
         """Fallback matcher (D6): AMCL's pose goes through the same gate and filter."""
-        if self.loc.x is None:
+        if self.loc.x is None or not self.loc.p.corrections:
             return
         t = stamp_s(m.header.stamp)
         odom = self.buf.at(t)
