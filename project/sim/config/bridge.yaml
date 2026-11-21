@@ -1,0 +1,47 @@
+# Topics passed between Gazebo and ROS 2 by ros_gz_bridge (sim only).
+# Claude-written, 2026-11-20, from module-6-gazebo-sim/config/bridge.yaml.
+# Everything lands under /sim/...; the sim nodes turn it into the real car's topics
+# (/pico/*, /scan, /camera/down/image). Gazebo's own /tf is NOT bridged: the EKF owns
+# odom -> base_link, as on the car.
+
+- ros_topic_name: "/sim/clock"
+  gz_topic_name: "/clock"
+  ros_type_name: "rosgraph_msgs/msg/Clock"
+  gz_type_name: "ignition.msgs.Clock"
+  direction: GZ_TO_ROS
+
+- ros_topic_name: "/sim/cmd_vel_gz"
+  gz_topic_name: "/sim/gz/cmd_vel"
+  ros_type_name: "geometry_msgs/msg/Twist"
+  gz_type_name: "ignition.msgs.Twist"
+  direction: ROS_TO_GZ
+
+- ros_topic_name: "/sim/joint_states"
+  gz_topic_name: "/sim/gz/joint_states"
+  ros_type_name: "sensor_msgs/msg/JointState"
+  gz_type_name: "ignition.msgs.Model"
+  direction: GZ_TO_ROS
+
+- ros_topic_name: "/sim/imu_raw"
+  gz_topic_name: "/sim/gz/imu"
+  ros_type_name: "sensor_msgs/msg/Imu"
+  gz_type_name: "ignition.msgs.IMU"
+  direction: GZ_TO_ROS
+
+- ros_topic_name: "/sim/scan_raw"
+  gz_topic_name: "/sim/gz/scan"
+  ros_type_name: "sensor_msgs/msg/LaserScan"
+  gz_type_name: "ignition.msgs.LaserScan"
+  direction: GZ_TO_ROS
+
+- ros_topic_name: "/sim/camera_down_raw"
+  gz_topic_name: "/sim/gz/camera_down"
+  ros_type_name: "sensor_msgs/msg/Image"
+  gz_type_name: "ignition.msgs.Image"
+  direction: GZ_TO_ROS
+
+- ros_topic_name: "/sim/ground_truth"
+  gz_topic_name: "/sim/gz/ground_truth"
+  ros_type_name: "nav_msgs/msg/Odometry"
+  gz_type_name: "ignition.msgs.Odometry"
+  direction: GZ_TO_ROS

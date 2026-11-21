@@ -1,0 +1,17 @@
+# /sim/insert_object: put a box or a person into the running Gazebo world (SM-7).
+# Claude-written, 2026-11-20. Coordinates are in the map (= drawing = Gazebo world) frame,
+# metres and radians. The object is NOT added to the map or mission.
+string kind        # "box" or "person"
+string id          # unique name, letters/digits/_ ; empty = the service picks one (box_1, person_1, ...)
+float64 x          # box: centre of its footprint; person: start point
+float64 y
+float64 yaw        # rad, box rotation about z (ignored for a walking person)
+float64 size_x     # box size (m). 0 = default 0.2 x 0.2 x 0.3. Ignored for a person.
+float64 size_y
+float64 size_z
+float64 walk_to_x  # person: walks back and forth between (x, y) and (walk_to_x, walk_to_y)
+float64 walk_to_y  #   at 0.4 m/s. Equal to (x, y), or NaN, = the person stands still.
+---
+bool success
+string id          # the name to use with /sim/remove_object
+string message     # plain-words reason when success is false
