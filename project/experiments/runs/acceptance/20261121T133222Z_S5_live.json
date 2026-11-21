@@ -1,0 +1,53 @@
+{
+  "scenario": "S5",
+  "title": "Lidar update dropped for 2 s, and a false update 50 cm off",
+  "requirements": [
+    "LC-3",
+    "LC-4"
+  ],
+  "pass_rule": "3 of 3 runs pass",
+  "runs": 1,
+  "runs_passed": 0,
+  "passed": false,
+  "adapter": "live",
+  "git_commit": "",
+  "written": "2026-11-21T13:32:22.127142+00:00",
+  "details": [
+    {
+      "run_dir": "sim/20261121T133010Z_sim_S5_01",
+      "passed": false,
+      "checks": {
+        "LC-4_gap_reported": false,
+        "LC-4_stopped_in_1.3s": true,
+        "LC-4_pen_up_in_1.3s": true,
+        "LC-4_no_other_gaps": true,
+        "LC-4_line_finished_after": true,
+        "LC-3_false_update_rejected": true,
+        "LC-3_rejection_logged": false,
+        "LC-3_estimate_within_5cm": true,
+        "L2_finished": true
+      },
+      "evidence": {
+        "t_dropout": 37.832527247956406,
+        "gaps_outside": {
+          "max_gap_s": 0.30652724795640296,
+          "gaps_over_limit": [],
+          "n_over_limit": 0,
+          "mean_rate_hz": 8.181146937773713,
+          "lc4_passed": true
+        },
+        "t_false": 102.18595514523503,
+        "estimate_after_false": {
+          "n": 150,
+          "median_m": 0.0014954458037313054,
+          "p95_m": 0.0027933134446387732,
+          "max_m": 0.0028104270138186805,
+          "heading_median_deg": 0.046352285626125186,
+          "heading_p95_deg": 0.05219645513646225,
+          "lc6_passed": true
+        }
+      },
+      "error": ""
+    }
+  ]
+}

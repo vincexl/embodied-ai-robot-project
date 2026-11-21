@@ -464,6 +464,7 @@ class JobRunner:
         stop_reason = None
         last_progress, next_progress = None, self.clock()
         while worker.is_alive():
+            self._log_rejections(lid)
             if self.clock() >= next_progress:     # so a killed agent can resume (AG-5, PL-5)
                 next_progress = self.clock() + self.s.progress_log_s
                 live = getattr(self.nav, "drawn_intervals", None)
@@ -480,6 +481,7 @@ class JobRunner:
                 break
             self.sleep(self.s.poll_s)
         worker.join(self.s.stop_join_s)
+        self._log_rejections(lid)
         result = box.get("result") or {"line_id": lid, "status": "aborted", "progress_m": 0.0,
                                        "reason": "executor did not return after stop"}
         result = dict(result)
@@ -504,14 +506,27 @@ class JobRunner:
             self.log.set_state(lid, "Done", progress_m=ln["length_m"], plan_sha256=self.plan_sha,
                                accuracy=measured, sensor_reading=json.dumps(measured))
         else:
-            self.log.set_state(lid, "Aborted", progress_m=float(result.get("progress_m", 0.0)),
+            # An attempt that drew nothing (e.g. the executor refused to start) keeps the resume
+            # point and the drawn intervals of the earlier attempts: W3 reports progress 0 for it,
+            # and logging that erased them, so the line was drawn again from the start (live S5,
+            # W7 2026-11-21).
+            nothing_drawn = "drawn_m" in result and not float(result.get("drawn_m") or 0.0)
+            progress = None if nothing_drawn else float(result.get("progress_m", 0.0))
+            drawn = result.get("drawn_intervals") or self.log.drawn_intervals().get(lid)
+            self.log.set_state(lid, "Aborted", progress_m=progress,
                                note=result.get("reason", ""), plan_sha256=self.plan_sha,
                                accuracy={"camera": camera, "line_check_summary": line_check},
-                               drawn_intervals=result.get("drawn_intervals"),
+                               drawn_intervals=drawn,
                                abort_code=result.get("abort_code", ""))
         self.current_line = None
         self.publish_state()
         return result
+
+    def _log_rejections(self, lid: str) -> None:
+        """LC-3: localizer updates rejected by the gate during the line go to the job log."""
+        take = getattr(self.io, "take_rejections", None)
+        for ev in (take() if take else []):
+            self.log.record_rejection(lid, ev)
 
     def _wait_line_summary(self, started: float) -> dict | None:
         """W4's /line_check/summary for this line: the first one received after the line

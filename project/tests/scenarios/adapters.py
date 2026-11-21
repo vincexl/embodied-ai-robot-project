@@ -116,9 +116,9 @@ IDLE_TIMEOUT_S = 600.0
 
 class LiveSystem:
     name = "live"
-    # The fault hooks are ros2 CLI calls (about 1-2 s); the injection log's own time is used
+    # The fault hooks are rclpy calls in this process (well under 0.1 s); the injection log's own time is used
     # when it exists, this only for the fallback in S5.
-    inject_latency_s = 1.5
+    inject_latency_s = 0.1
 
     def __init__(self, world_for_plan: dict | None = None):
         self.procs: dict[str, subprocess.Popen] = {}
@@ -359,14 +359,23 @@ class LiveSystem:
         return (max(s) - min(s)) if s else 0.0
 
     # ---- world changes and faults -------------------------------------------------------------
-    def _ros(self, cmd: str, kind: str = "") -> str:
+    def _ros(self, cmd: str, kind: str = "", fast=None) -> str:
+        """Run a hook: `fast` (an rclpy call in this process) if given, else the ros2 CLI `cmd`.
+        The log keeps `cmd` as the readable form of what was done."""
         t0 = time.time()
-        r = subprocess.run(cmd, shell=True, capture_output=True, text=True, timeout=60)
+        if fast is not None:
+            try:
+                out, rc = str(fast()), 0
+            except Exception as exc:        # recorded; the scenario's checks show the effect
+                out, rc = f"error: {exc!r}", 1
+        else:
+            r = subprocess.run(cmd, shell=True, capture_output=True, text=True, timeout=60)
+            out, rc = r.stdout, r.returncode
         # t = when the call returned (the fault is in effect by then); t is wall time.
         rf.append_jsonl(os.path.join(self.run_dir, "events/injections.jsonl"),
-                        {"kind": kind, "t": time.time(), "t_called": t0, "cmd": cmd, "rc": r.returncode,
-                         "out": r.stdout[-500:]})
-        return r.stdout
+                        {"kind": kind, "t": time.time(), "t_called": t0, "cmd": cmd, "rc": rc,
+                         "out": out[-500:]})
+        return out
 
     def _http(self, method: str, url: str, body: dict | None = None) -> dict:
         data = json.dumps(body).encode() if body is not None else None
@@ -396,16 +405,17 @@ class LiveSystem:
         """One crossing: W2's actor walks (x, y) -> end; after one leg (sim time) it is replaced
         by a person standing at end. The speed cannot be chosen: W2's actor walks at 0.4 m/s."""
         oid = f"walker{uuid.uuid4().hex[:6]}"
-        self._ros(INSERT_PERSON.format(oid=oid, x=x, y=y, wx=end[0], wy=end[1]), "person_walk")
+        self._ros(INSERT_PERSON.format(oid=oid, x=x, y=y, wx=end[0], wy=end[1]), "person_walk",
+                  lambda: _insert_person(oid, x, y, end[0], end[1]))
         t0 = self._truth.sim_now()
         leg = math.hypot(end[0] - x, end[1] - y) / WALK_SPEED_M_S
 
         def replace():
             while self.procs and self._truth.sim_now() < t0 + leg - 0.1:
                 time.sleep(0.05)
-            self._ros(REMOVE_OBJECT.format(oid=oid), "person_walk_end")
+            self._ros(REMOVE_OBJECT.format(oid=oid), "person_walk_end", lambda: _remove(oid))
             self._ros(INSERT_PERSON.format(oid=oid + "_stand", x=end[0], y=end[1], wx=0.0, wy=0.0),
-                      "person_stand")
+                      "person_stand", lambda: _insert_person(oid + "_stand", end[0], end[1], 0.0, 0.0))
         threading.Thread(target=replace, daemon=True).start()
         return oid
 
@@ -413,13 +423,14 @@ class LiveSystem:
         self._http("DELETE", f"{WEB}/sim/objects/{oid}")
 
     def lidar_dropout(self, duration_s: float) -> None:
-        self._ros(LIDAR_DROPOUT.format(seconds=duration_s), "lidar_dropout")
+        self._ros(LIDAR_DROPOUT.format(seconds=duration_s), "lidar_dropout", lambda: _dropout(duration_s))
 
     def false_update(self, offset_m: float) -> None:
-        self._ros(FALSE_UPDATE.format(dx=offset_m), "false_update")
+        self._ros(FALSE_UPDATE.format(dx=offset_m), "false_update", lambda: _false_update(offset_m))
 
     def set_battery_mv(self, mv: int) -> None:
-        self._ros(SET_BATTERY.format(mv=mv), "battery")
+        self._ros(SET_BATTERY.format(mv=mv), "battery",
+                  lambda: fast_ros().set_param("/sim_pico", "battery_mv", int(mv)))
 
     def true_pose(self) -> tuple:
         gt = rf.read_gt_pose(self.run_dir)
@@ -488,3 +499,85 @@ class _TruthTail:
     def sim_now(self) -> float:
         self.update()
         return self.last_sim
+
+
+class _FastRos:
+    """Service calls and parameter sets from one long-lived rclpy node in the runner.
+
+    The ros2 CLI takes 2-3 s per call (it discovers the graph each time), so an injection
+    landed 0.1-0.15 m of drawing later than the scenario asked for. W7, 2026-11-21."""
+
+    def __init__(self):
+        import rclpy
+        from rclpy.executors import MultiThreadedExecutor
+        if not rclpy.ok():
+            rclpy.init()
+        self.node = rclpy.create_node("w7_scenario_runner")
+        self.clients: dict = {}
+        ex = MultiThreadedExecutor()
+        ex.add_node(self.node)
+        threading.Thread(target=ex.spin, daemon=True).start()
+
+    def call(self, srv_type, name: str, timeout_s: float = 10.0, **fields):
+        key = (name, srv_type)
+        if key not in self.clients:
+            self.clients[key] = self.node.create_client(srv_type, name)
+        cli = self.clients[key]
+        if not cli.wait_for_service(timeout_sec=timeout_s):
+            raise RuntimeError(f"service {name} not available")
+        req = srv_type.Request()
+        for k, v in fields.items():
+            setattr(req, k, v)
+        fut = cli.call_async(req)
+        end = time.time() + timeout_s
+        while not fut.done() and time.time() < end:
+            time.sleep(0.005)
+        if not fut.done():
+            raise RuntimeError(f"service {name} did not answer in {timeout_s:.0f} s")
+        return fut.result()
+
+    def set_param(self, node_name: str, name: str, value) -> bool:
+        from rcl_interfaces.msg import Parameter, ParameterType, ParameterValue
+        from rcl_interfaces.srv import SetParameters
+        pv = ParameterValue()
+        if isinstance(value, bool):
+            pv.type, pv.bool_value = ParameterType.PARAMETER_BOOL, value
+        elif isinstance(value, int):
+            pv.type, pv.integer_value = ParameterType.PARAMETER_INTEGER, value
+        else:
+            pv.type, pv.double_value = ParameterType.PARAMETER_DOUBLE, float(value)
+        res = self.call(SetParameters, f"{node_name}/set_parameters", parameters=[Parameter(name=name, value=pv)])
+        return all(r.successful for r in res.results)
+
+
+_FAST: _FastRos | None = None
+
+
+def fast_ros() -> _FastRos:
+    global _FAST
+    if _FAST is None:
+        _FAST = _FastRos()
+    return _FAST
+
+
+def _insert_person(oid: str, x: float, y: float, wx: float, wy: float):
+    from sim_interfaces.srv import InsertObject
+    return fast_ros().call(InsertObject, "/sim/insert_object", id=oid, kind="person", x=float(x),
+                           y=float(y), yaw=0.0, walk_to_x=float(wx), walk_to_y=float(wy))
+
+
+def _remove(oid: str):
+    from sim_interfaces.srv import RemoveObject
+    return fast_ros().call(RemoveObject, "/sim/remove_object", id=oid)
+
+
+def _dropout(seconds: float):
+    from sim_interfaces.srv import LidarDropout
+    return fast_ros().call(LidarDropout, "/sim/lidar_dropout", duration_s=float(seconds))
+
+
+def _false_update(dx: float):
+    from std_srvs.srv import Trigger
+    f = fast_ros()
+    ok = f.set_param("/drawing_localizer", "inject_dx", float(dx)) and         f.set_param("/drawing_localizer", "inject_dy", 0.0)
+    return (ok, f.call(Trigger, "/localization/inject_false_update"))

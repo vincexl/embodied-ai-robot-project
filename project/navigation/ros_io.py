@@ -36,6 +36,11 @@ def yaw_of(q) -> float:
     return math.atan2(2.0 * (q.w * q.z + q.x * q.y), 1.0 - 2.0 * (q.y * q.y + q.z * q.z))
 
 
+def safety_reason_text(reason: str) -> str:
+    """W4's /safety/status reason, or the old wording when the detector gave none."""
+    return reason or "object in the path"
+
+
 class RosRobotIO:
     """executor.RobotIO on ROS topics. Times are wall-clock monotonic (works with sim time too)."""
 
@@ -54,6 +59,7 @@ class RosRobotIO:
         self._status: tuple[list[int], float] | None = None
         self._safety: tuple[bool, float] | None = None
         self._missing = False
+        self._safety_reason = ""        # W4's /safety/status reason, so a stop says why (W7)
         self.agent_stop: str | None = None
         self.cmd_pub = node.create_publisher(Twist, "/pico/cmd_vel", 10)
         self.pen_pub = node.create_publisher(Int32, "/pico/pen/cmd", 10)   # default QoS = reliable
@@ -63,6 +69,7 @@ class RosRobotIO:
         node.create_subscription(Int32MultiArray, "/pico/drive/status", self._on_status, 10)
         node.create_subscription(Bool, "/safety/stop", self._on_safety, LATCHED)
         node.create_subscription(Bool, "/line_check/missing", self._on_missing, LATCHED)
+        node.create_subscription(String, "/safety/status", self._on_safety_status, 10)
 
     # callbacks
     def _on_pose(self, m: Odometry) -> None:
@@ -85,6 +92,12 @@ class RosRobotIO:
     def _on_safety(self, m: Bool) -> None:
         with self.lock:
             self._safety = (bool(m.data), time.monotonic())
+
+    def _on_safety_status(self, m: String) -> None:
+        try:
+            self._safety_reason = str(json.loads(m.data).get("reason") or "")
+        except (ValueError, AttributeError):
+            pass
 
     def _on_missing(self, m: Bool) -> None:
         self._missing = bool(m.data)
@@ -151,7 +164,10 @@ class RosRobotIO:
             return "no /safety/stop received (the object detector is not running)"
         if time.monotonic() - s[1] > self.safety_max_silence_s:
             return f"/safety/stop silent for {time.monotonic() - s[1]:.1f} s"
-        return "/safety/stop is true (object in the path)" if s[0] else None
+        if not s[0]:
+            return None
+        # The detector also stops for "no lidar scans" or "no fresh map pose": say which.
+        return f"/safety/stop is true ({safety_reason_text(self._safety_reason)})"
 
     def line_missing(self) -> bool:
         return self._missing

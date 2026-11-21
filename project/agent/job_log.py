@@ -165,6 +165,11 @@ class JobLog:
                              "mission_sha256": mission_sha256, "order": order,
                              "unplannable": unplannable, "extra_obstacles": extra_obstacles})
 
+    def record_rejection(self, line_id: str | None, event: dict) -> dict:
+        """A localizer update rejected by its gate while a line ran (LC-3): logged, not fused."""
+        keep = {k: event[k] for k in ("t", "dx", "dy", "dyaw_deg", "reason", "innovation") if k in event}
+        return self._append({"kind": "update_rejected", "line_id": line_id, **keep})
+
     def record_progress(self, line_id: str, drawn_intervals: list) -> dict:
         """How much of a Running line is drawn (about once a second): not a state change."""
         return self._append({"kind": "progress", "line_id": line_id,

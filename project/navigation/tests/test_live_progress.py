@@ -24,3 +24,11 @@ def test_drawn_intervals_while_running_and_after():
     assert ex.drawn_intervals("L1") == []                            # not the live line
     ex.live = None
     assert ex.drawn_intervals("L2") == [[0.0, 0.1]]
+
+
+def test_safety_stop_reason_comes_from_the_detector():
+    """Live S5: a lidar dropout stopped the line as "object in the path"; W4 said "no lidar scans"."""
+    import pytest
+    ros_io = pytest.importorskip("navigation.ros_io")
+    assert ros_io.safety_reason_text("no lidar scans") == "no lidar scans"
+    assert ros_io.safety_reason_text("") == "object in the path"

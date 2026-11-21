@@ -31,18 +31,27 @@ def _wall(ts: str) -> float:
     return datetime.fromisoformat(ts.replace("Z", "+00:00")).timestamp()
 
 
+def _lidar_silence(r: dict) -> bool:
+    """W5 logs a line stopped by a lidar/localization silence (LC-4) as Aborted with W3's
+    abort_code "localization_silent", or, when W4's detector stops first (no scan for 0.5 s),
+    as a safety stop whose reason is "no lidar scans". W7 integration, 2026-11-21."""
+    return r.get("abort_code") == "localization_silent" or "no lidar scans" in str(r.get("note", ""))
+
+
 def expand(rec: dict) -> list[dict]:
     """Map one raw record to one or more events of the vocabulary above.
 
     W5's job_log.JobLog (2026-11-21) writes {"ts": ISO, "kind": state|answer|object|plan|
     startup|note, ...}:
-      state   {line_id, outcome, progress_m}   -> line_state
+      state   {line_id, outcome, progress_m}   -> line_state (+ localization_gap for an Aborted
+                                                  line stopped by a lidar silence, LC-4)
       answer  {line_id, prompt, answer}        -> approval_request + approval_answer when the
                                                   prompt asks to draw or resume a line, else
                                                   operator_decision (retry/skip/abort after a stop)
       object  {line_id, object, decision}      -> object + operator_decision ("plan" -> plan_around)
       plan    {order, ...}                     -> plan (a plan after a decision is the replan, PL-6)
       note    {source: "refusal", note}        -> refusal (W5 asked to log refusals this way)
+      update_rejected {line_id, dx, dy, ...}   -> update_rejected (localizer gate, LC-3)
     The time stays as t_wall (epoch s); scenario checks map it to sim time."""
     r = dict(rec)
     if "ts" in r and "t" not in r:
@@ -52,6 +61,8 @@ def expand(rec: dict) -> list[dict]:
         kind = "state"
     if kind == "state":
         r.update(event="line_state", state=r.get("state") or r.get("outcome"))
+        if r["state"] == "Aborted" and _lidar_silence(r):
+            return [r, {**r, "event": "localization_gap"}]
         return [r]
     if kind == "answer":
         prompt = str(r.get("prompt", "")).lower()
