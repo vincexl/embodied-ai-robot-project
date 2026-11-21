@@ -7,6 +7,8 @@ feat/w1-floorplan` at 9765255 (Windows checkout, CRLF text files), tests in
 ```
 cd /workspace/project/floorplan && python3 -m pytest -q
 74 passed in 6.79s
+(after the 2026-11-21 paper-test rearrangement, in the worktree: 75 passed in 7.44s;
+paper_test world.sdf reloaded in Gazebo: exit=0 err_lines=0)
 bash project/floorplan/tests/gazebo_load.sh maps/paper_test/world.sdf <factory>/world.sdf   (module-6-gazebo-sim-gazebo)
 == maps/paper_test/world.sdf  Valid.  exit=0 err_lines=0
 == ff_tmp/world.sdf           Valid.  exit=0 err_lines=0
@@ -35,4 +37,5 @@ Test files: `tests/test_reader.py` (R), `tests/test_validate.py` (V), `tests/tes
 | 6.2 endpoints | all W tests | pass | 74 passed |
 | 6.3 mission.json | as FP-6(c) | pass | 74 passed |
 | RW-1 paper-test DXF through the same conversion | `maps/paper_test/make_paper_test.py` -> `paper_test.dxf` -> converter; C `test_paper_test_validates_clean` (no issues), `test_paper_test_meets_d3` (4 lines 0.55-0.85 m, 3 directions, 4 boxes 0.25 m tall inside the paper, every line >= 0.15 m from boxes and edges, 4 reference marks) | pass | 74 passed |
+| RW-1 approach room (W3 request, 2026-11-21) | Paper test rearranged: the pen is 0.1635 m ahead of the axle, so each line needs ~0.31 m of open axis behind its start plus a 0.19 m turning circle there. C `test_paper_test_has_approach_room`; W3's planner (`navigation.planner.Planner`, from `final-integration` 1cb1b84, run read-only from an archive, geometry `cad_offsets_w2.yaml`) on the new mission.json | pass | `order ['L1', 'L4', 'L2', 'L3']`, `unplannable []`, every approach 0.15 m |
 | RW-2 (drawing side) >= 3 non-parallel faces from every point | C `test_paper_test_rw2_lidar_sees_non_parallel_faces`: 720-ray cast every 1 cm of every line, lidar 0.141 m ahead of the pen both ways, 0.12-12 m | pass in geometry; real lidar (R) not yet run | 74 passed |
