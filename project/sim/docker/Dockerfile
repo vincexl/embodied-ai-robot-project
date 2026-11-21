@@ -3,7 +3,7 @@
 # (ROS 2 Humble + Gazebo Fortress + ros_gz + noVNC desktop), plus everything the
 # final system runs in simulation: the EKF and slam_toolbox (localization), the
 # nav2 map server and AMCL (W3 fallback), RViz, ezdxf/FastAPI (W1 web service),
-# OpenCV (W4 line check) and ROSA (W5).
+# and ROSA (W5). No OpenCV: W4 uses numpy only, and apt cv2 needs numpy 1.
 #
 # Build context is the repository root (see the `sim` service in docker-compose.yml):
 #   docker compose build sim
@@ -42,9 +42,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     ros-humble-nav2-amcl \
     ros-humble-nav2-lifecycle-manager \
     ros-humble-rviz2 \
-    ros-humble-cv-bridge \
     ros-humble-tf-transformations \
-    python3-opencv \
     python3-pytest \
     python3-yaml \
     curl \
@@ -81,11 +79,11 @@ RUN python3 -m pip install --no-cache-dir --retries 10 --timeout 60 \
     'mcp>=1.2,<2' \
     'langchain-mcp-adapters==0.1.14' \
     ezdxf \
-    fastapi \
+    'fastapi==0.162.5' \
     uvicorn \
     python-multipart \
     pillow \
-    'pytest>=7'
+    'pytest>=7,<8'
 
 # The walking-person mesh for Gazebo actors (SM-7), baked in so the simulation
 # needs no internet. From Gazebo Fuel (OpenRobotics/actor, Apache-2.0).

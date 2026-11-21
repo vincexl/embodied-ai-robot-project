@@ -1,6 +1,7 @@
-# /sim/remove_object: take an object inserted with /sim/insert_object out of the world.
-# Claude-written, 2026-11-20. id = "*" removes every inserted object.
-string id
+# Copied unchanged from project/floorplan/interfaces/RemoveObject.srv (W1; contract section 6.1, approved
+# 2026-11-21). Built by W2 into the sim_interfaces package. Keep the two copies identical.
+# Proposed request/response for /sim/remove_object (SM-7). Claude-written (2026-11-20), W1.
+string id        # the id given to /sim/insert_object
 ---
 bool success
 string message

@@ -10,9 +10,13 @@ Publishes   /sim/objects         std_msgs/String (JSON, latched): every inserted
                                    "walk_to": [x, y] or null}], for scoring the detector (W6)
 Writes      <run_dir>/objects.csv: t_wall, action, id, kind, x, y, yaw, sx, sy, sz, walk_to_x, walk_to_y
 
+Service types: W1's InsertObject/RemoveObject (contract 6.1, fields id, kind, x, y, yaw,
+size_x, size_y, size_z; reply success, message), built as package sim_interfaces.
 Objects are never added to the map or mission (they are "unexpected"). A box is a static
-model; a standing person is a static model with two legs, torso and head; a walking person
-is a Gazebo actor looping between two points at 0.4 m/s.
+model; a person is a static model with two legs, torso and head, standing at (x, y).
+A walking person (a Gazebo actor looping between two points at 0.4 m/s) is ready in
+gz_util.walking_person_sdf and is used here as soon as the request type gains the
+optional fields walk_to_x, walk_to_y (requested contract addition; until then persons stand).
 """
 
 from __future__ import annotations
@@ -72,9 +76,9 @@ class ObjectsNode(Node):
             if name not in self.objects:
                 return name
 
-    def on_insert(self, req: InsertObject.Request, res: InsertObject.Response) -> InsertObject.Response:
+    def on_insert(self, req, res):
         kind = req.kind.strip().lower()
-        res.success, res.id = False, ""
+        res.success = False
         if kind not in ("box", "person"):
             res.message = f"unknown kind '{req.kind}': use 'box' or 'person'"
             return res
@@ -97,7 +101,8 @@ class ObjectsNode(Node):
                 return res
             obj["size"] = list(size)
             sdf, gz_kind = box_sdf(obj_id, req.x, req.y, req.yaw, *size), "MODEL"
-        elif is_standing(req.x, req.y, req.walk_to_x, req.walk_to_y):
+        elif is_standing(req.x, req.y, getattr(req, "walk_to_x", math.nan),
+                         getattr(req, "walk_to_y", math.nan)):
             sdf, gz_kind = standing_person_sdf(obj_id, req.x, req.y, req.yaw), "MODEL"
         else:
             obj["walk_to"] = [req.walk_to_x, req.walk_to_y]
@@ -110,11 +115,11 @@ class ObjectsNode(Node):
         self.objects[obj_id] = obj
         self.write_log("insert", obj)
         self.publish()
-        res.success, res.id, res.message = True, obj_id, f"inserted {kind} '{obj_id}'"
+        res.success, res.message = True, f"inserted {kind} '{obj_id}'"
         self.get_logger().info(res.message)
         return res
 
-    def on_remove(self, req: RemoveObject.Request, res: RemoveObject.Response) -> RemoveObject.Response:
+    def on_remove(self, req, res):
         ids = list(self.objects) if req.id.strip() == "*" else [req.id.strip()]
         problems = []
         for obj_id in ids:

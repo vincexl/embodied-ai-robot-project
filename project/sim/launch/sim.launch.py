@@ -35,7 +35,7 @@ ROBOT = os.path.join(SIM_DIR, "robot", "linemarker.urdf.xacro")
 OFFSETS = os.path.join(SIM_DIR, "robot", "cad_offsets.yaml")
 BRIDGE = os.path.join(SIM_DIR, "config", "bridge.yaml")
 RVIZ = os.path.join(SIM_DIR, "config", "sim.rviz")
-STUB_WORLD = os.path.join(SIM_DIR, "tests", "fixtures", "stub_job", "world.sdf")
+PAPER_WORLD = os.path.join(REPO, "maps", "paper_test", "world.sdf")   # the real-world test plan (W1)
 
 import sys  # noqa: E402
 sys.path.insert(0, SCRIPTS)
@@ -108,7 +108,7 @@ def setup(context):
 
 def generate_launch_description() -> LaunchDescription:
     return LaunchDescription([
-        DeclareLaunchArgument("world", default_value=STUB_WORLD,
+        DeclareLaunchArgument("world", default_value=PAPER_WORLD,
                               description="world.sdf of the job folder (W1's generator)"),
         DeclareLaunchArgument("mission", default_value="",
                               description="mission.json; default: next to world.sdf"),

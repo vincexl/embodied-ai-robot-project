@@ -9,7 +9,6 @@ Claude-written, 2026-11-20. Prints one line per check, "PASS name: detail" or
 from __future__ import annotations
 
 import csv
-import json
 import math
 import os
 import sys
@@ -25,6 +24,10 @@ from sensor_msgs.msg import Image, Imu, LaserScan
 from std_msgs.msg import Int32, Int32MultiArray, String
 
 RUN_DIR = sys.argv[1] if len(sys.argv) > 1 else "/tmp/sim_smoke"
+WORLD = sys.argv[2] if len(sys.argv) > 2 else "paper_test"
+DOCK = (0.22, 0.62)        # maps/paper_test/mission.json
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "scripts"))
+from gz_util import remove_entity, spawn_sdf, walking_person_sdf  # noqa: E402
 
 
 class Checker(Node):
@@ -45,7 +48,8 @@ class Checker(Node):
         self.create_subscription(LaserScan, "/scan", self.on_scan, sd)
         self.create_subscription(Int32MultiArray, "/pico/wheel_ticks", lambda m: self.bump("ticks"), sd)
         self.create_subscription(Imu, "/pico/imu/data", lambda m: self.bump("imu"), sd)
-        self.create_subscription(Image, "/camera/down/image", lambda m: self.bump("image"), sd)
+        self.image: Image | None = None
+        self.create_subscription(Image, "/camera/down/image", self.on_image, sd)
         self.create_subscription(Int32MultiArray, "/pico/drive/status", self.on_status, reliable)
         self.create_subscription(Odometry, "/sim/ground_truth", lambda m: setattr(self, "gt", m), sd)
         self.create_subscription(Odometry, "/odometry/filtered", lambda m: setattr(self, "ekf", m), 10)
@@ -62,6 +66,10 @@ class Checker(Node):
     def on_scan(self, msg: LaserScan) -> None:
         self.scan = msg
         self.bump("scan")
+
+    def on_image(self, msg: Image) -> None:
+        self.image = msg
+        self.bump("image")
 
     def on_status(self, msg: Int32MultiArray) -> None:
         self.status = list(msg.data)
@@ -192,15 +200,35 @@ class Checker(Node):
             span = 0.0
         self.check(len(rows) > 100 and span > 0.4, "pen_trace_file",
                    f"{len(rows) - 1} points, x span {span:.3f} m")
+        first = list(csv.reader(open(os.path.join(RUN_DIR, "ground_truth.csv"))))[1]
+        self.check(math.dist((float(first[2]), float(first[3])), DOCK) < 0.02, "spawn_at_dock",
+                   f"first ground-truth pose ({first[2]}, {first[3]}) vs dock {DOCK}")
+        self.spin_for(3.0)                         # ink is added to Gazebo once a second
+        self.ink_in_image()
         gt_rows = sum(1 for _ in open(os.path.join(RUN_DIR, "ground_truth.csv")))
         self.check(gt_rows > 500, "ground_truth_file", f"{gt_rows - 1} rows")
+
+    def ink_in_image(self) -> None:
+        """The downward camera, 12 cm behind the pen, now sits over the fresh line: dark
+        pixels must form a band through the image (SM-5). Saves the frame as a PGM."""
+        img = self.image
+        if img is None or img.encoding not in ("rgb8", "bgr8"):
+            self.check(False, "camera_sees_ink", f"no rgb image ({img.encoding if img else None})")
+            return
+        w, h, data = img.width, img.height, bytes(img.data)
+        gray = [sum(data[(r * w + c) * 3:(r * w + c) * 3 + 3]) // 3 for r in range(h) for c in range(w)]
+        with open(os.path.join(RUN_DIR, "camera_down_after_line.pgm"), "wb") as f:
+            f.write(f"P5 {w} {h} 255 ".encode() + bytes(gray))
+        dark_rows = sum(1 for r in range(h) if min(gray[r * w:(r + 1) * w]) < 80)
+        bright = sorted(gray)[len(gray) // 2]
+        self.check(dark_rows > 0.8 * h and bright > 150, "camera_sees_ink",
+                   f"{dark_rows}/{h} image rows contain ink, median brightness {bright}")
 
     def objects_test(self) -> None:
         # a box 0.4 m ahead of the robot: the lidar must see it
         gx, gy = self.gt_xy()
         req = InsertObject.Request(kind="box", id="smoke_box", x=gx + 0.5, y=gy, yaw=0.3,
-                                   size_x=0.2, size_y=0.2, size_z=0.3,
-                                   walk_to_x=math.nan, walk_to_y=math.nan)
+                                   size_x=0.2, size_y=0.2, size_z=0.3)
         res = self.call(self.insert, req)
         self.spin_for(2.0)
         front = self.front_range()
@@ -211,17 +239,37 @@ class Checker(Node):
         self.spin_for(2.0)
         self.check(res is not None and res.success and self.front_range() > 0.6, "remove_box",
                    f"{res.message if res else 'no reply'}; front range {self.front_range():.2f} m")
-        for name, wx, wy in (("smoke_stand", math.nan, math.nan), ("smoke_walk", gx + 0.6, gy + 0.6)):
-            req = InsertObject.Request(kind="person", id=name, x=gx + 0.6, y=gy - 0.6, yaw=0.0,
-                                       walk_to_x=wx, walk_to_y=wy)
-            res = self.call(self.insert, req)
-            self.spin_for(3.0)
-            self.check(res is not None and res.success and name in self.objects, f"insert_{name}",
-                       f"{res.message if res else 'no reply'}; objects {json.loads(self.objects)}")
-            res = self.call(self.remove, RemoveObject.Request(id=name))
-            self.spin_for(1.0)
-            self.check(res is not None and res.success and name not in self.objects, f"remove_{name}",
-                       res.message if res else "no reply")
+        # standing person 0.45 m ahead: the lidar must see its legs
+        req = InsertObject.Request(kind="person", id="smoke_person", x=gx + 0.55, y=gy, yaw=0.0)
+        res = self.call(self.insert, req)
+        self.spin_for(2.0)
+        front = self.front_range()
+        self.check(res is not None and res.success and "smoke_person" in self.objects and front < 0.7,
+                   "insert_person", f"{res.message if res else 'no reply'}; front range {front:.2f} m")
+        res = self.call(self.remove, RemoveObject.Request(id="smoke_person"))
+        self.spin_for(2.0)
+        self.check(res is not None and res.success and "smoke_person" not in self.objects
+                   and self.front_range() > 0.7, "remove_person",
+                   f"{res.message if res else 'no reply'}; front range {self.front_range():.2f} m")
+        # walking person: the actor mechanism, called directly (the contract type has no walk_to yet)
+        world = WORLD
+        ok, text = spawn_sdf(world, [walking_person_sdf("smoke_walker", gx + 0.6, gy - 0.4, gx + 0.6, gy + 0.4)])
+        seen = []
+        for _ in range(8):
+            self.spin_for(0.5)
+            seen.append(round(self.min_range_ahead(), 2))
+        moved = max(seen) - min(seen) > 0.05 if seen else False
+        self.check(ok and min(seen) < 1.0 and moved, "walking_actor",
+                   f"spawn {ok}; nearest return ahead over 4 s: {seen}")
+        ok, text = remove_entity(world, "smoke_walker", "ACTOR")
+        self.check(ok, "remove_walking_actor", text[:80])
+
+    def min_range_ahead(self) -> float:
+        """Nearest return within +-60 degrees of straight ahead."""
+        if not self.scan:
+            return math.inf
+        mid = len(self.scan.ranges) // 2
+        return min(self.scan.ranges[mid - 120:mid + 121])
 
     def front_range(self) -> float:
         """Nearest return within +-10 degrees of straight ahead (bin 360 = 0 rad)."""

@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 # Headless Gazebo smoke test (SM-1, SM-3..SM-9). Claude-written, 2026-11-20.
 # Starts a virtual screen (sensors render even headless), the sim with gui:=false on the
-# stub job, the REAL wheel odometry node and EKF (unchanged project/localization code),
+# paper_test job (maps/paper_test), the REAL wheel odometry node and EKF (unchanged project/localization code),
 # then runs smoke_check.py. Run in the sim image from the repository root:
 #   docker run --rm -v "<repo>:/workspace" -w /workspace -e ROS_DOMAIN_ID=12 \
 #       rosa-ws-sim:latest bash project/sim/tests/smoke_test.sh
-set -u
+
 source /opt/ros/humble/setup.bash
 source /opt/linemarker_ws/install/setup.bash
 RUN_DIR=${RUN_DIR:-/tmp/sim_smoke}

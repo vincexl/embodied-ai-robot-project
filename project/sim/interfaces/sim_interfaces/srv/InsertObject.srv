@@ -1,17 +1,16 @@
-# /sim/insert_object: put a box or a person into the running Gazebo world (SM-7).
-# Claude-written, 2026-11-20. Coordinates are in the map (= drawing = Gazebo world) frame,
-# metres and radians. The object is NOT added to the map or mission.
-string kind        # "box" or "person"
-string id          # unique name, letters/digits/_ ; empty = the service picks one (box_1, person_1, ...)
-float64 x          # box: centre of its footprint; person: start point
-float64 y
-float64 yaw        # rad, box rotation about z (ignored for a walking person)
-float64 size_x     # box size (m). 0 = default 0.2 x 0.2 x 0.3. Ignored for a person.
-float64 size_y
-float64 size_z
-float64 walk_to_x  # person: walks back and forth between (x, y) and (walk_to_x, walk_to_y)
-float64 walk_to_y  #   at 0.4 m/s. NaN, both 0 (not set), or equal to (x, y) = the person stands still.
+# Copied unchanged from project/floorplan/interfaces/InsertObject.srv (W1; contract section 6.1, approved
+# 2026-11-21). Built by W2 into the sim_interfaces package. Keep the two copies identical.
+# Proposed request/response for /sim/insert_object (SM-7). Claude-written (2026-11-20), W1.
+# The web service (project/floorplan/web) sends these fields; W2 implements the server, e.g.
+# in a package sim_interfaces (type sim_interfaces/srv/InsertObject).
+string id        # chosen by the caller, unique per run, e.g. "obj3"; used again to remove it
+string kind      # "box" or "person"
+float64 x        # m, map frame (= drawing frame)
+float64 y        # m, map frame
+float64 yaw      # rad, counter-clockwise from +x
+float64 size_x   # m; box: size along its own x; person: footprint (default 0.5)
+float64 size_y   # m; box: size along its own y; person: footprint (default 0.5)
+float64 size_z   # m; height (box default 0.3, person default 1.7)
 ---
 bool success
-string id          # the name to use with /sim/remove_object
-string message     # plain-words reason when success is false
+string message   # why it failed, or a note (shown on the web page)

@@ -161,11 +161,12 @@ def walking_person_sdf(name: str, x0: float, y0: float, x1: float, y1: float,
 
 
 def ink_segment_visual(i: int, x0: float, y0: float, x1: float, y1: float,
-                       width: float, thickness: float = 0.0004) -> str:
-    """One visual: a thin dark flat box from (x0, y0) to (x1, y1), in world coordinates."""
+                       width: float, thickness: float = 0.0002, z_bottom: float = 0.0005) -> str:
+    """One visual: a thin dark flat box from (x0, y0) to (x1, y1), in world coordinates.
+    It sits from z_bottom up: W1's paper sheet is just below 0.0005 m."""
     length = math.hypot(x1 - x0, y1 - y0) + width   # overlap the joints, like a round pen tip
     cx, cy, yaw = (x0 + x1) / 2, (y0 + y1) / 2, math.atan2(y1 - y0, x1 - x0)
-    return (f"<visual name='s{i}'><pose>{cx:.5f} {cy:.5f} {thickness / 2:.5f} 0 0 {yaw:.5f}</pose>"
+    return (f"<visual name='s{i}'><pose>{cx:.5f} {cy:.5f} {z_bottom + thickness / 2:.5f} 0 0 {yaw:.5f}</pose>"
             f"<geometry><box><size>{length:.5f} {width} {thickness}</size></box></geometry>"
             f"<material><ambient>0.02 0.02 0.02 1</ambient><diffuse>0.02 0.02 0.02 1</diffuse>"
             f"<specular>0 0 0 1</specular></material><cast_shadows>false</cast_shadows></visual>")
