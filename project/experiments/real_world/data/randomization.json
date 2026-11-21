@@ -1,0 +1,15 @@
+{
+  "seed": 1125,
+  "plan": "paper_test",
+  "plan_sha256": "a071d2228c28c1b114ee08df7eddfec084d86629c4fa6f224b1497404725d027",
+  "mission": "maps/paper_test/mission.json",
+  "written": "2026-11-21T07:55:36+00:00",
+  "accuracy_slots": 10,
+  "object_trials": 7,
+  "spares": 4,
+  "fraction_range": [
+    0.3,
+    0.7
+  ],
+  "note": "Generated with numpy default_rng(seed): run order first, then object trials."
+}
