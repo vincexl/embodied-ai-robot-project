@@ -1,0 +1,77 @@
+world_source: /workspace/maps/paper_test/world.sdf
+world_name: paper_test
+mission: /workspace/project/experiments/runs/sim/20261121T131815Z_sim_S3_01/mission.json
+dock:
+  x: 0.22
+  y: 0.62
+  yaw: 0.0
+offsets_file: /workspace/project/sim/robot/cad_offsets.yaml
+offsets:
+  wheels:
+    diameter: 0.0659
+    radius: 0.03295
+    track: 0.1338
+    width: 0.0242
+    counts_per_rev: 4320
+  lidar:
+    x: 0.0731
+    y: 0.0
+    z: 0.094
+    yaw: 0.0
+  imu:
+    x: 0.0
+    y: 0.0
+    z: 0.04
+  camera_down:
+    x: 0.0396
+    y: 0.0
+    z: 0.0143
+    pitch: 1.5708
+    height_above_floor: 0.0472
+    horizontal_fov: 1.05
+    width: 320
+    height: 240
+    rate: 10.0
+  pen_tip:
+    x: 0.1635
+    y: 0.0
+    z_down: -0.03295
+    z_up_cad: -0.02
+  caster:
+    x: 0.111
+    radius: 0.02225
+  chassis:
+    x_min: -0.0814
+    x_max: 0.1296
+    half_width: 0.074
+    plate_z: 0.0113
+    plate_thickness: 0.003
+    deck_z: 0.0433
+    top_z: 0.1246
+  footprint:
+  - - -0.0814
+    - -0.0774
+  - - 0.1296
+    - -0.0774
+  - - 0.1296
+    - -0.0301
+  - - 0.1794
+    - -0.0301
+  - - 0.1794
+    - 0.0124
+  - - 0.1296
+    - 0.0124
+  - - 0.1296
+    - 0.0774
+  - - -0.0814
+    - 0.0774
+  mass:
+    total: 0.75
+    cad_sum: 0.124
+    cog_x: 0.0625
+    cog_z: 0.0223
+slip_std: 0.005
+seed: 1
+use_sim_time: 'true'
+gui: false
+started: '2026-11-21 13:18:15'

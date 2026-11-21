@@ -27,6 +27,7 @@ The LLM reaches this code only through the tools in car_tools.py.
 from __future__ import annotations
 
 import hashlib
+import inspect
 import json
 import math
 import os
@@ -61,6 +62,7 @@ class Settings:
     person_timeout_s: float = 120.0
     wait_recheck_s: float = 10.0
     poll_s: float = 0.05
+    progress_log_s: float = 1.0             # drawn intervals of a Running line go to the log this often
     stop_join_s: float = 5.0                # how long the executor may take to return after stop()
     summary_wait_s: float = 1.0             # W4 publishes /line_check/summary at pen-up
     zone_radius_m: float = _env_float("WORK_ZONE_RADIUS_M", 0.5)
@@ -211,8 +213,10 @@ class JobRunner:
         pose = self.io.pose()
         start = ({k: pose[k] for k in ("x", "y", "heading_deg")} if pose
                  else dict(self.mission.dock))
+        extra = ({"drawn_intervals": self.log.drawn_intervals()}
+                 if "drawn_intervals" in inspect.signature(self.nav.plan_job).parameters else {})
         plan = self.nav.plan_job(self.mission.data, sorted(set(done) | set(running)),
-                                 self.log.resume_points(), self.extra_obstacles, start)
+                                 self.log.resume_points(), self.extra_obstacles, start, **extra)
         plan = json.loads(json.dumps(plan))          # own copy, plain JSON types
         for lid in running:
             if lid not in done:
@@ -458,7 +462,15 @@ class JobRunner:
         worker = threading.Thread(target=work, daemon=True)
         worker.start()
         stop_reason = None
+        last_progress, next_progress = None, self.clock()
         while worker.is_alive():
+            if self.clock() >= next_progress:     # so a killed agent can resume (AG-5, PL-5)
+                next_progress = self.clock() + self.s.progress_log_s
+                live = getattr(self.nav, "drawn_intervals", None)
+                drawn = live(lid) if live else None
+                if drawn and drawn != last_progress:
+                    self.log.record_progress(lid, drawn)
+                    last_progress = drawn
             if self.objects_present():
                 stop_reason = "unexpected object"
             else:
@@ -612,7 +624,10 @@ class JobRunner:
             if decision == "done":
                 self.log.set_state(lid, "Done", note="operator said it was finished (after a restart)")
             else:
-                self.log.set_state(lid, "Aborted", note="cut off by a restart")
+                drawn = self.log.drawn_intervals().get(lid) or []
+                done_m = round(sum(abs(b - a) for a, b in drawn), 4)
+                self.log.set_state(lid, "Aborted", progress_m=done_m or None, note="cut off by a restart",
+                                   drawn_intervals=drawn or None)
                 if decision == "skip":
                     self.log.set_state(lid, "Skipped", note="operator skipped it after a restart")
 

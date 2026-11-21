@@ -5,6 +5,8 @@
 source /opt/ros/humble/setup.bash
 source /opt/linemarker_ws/install/setup.bash 2>/dev/null
 cd /workspace/project
+# The ROS tests publish fake topics: never run them beside a live scenario on the same domain.
+if pgrep -f "[i]gn gazebo" >/dev/null; then echo "a simulation is running on this ROS domain; stop it first"; exit 2; fi
 fail=0
 for d in floorplan sim/tests navigation perception agent tests experiments; do
     if [ -d "$d/tests" ]; then (cd "$d" && python3 -m pytest -p no:anyio -p no:cacheprovider -q tests 2>&1 | tail -3) > /tmp/suite.out
