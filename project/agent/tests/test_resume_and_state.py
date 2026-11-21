@@ -22,7 +22,7 @@ def test_running_line_at_startup_goes_to_the_operator(harness):
     h.log.set_state("L1", "Running", progress_m=0.45)   # the process died here
     fresh = h.make_runner()
     fresh.resolve_running_lines()
-    assert h.op.prompts[1].startswith("L1 was Running when the agent last stopped (last recorded 0.45 m)")
+    assert h.op.prompts[1].startswith("L1 was Running when the agent last stopped (last recorded 0.45 m drawn)")
     assert h.log.state("L1") == "Aborted"
     assert h.log.events("startup")[0]["decision"] == "resume"
     fresh.make_plan()

@@ -686,9 +686,12 @@ class JobRunner:
         """A line still Running at start-up was cut off by a restart: the operator decides (AG-5)."""
         for lid in self.log.ids_in("Running"):
             rec = self.log.latest()[lid]
-            p = float(rec.get("progress_m", 0.0))
+            # The Running record's progress_m is where the line started; the progress records
+            # say how much was drawn (W8: the prompt said "0.00 m" for a line drawn to 0.40 m).
+            logged = self.log.drawn_intervals().get(lid) or []
+            p = sum(abs(b - a) for a, b in logged) or float(rec.get("progress_m", 0.0))
             decision = self.ask_choice(
-                f"{lid} was Running when the agent last stopped (last recorded {p:.2f} m). "
+                f"{lid} was Running when the agent last stopped (last recorded {p:.2f} m drawn). "
                 f"[r]esume it later / [d]one, it was finished / [s]kip it ",
                 {"r": "resume", "resume": "resume", "yes": "resume", "y": "resume",
                  "d": "done", "done": "done", "s": "skip", "skip": "skip"})
