@@ -1,0 +1,5 @@
+# Proposed request/response for /sim/remove_object (SM-7). Claude-written (2026-11-20), W1.
+string id        # the id given to /sim/insert_object
+---
+bool success
+string message

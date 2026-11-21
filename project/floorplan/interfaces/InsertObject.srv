@@ -1,0 +1,14 @@
+# Proposed request/response for /sim/insert_object (SM-7). Claude-written (2026-11-20), W1.
+# The web service (project/floorplan/web) sends these fields; W2 implements the server, e.g.
+# in a package sim_interfaces (type sim_interfaces/srv/InsertObject).
+string id        # chosen by the caller, unique per run, e.g. "obj3"; used again to remove it
+string kind      # "box" or "person"
+float64 x        # m, map frame (= drawing frame)
+float64 y        # m, map frame
+float64 yaw      # rad, counter-clockwise from +x
+float64 size_x   # m; box: size along its own x; person: footprint (default 0.5)
+float64 size_y   # m; box: size along its own y; person: footprint (default 0.5)
+float64 size_z   # m; height (box default 0.3, person default 1.7)
+---
+bool success
+string message   # why it failed, or a note (shown on the web page)

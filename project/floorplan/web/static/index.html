@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<!-- Floor-plan web service, main page. Claude-written (2026-11-20), workstream W1. Plain HTML, no build step. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Line-marking robot: floor plans</title>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<p><a href="/job">Job state (live)</a></p>
+<h1>Floor plans</h1>
+
+<h2>Upload a drawing</h2>
+<p>DXF only (AutoCAD: Save As &gt; DXF, 2000 or later), units set with UNITS. Layers:
+PLANNED_MARKING (lines to draw), WALLS, EQUIPMENT, COLUMNS, ROBOT_START (dock circle and heading
+line), optional BOUNDARY (area the robot must stay in) and REFERENCE_MARKS.</p>
+<form id="upload">
+  <input type="file" name="file" accept=".dxf" required>
+  <label>Plan name <input type="text" name="name" placeholder="from the file name"></label>
+  <label><input type="checkbox" name="overwrite" value="true"> replace an existing plan</label>
+  <button type="submit">Upload and convert</button>
+</form>
+<div id="result"></div>
+
+<h2>Converted plans</h2>
+<p id="active"></p>
+<ul id="plans"><li>loading...</li></ul>
+
+<h2>Simulation objects</h2>
+<p>Insert a box or a person into the running simulation (between jobs). They are not added to the map.</p>
+<form id="obj">
+  <select name="kind"><option>box</option><option>person</option></select>
+  <label>x <input type="number" step="0.01" name="x" value="1.0"></label>
+  <label>y <input type="number" step="0.01" name="y" value="0.6"></label>
+  <label>yaw (deg) <input type="number" step="1" name="yaw" value="0"></label>
+  <label>size x, y, z (m) <input type="text" name="size" value="0.3, 0.3, 0.3"></label>
+  <button type="submit">Insert</button>
+</form>
+<div id="objmsg"></div>
+<ul id="objects"></ul>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
+
+async function loadPlans() {
+  const j = await (await fetch('/plans?format=json')).json();
+  $('active').textContent = j.active ? 'Active plan: ' + j.active.name + ' (' + j.active.mode + ', since ' + j.active.activated_at + ')'
+                                     : 'No active plan yet.';
+  $('plans').innerHTML = j.plans.map((n) => '<li><a href="/plans/' + esc(n) + '">' + esc(n) + '</a></li>').join('') || '<li>none</li>';
+}
+
+$('upload').addEventListener('submit', async (ev) => {
+  ev.preventDefault();
+  const fd = new FormData(ev.target);
+  if (!fd.get('name')) fd.delete('name');
+  $('result').innerHTML = 'converting...';
+  const r = await fetch('/plans', {method: 'POST', body: fd});
+  const j = await r.json();
+  if (j.error) { $('result').innerHTML = '<p class="err">' + esc(j.error) + '</p>'; return; }
+  let html = r.ok ? '<p class="ok">Converted: <a href="/plans/' + esc(j.name) + '">' + esc(j.name) + '</a></p>'
+                  : '<p class="err">Not converted. Fix these errors in the drawing and upload it again:</p>';
+  html += '<ul>' + j.errors.map((e) => '<li class="err">' + esc(e.message) + '</li>').join('')
+        + j.warnings.map((w) => '<li class="warn">' + esc(w.message) + '</li>').join('') + '</ul>';
+  $('result').innerHTML = html;
+  loadPlans();
+});
+
+async function loadObjects() {
+  const j = await (await fetch('/sim/objects')).json();
+  $('objects').innerHTML = j.objects.map((o) => '<li>' + esc(o.id) + ': ' + esc(o.kind) + ' at (' + o.x + ', ' + o.y
+      + ') <button onclick="removeObj(\'' + esc(o.id) + '\')">remove</button></li>').join('');
+}
+
+async function removeObj(id) {
+  const r = await fetch('/sim/objects/' + encodeURIComponent(id), {method: 'DELETE'});
+  const j = await r.json();
+  $('objmsg').innerHTML = r.ok ? '<p class="ok">removed ' + esc(id) + '</p>' : '<p class="err">' + esc(j.error) + '</p>';
+  loadObjects();
+}
+
+$('obj').addEventListener('submit', async (ev) => {
+  ev.preventDefault();
+  const f = new FormData(ev.target);
+  const body = {kind: f.get('kind'), x: parseFloat(f.get('x')), y: parseFloat(f.get('y')),
+                yaw: parseFloat(f.get('yaw')) * Math.PI / 180,
+                size: f.get('size').split(',').map((s) => parseFloat(s))};
+  const r = await fetch('/sim/objects', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)});
+  const j = await r.json();
+  $('objmsg').innerHTML = r.ok ? '<p class="ok">inserted ' + esc(j.id) + '</p>'
+                               : '<p class="err">' + esc(j.error || JSON.stringify(j.detail)) + '</p>';
+  loadObjects();
+});
+
+loadPlans();
+loadObjects();
+</script>
+</body>
+</html>

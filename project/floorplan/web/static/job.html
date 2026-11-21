@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<!-- Live job state page (AG-7). Claude-written (2026-11-20), workstream W1. Polls GET /job?format=json once a second.
+     Approvals are not made here (decision D4): the operator answers in the agent terminal. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Line-marking robot: job state</title>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<p><a href="/">Floor plans</a></p>
+<h1>Job state</h1>
+<p id="status">waiting for the first update...</p>
+<p>Approvals are given in the agent terminal, not on this page.</p>
+<table id="summary"></table>
+<h2>Lines</h2>
+<table id="lines"></table>
+<h2>Latest /job/state message</h2>
+<pre id="raw"></pre>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
+const fmt = (v) => (v === undefined || v === null) ? '-' : (typeof v === 'object' ? JSON.stringify(v) : String(v));
+
+// Known keys are shown in the summary table; any other key still appears in the raw JSON below.
+const SUMMARY = [['plan', 'Plan'], ['state', 'Job state'], ['current_line', 'Current line'],
+                 ['pose', 'Robot pose (map)'], ['last_object_event', 'Last object event'],
+                 ['last_event', 'Last event'], ['mode', 'Mode']];
+
+function render(j) {
+  const s = j.state;
+  let status = j.ros ? 'Listening on ' + j.topic + '.' : 'ROS not available: ' + j.reason;
+  if (j.age_s !== null) status += ' Last update ' + j.age_s.toFixed(1) + ' s ago.';
+  if (j.active_plan) status += ' Active plan: ' + j.active_plan.name + ' (' + j.active_plan.mode + ').';
+  $('status').textContent = status;
+  if (!s) return;
+  $('summary').innerHTML = SUMMARY.filter(([k]) => k in s)
+      .map(([k, label]) => '<tr><th>' + label + '</th><td>' + esc(fmt(s[k])) + '</td></tr>').join('');
+  const lines = Array.isArray(s.lines) ? s.lines : [];
+  $('lines').innerHTML = lines.length
+      ? '<tr><th>id</th><th>status</th><th>details</th></tr>' + lines.map((ln) => {
+          const rest = Object.assign({}, ln); delete rest.id; delete rest.status;
+          return '<tr><td>' + esc(fmt(ln.id)) + '</td><td>' + esc(fmt(ln.status)) + '</td><td>' + esc(fmt(rest)) + '</td></tr>';
+        }).join('')
+      : '<tr><td>no line list in the state message</td></tr>';
+  $('raw').textContent = JSON.stringify(s, null, 2);
+}
+
+async function poll() {
+  try {
+    const r = await fetch('/job?format=json');
+    render(await r.json());
+  } catch (e) {
+    $('status').textContent = 'web service not reachable: ' + e;
+  }
+  setTimeout(poll, 1000);
+}
+poll();
+</script>
+</body>
+</html>
