@@ -1,9 +1,9 @@
 {
-  "square_mm": 30.0,
-  "dot_diameter_mm": 6.0,
-  "orient_diameter_mm": 3.5,
-  "orient_x_mm": 23.0,
-  "orient_y_mm": 9.0,
-  "crosshair_x_mm": 40.0,
+  "square_mm": 18.0,
+  "dot_diameter_mm": 3.6,
+  "orient_diameter_mm": 2.1,
+  "orient_x_mm": 13.8,
+  "orient_y_mm": 5.4,
+  "crosshair_x_mm": 123.9,
   "crosshair_y_mm": 0.0
 }

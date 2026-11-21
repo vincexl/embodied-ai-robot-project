@@ -9,6 +9,7 @@ in ../README.md ("Camera calibration").
     python3 calibrate_camera.py --image frame.jpg
     python3 calibrate_camera.py --url http://CAMERA_IP/capture?flash=1
     python3 calibrate_camera.py --default      # ideal-pinhole placeholder (calibrated: false)
+    python3 calibrate_camera.py --default --out ../config/camera_down_sim.yaml   # Gazebo camera
 """
 
 from __future__ import annotations
@@ -16,6 +17,7 @@ from __future__ import annotations
 import argparse
 import datetime as dt
 import json
+import math
 import sys
 import urllib.request
 from pathlib import Path
@@ -42,13 +44,22 @@ def load_image(a) -> np.ndarray:
 
 
 def write_default(a, off) -> None:
-    """Ideal camera straight down at the CAD camera position (QVGA, ~60 deg)."""
+    """Ideal camera straight down at the CAD camera position, image top = robot front.
+
+    Size, field of view and height come from cad_offsets.yaml (camera_down),
+    unless given on the command line. Also the exact config for the sim camera.
+    """
+    cam = off.camera
+    width = a.width or int(cam["width"])
+    height = a.height or int(cam["height"])
+    hfov = a.hfov or math.degrees(cam["horizontal_fov"])
+    h_m = a.cam_height or cam["height_above_floor"]
     cam_x = 1000.0 * (off.camera_down.x - off.pen_tip.x)
     cam_y = 1000.0 * (off.camera_down.y - off.pen_tip.y)
-    H = pinhole_down_homography(a.width, a.height, a.hfov, off.camera_down.z, cam_x, cam_y)
-    data = save_config(a.out, H, a.width, a.height, (off.pen_tip.x, off.pen_tip.y), False,
-                       {"source": f"ideal pinhole, hfov {a.hfov} deg, height "
-                                  f"{off.camera_down.z} m, offsets from {off.source}"})
+    H = pinhole_down_homography(width, height, hfov, h_m, cam_x, cam_y)
+    data = save_config(a.out, H, width, height, (off.pen_tip.x, off.pen_tip.y), False,
+                       {"source": f"ideal pinhole {width}x{height}, hfov {hfov:.2f} deg, "
+                                  f"{h_m:.4f} m above the floor, offsets from {off.source}"})
     print(json.dumps({k: data[k] for k in ("mm_per_px", "camera_center_from_pen_mm")}))
 
 
@@ -60,9 +71,11 @@ def main() -> None:
     src.add_argument("--default", action="store_true", help="write the uncalibrated placeholder")
     ap.add_argument("--spec", default=str(DEFAULT_SPEC), help="camera_target.json from make_target.py")
     ap.add_argument("--out", default=str(DEFAULT_CONFIG))
-    ap.add_argument("--width", type=int, default=320)
-    ap.add_argument("--height", type=int, default=240)
-    ap.add_argument("--hfov", type=float, default=60.0)
+    ap.add_argument("--width", type=int, default=0, help="--default: image width (0 = CAD yaml)")
+    ap.add_argument("--height", type=int, default=0, help="--default: image height (0 = CAD yaml)")
+    ap.add_argument("--hfov", type=float, default=0.0, help="--default: degrees (0 = CAD yaml)")
+    ap.add_argument("--cam-height", type=float, default=0.0,
+                    help="--default: lens height above the floor, m (0 = CAD yaml)")
     ap.add_argument("--max-rms-mm", type=float, default=0.5, help="refuse a worse fit")
     a = ap.parse_args()
     off = load_offsets()

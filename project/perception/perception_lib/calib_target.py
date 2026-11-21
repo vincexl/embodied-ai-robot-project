@@ -49,6 +49,15 @@ class TargetSpec:
     def to_dict(self) -> dict:
         return asdict(self)
 
+    @classmethod
+    def scaled(cls, square_mm: float, crosshair_x_mm: float, crosshair_y_mm: float = 0.0):
+        """The default layout scaled to another square size (small camera views)."""
+        k = square_mm / 30.0
+        return cls(square_mm=square_mm, dot_diameter_mm=round(6.0 * k, 2),
+                   orient_diameter_mm=round(3.5 * k, 2), orient_x_mm=round(23.0 * k, 2),
+                   orient_y_mm=round(9.0 * k, 2), crosshair_x_mm=crosshair_x_mm,
+                   crosshair_y_mm=crosshair_y_mm)
+
 
 def target_darkness(spec: TargetSpec, xy_mm: np.ndarray, with_crosshair: bool = True,
                     line_mm: float = 0.4) -> np.ndarray:

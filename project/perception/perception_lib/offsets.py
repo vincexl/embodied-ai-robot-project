@@ -1,14 +1,15 @@
 """Robot body offsets (lidar, pen tip, downward camera, footprint).
 
-Claude-written (2026-11-20). W2 measures the offsets from the Onshape model and
-writes project/sim/robot/cad_offsets.yaml. Until that file exists the team
-brief's placeholders are used. The reader accepts a few spellings, because the
+Claude-written (2026-11-20; CAD values 2026-11-21). W2 measured the offsets
+from the Onshape model in project/sim/robot/cad_offsets.yaml; this reader uses
+that file and falls back to the same CAD numbers if it is missing. The reader accepts a few spellings, because the
 file's exact layout is W2's choice; the expected layout is:
 
-    lidar:       {x: 0.061, y: 0.0, z: 0.094, yaw: 0.0}
-    pen_tip:     {x: -0.08, y: 0.0}
-    camera_down: {x: -0.12, y: 0.0, z: 0.08}
-    footprint:   {x_min: -0.16, x_max: 0.10, y_min: -0.095, y_max: 0.095}
+    lidar:       {x: 0.0731, y: 0.0, z: 0.094, yaw: 0.0}
+    pen_tip:     {x: 0.1635, y: 0.0}
+    camera_down: {x: 0.0396, y: 0.0, z: 0.0143, height_above_floor: 0.0472,
+                  horizontal_fov: 1.05, width: 320, height: 240}
+    footprint:   [[x, y], ...] outline (its bounding box is used) or {x_min, ...}
 
 All values in meters and radians, measured from base_link (the axle center).
 """
@@ -20,15 +21,17 @@ from pathlib import Path
 
 import yaml
 
-# Placeholders from TEAM_BRIEF.md "Facts every workstream needs".
+# Fallback when the yaml is missing: W2's CAD values of 2026-11-20
+# (project/sim/robot/cad_offsets.yaml), footprint = bounding box of its outline.
 DEFAULTS = {
-    "lidar": {"x": 0.061, "y": 0.0, "z": 0.094, "yaw": 0.0},
-    "pen_tip": {"x": -0.08, "y": 0.0},
-    "camera_down": {"x": -0.12, "y": 0.0, "z": 0.08, "yaw": 0.0},
-    # Not yet measured: a guess that covers the chassis, wheels and the pen stage
-    # behind the axle. Replace with W2's CAD footprint.
-    "footprint": {"x_min": -0.16, "x_max": 0.10, "y_min": -0.095, "y_max": 0.095},
+    "lidar": {"x": 0.0731, "y": 0.0, "z": 0.094, "yaw": 0.0},
+    "pen_tip": {"x": 0.1635, "y": 0.0},
+    "camera_down": {"x": 0.0396, "y": 0.0, "z": 0.0143, "yaw": 0.0},
+    "footprint": {"x_min": -0.0814, "x_max": 0.1794, "y_min": -0.0774, "y_max": 0.0774},
 }
+WHEEL_RADIUS = 0.03295
+CAMERA_DEFAULTS = {"height_above_floor": 0.0143 + WHEEL_RADIUS, "horizontal_fov": 1.05,
+                   "width": 320, "height": 240}
 
 ALIASES = {
     "lidar": ("lidar", "laser", "lidar_link", "laser_link", "rplidar"),
@@ -69,6 +72,7 @@ class RobotOffsets:
     camera_down: Offset
     footprint: Footprint
     source: str
+    camera: dict            # height_above_floor (m), horizontal_fov (rad), width, height (px)
 
 
 def _as_offset(raw, default: dict) -> Offset:
@@ -123,10 +127,10 @@ def _find(data: dict, names: tuple[str, ...]):
 
 
 def load_offsets(path: str | Path | None = None) -> RobotOffsets:
-    """Read cad_offsets.yaml if it exists, else use the placeholders."""
+    """Read cad_offsets.yaml if it exists, else use the built-in CAD fallback."""
     p = Path(path) if path else DEFAULT_CAD_YAML
     data: dict = {}
-    source = "placeholders (TEAM_BRIEF)"
+    source = "built-in CAD fallback (cad_offsets.yaml not found)"
     if p.is_file():
         loaded = yaml.safe_load(p.read_text(encoding="utf-8"))
         if isinstance(loaded, dict):
@@ -137,4 +141,17 @@ def load_offsets(path: str | Path | None = None) -> RobotOffsets:
         camera_down=_as_offset(_find(data, ALIASES["camera_down"]), DEFAULTS["camera_down"]),
         footprint=_as_footprint(_find(data, ALIASES["footprint"]), DEFAULTS["footprint"]),
         source=source,
+        camera=_camera_info(_find(data, ALIASES["camera_down"])),
     )
+
+
+def _camera_info(raw) -> dict:
+    """Height above the floor, field of view and image size of the downward camera."""
+    info = dict(CAMERA_DEFAULTS)
+    if isinstance(raw, dict):
+        for key in info:
+            if key in raw:
+                info[key] = type(CAMERA_DEFAULTS[key])(raw[key])
+        if "height_above_floor" not in raw and "z" in raw:
+            info["height_above_floor"] = float(raw["z"]) + WHEEL_RADIUS
+    return info

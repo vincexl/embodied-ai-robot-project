@@ -130,3 +130,27 @@ def test_odom_buffer_interpolates():
     b.add(1.0, (1.0, 0.0, 0.2))
     assert all(abs(a - b_) < 1e-9 for a, b_ in zip(b.at(0.5), (0.5, 0.0, 0.1)))
     assert b.at(5.0) is None
+
+
+def test_injected_false_update_is_gated_and_logged_as_a_row():
+    """S5 hook: inject_false_update(0.5 m) goes through the gate; update_row gives W6's columns."""
+    from navigation.localizer import UPDATE_COLUMNS, update_row
+    loc = GlobalLocalizer(segments_array([((0, 0), (1, 0))]))
+    loc.set_pose((1.0, 1.0, 0.0), (0.0, 0.0, 0.0), 0.0, sigma_xy=0.005)
+    d = loc.inject_false_update(0.5, 0.0, 0.0, (0.0, 0.0, 0.0), 0.1)
+    assert not d["accepted"] and d["reason"].startswith("gated") and loc.x[:2] == (1.0, 1.0)
+    row = update_row(d)
+    assert set(row) == set(UPDATE_COLUMNS) and row["accepted"] == 0
+    assert row["dx"] == 0.5 and row["gate_dist_m"] == 0.5 and row["x"] == 1.5
+    ok = update_row(loc.inject_false_update(0.01, 0.0, 0.0, (0.0, 0.0, 0.0), 0.2))
+    assert ok["accepted"] == 1 and ok["reason"] == "ok"
+
+
+def test_default_geometry_is_the_cad_table():
+    """Without a path, load_geometry reads project/sim/robot/cad_offsets.yaml (W2)."""
+    from navigation.robot import CAD_OFFSETS, load_geometry
+    if not CAD_OFFSETS.exists():
+        import pytest
+        pytest.skip("cad_offsets.yaml not in this checkout")
+    g = load_geometry()
+    assert g.laser[0] == 0.0731 and g.pen == (0.1635, 0.0) and len(g.footprint) == 8

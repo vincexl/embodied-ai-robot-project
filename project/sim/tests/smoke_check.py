@@ -9,6 +9,7 @@ Claude-written, 2026-11-20. Prints one line per check, "PASS name: detail" or
 from __future__ import annotations
 
 import csv
+import json
 import math
 import os
 import sys
@@ -16,7 +17,7 @@ import time
 
 import rclpy
 from geometry_msgs.msg import Twist
-from sim_interfaces.srv import InsertObject, RemoveObject
+from sim_interfaces.srv import InsertObject, LidarDropout, RemoveObject
 from nav_msgs.msg import Odometry
 from rclpy.node import Node
 from rclpy.qos import DurabilityPolicy, QoSProfile, ReliabilityPolicy, qos_profile_sensor_data
@@ -27,7 +28,7 @@ RUN_DIR = sys.argv[1] if len(sys.argv) > 1 else "/tmp/sim_smoke"
 WORLD = sys.argv[2] if len(sys.argv) > 2 else "paper_test"
 DOCK = (0.22, 0.62)        # maps/paper_test/mission.json
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "scripts"))
-from gz_util import remove_entity, spawn_sdf, walking_person_sdf  # noqa: E402
+
 
 
 class Checker(Node):
@@ -59,12 +60,15 @@ class Checker(Node):
         self.pen_pub = self.create_publisher(Int32, "/pico/pen/cmd", reliable)
         self.insert = self.create_client(InsertObject, "/sim/insert_object")
         self.remove = self.create_client(RemoveObject, "/sim/remove_object")
+        self.dropout = self.create_client(LidarDropout, "/sim/lidar_dropout")
+        self.scan_times: list[float] = []
 
     def bump(self, key: str) -> None:
         self.counts[key] += 1
 
     def on_scan(self, msg: LaserScan) -> None:
         self.scan = msg
+        self.scan_times.append(time.time())
         self.bump("scan")
 
     def on_image(self, msg: Image) -> None:
@@ -198,8 +202,9 @@ class Checker(Node):
             span = max(xs) - min(xs)
         else:
             span = 0.0
-        self.check(len(rows) > 100 and span > 0.4, "pen_trace_file",
-                   f"{len(rows) - 1} points, x span {span:.3f} m")
+        has_tsim = len(rows) > 2 and rows[0][-1] == "t_sim" and float(rows[-1][-1]) > 0
+        self.check(len(rows) > 100 and span > 0.4 and has_tsim, "pen_trace_file",
+                   f"{len(rows) - 1} points, x span {span:.3f} m, columns {rows[0] if rows else None}")
         first = list(csv.reader(open(os.path.join(RUN_DIR, "ground_truth.csv"))))[1]
         self.check(math.dist((float(first[2]), float(first[3])), DOCK) < 0.02, "spawn_at_dock",
                    f"first ground-truth pose ({first[2]}, {first[3]}) vs dock {DOCK}")
@@ -251,18 +256,41 @@ class Checker(Node):
         self.check(res is not None and res.success and "smoke_person" not in self.objects
                    and self.front_range() > 0.7, "remove_person",
                    f"{res.message if res else 'no reply'}; front range {self.front_range():.2f} m")
-        # walking person: the actor mechanism, called directly (the contract type has no walk_to yet)
-        world = WORLD
-        ok, text = spawn_sdf(world, [walking_person_sdf("smoke_walker", gx + 0.6, gy - 0.4, gx + 0.6, gy + 0.4)])
+        # walking person through the contract service (walk_to_x, walk_to_y)
+        req = InsertObject.Request(kind="person", id="smoke_walker", x=gx + 0.6, y=gy - 0.4, yaw=0.0,
+                                   walk_to_x=gx + 0.6, walk_to_y=gy + 0.4)
+        res = self.call(self.insert, req)
         seen = []
         for _ in range(8):
             self.spin_for(0.5)
             seen.append(round(self.min_range_ahead(), 2))
         moved = max(seen) - min(seen) > 0.05 if seen else False
-        self.check(ok and min(seen) < 1.0 and moved, "walking_actor",
-                   f"spawn {ok}; nearest return ahead over 4 s: {seen}")
-        ok, text = remove_entity(world, "smoke_walker", "ACTOR")
-        self.check(ok, "remove_walking_actor", text[:80])
+        listed = [o for o in json.loads(self.objects) if o["id"] == "smoke_walker"]
+        self.check(res is not None and res.success and min(seen) < 1.0 and moved
+                   and listed and listed[0]["path"] is not None, "walking_person",
+                   f"{res.message if res else 'no reply'}; nearest return ahead over 4 s: {seen}; "
+                   f"path {listed[0]['path'] if listed else None}")
+        rows = [r for r in csv.reader(open(os.path.join(RUN_DIR, "objects.csv"))) if r[1] == "smoke_walker"]
+        ys = [float(r[3]) for r in rows]
+        ts = [float(r[0]) for r in rows]
+        rate = (len(ts) - 1) / (ts[-1] - ts[0]) if len(ts) > 1 and ts[-1] > ts[0] else 0.0
+        self.check(len(rows) > 20 and 8.0 < rate < 12.0 and max(ys) - min(ys) > 0.3, "walker_truth_log",
+                   f"{len(rows)} rows at {rate:.1f} Hz (sim time), y from {min(ys):.2f} to {max(ys):.2f}")
+        res = self.call(self.remove, RemoveObject.Request(id="smoke_walker"))
+        self.check(res is not None and res.success, "remove_walking_person", res.message if res else "no reply")
+
+    def lidar_dropout(self) -> None:
+        """S5 hook: /sim/lidar_dropout stops /scan for the requested time."""
+        self.spin_for(1.0)
+        res = self.call(self.dropout, LidarDropout.Request(duration_s=2.0))
+        t0 = time.time()
+        self.scan_times.clear()
+        self.spin_for(3.5)
+        gap_scans = [t - t0 for t in self.scan_times]
+        first = gap_scans[0] if gap_scans else math.inf
+        self.check(res is not None and res.success and 1.7 < first < 2.6 and len(gap_scans) >= 5,
+                   "lidar_dropout", f"{res.message if res else 'no reply'}; first scan after "
+                   f"{first:.2f} s, {len(gap_scans)} scans in 3.5 s")
 
     def min_range_ahead(self) -> float:
         """Nearest return within +-60 degrees of straight ahead."""
@@ -288,6 +316,7 @@ def main() -> int:
     node.pen_cycle()
     node.drive()
     node.objects_test()
+    node.lidar_dropout()
     failed = [r for r in node.results if not r[0]]
     print(f"SUMMARY {len(node.results) - len(failed)} passed, {len(failed)} failed", flush=True)
     node.destroy_node()

@@ -42,9 +42,9 @@ sys.path.insert(0, SCRIPTS)
 from gz_util import load_dock, load_offsets, prepare_world  # noqa: E402
 
 
-def script(name, *params):
+def script(name, use_sim_time, *params):
     """Run one of the sim scripts as a ROS node (they are plain files, not a package)."""
-    cmd = ["python3", os.path.join(SCRIPTS, name), "--ros-args"]
+    cmd = ["python3", os.path.join(SCRIPTS, name), "--ros-args", "-p", f"use_sim_time:={use_sim_time}"]
     for key, value in params:
         cmd += ["-p", f"{key}:={value}"]
     return ExecuteProcess(cmd=cmd, output="screen")
@@ -57,6 +57,7 @@ def setup(context):
     run_dir = arg("run_dir") or os.path.join(REPO, "runs", time.strftime("sim_%Y%m%d_%H%M%S"))
     offsets_file = arg("offsets")
     gui = arg("gui").lower() == "true"
+    sim_time = arg("use_sim_time").lower()
     rviz = (arg("rviz") or arg("gui")).lower() == "true"
     os.makedirs(run_dir, exist_ok=True)
 
@@ -68,7 +69,7 @@ def setup(context):
         yaml.safe_dump({"world_source": world_src, "world_name": world, "mission": mission,
                         "dock": {"x": dock_x, "y": dock_y, "yaw": dock_yaw},
                         "offsets_file": offsets_file, "offsets": offsets,
-                        "slip_std": float(arg("slip_std")), "seed": int(arg("seed")),
+                        "slip_std": float(arg("slip_std")), "seed": int(arg("seed")), "use_sim_time": sim_time,
                         "gui": gui, "started": time.strftime("%Y-%m-%d %H:%M:%S")}, f, sort_keys=False)
 
     robot_description = ParameterValue(
@@ -78,16 +79,17 @@ def setup(context):
     actions = [
         # Gazebo server; -r starts the clock at once
         ExecuteProcess(cmd=["ign", "gazebo", "-s", "-r", "-v", "2", world_file], output="screen"),
-        # Fixed frames of the robot on /tf_static (wall clock, like the real stack)
+        # Fixed frames of the robot on /tf_static
         Node(package="robot_state_publisher", executable="robot_state_publisher",
-             parameters=[{"robot_description": robot_description}], output="screen"),
+             parameters=[{"robot_description": robot_description, "use_sim_time": sim_time == "true"}],
+             output="screen"),
         Node(package="ros_gz_bridge", executable="parameter_bridge",
              parameters=[{"config_file": BRIDGE}], output="screen"),
-        script("sim_pico_node.py", ("track", offsets["wheels"]["track"]),
+        script("sim_pico_node.py", sim_time, ("track", offsets["wheels"]["track"]),
                ("slip_std", arg("slip_std")), ("seed", arg("seed"))),
-        script("sim_sensor_relay.py", ("hfov", offsets["camera_down"]["horizontal_fov"])),
-        script("sim_truth_node.py", ("run_dir", run_dir), ("world", world), ("offsets", offsets_file)),
-        script("sim_objects_node.py", ("run_dir", run_dir), ("world", world)),
+        script("sim_sensor_relay.py", sim_time, ("hfov", offsets["camera_down"]["horizontal_fov"])),
+        script("sim_truth_node.py", sim_time, ("run_dir", run_dir), ("world", world), ("offsets", offsets_file)),
+        script("sim_objects_node.py", sim_time, ("run_dir", run_dir), ("world", world)),
         # Put the robot on its dock once the world is loaded
         TimerAction(period=4.0, actions=[Node(
             package="ros_gz_sim", executable="create", output="screen",
@@ -100,7 +102,7 @@ def setup(context):
                                       output="screen"))
     if rviz:
         actions.append(Node(package="rviz2", executable="rviz2", arguments=["-d", RVIZ],
-                            output="screen"))
+                            parameters=[{"use_sim_time": sim_time == "true"}], output="screen"))
     print(f"[sim.launch] world '{world}' from {world_src}; dock ({dock_x}, {dock_y}, "
           f"{dock_yaw:.3f} rad); run folder {run_dir}")
     return actions
@@ -122,5 +124,7 @@ def generate_launch_description() -> LaunchDescription:
         DeclareLaunchArgument("slip_std", default_value="0.005",
                               description="Wheel slip noise per 20 ms update (odometry noise)"),
         DeclareLaunchArgument("seed", default_value="0"),
+        DeclareLaunchArgument("use_sim_time", default_value="true",
+                              description="Sim nodes on Gazebo's /clock, like system.launch.py mode:=sim"),
         OpaqueFunction(function=setup),
     ])

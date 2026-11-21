@@ -9,10 +9,14 @@ Subscribes  /scan                   sensor_msgs/LaserScan   (matcher:=icp)
 Publishes   /odometry/global        nav_msgs/Odometry       map pose of base_link + covariance
             /localization/health    std_msgs/String JSON, 5 Hz: state (initializing / refused /
                                     ok / stale / lost), last_update_age_s, sigma_xy_m, quality, ...
-            /localization/events    std_msgs/String JSON: every rejected update with its reason,
-                                    and the start-up result
+            /localization/events    std_msgs/String JSON: every lidar update ("event": "update"
+                                    or "rejected", with t, x, y, yaw_deg, dx, dy, dyaw_deg,
+                                    residual_m, innovation, reason) and the start-up result
+            <run_dir>/estimate/updates.csv   the same updates (param run_dir; W6 run folders)
             TF map -> odom
 Service     /localization/initialize std_srvs/Trigger: redo LC-2 (robot must stand still)
+            /localization/inject_false_update std_srvs/Trigger: S5 hook, sim mode only: one
+                                    fix offset by params inject_dx/inject_dy/inject_dyaw_deg
 
 Start-up (LC-2): waits for init_scans scans while the robot stands still, refines
 the mission's dock pose from them, and refuses with the reason if the match is not
@@ -22,7 +26,9 @@ confident. Until then /odometry/global is not published, so nothing can drive.
 """
 from __future__ import annotations
 
+import csv
 import json
+import os
 import math
 import sys
 from collections import deque
@@ -44,7 +50,8 @@ from tf2_ros import TransformBroadcaster  # noqa: E402
 from navigation.api import active_mission_path  # noqa: E402
 from navigation.geometry import segments_array  # noqa: E402
 from navigation.icp import scan_to_points  # noqa: E402
-from navigation.localizer import GlobalLocalizer, LocalizerParams, OdomBuffer  # noqa: E402
+from navigation.localizer import (UPDATE_COLUMNS, GlobalLocalizer, LocalizerParams,  # noqa: E402
+                                  OdomBuffer, update_row)
 from navigation.mission import load_mission  # noqa: E402
 from navigation.robot import load_geometry  # noqa: E402
 from navigation.ros_io import yaw_of  # noqa: E402
@@ -68,6 +75,11 @@ class LocalizerNode(Node):
         self.declare_parameter("init_scans", 10)
         self.declare_parameter("still_speed", 0.005)          # m/s: "standing still" for LC-2
         self.declare_parameter("deskew", True)
+        self.declare_parameter("run_dir", "")                 # writes <run_dir>/estimate/updates.csv
+        self.declare_parameter("allow_injection", False)      # sim mode only (system.launch.py)
+        self.declare_parameter("inject_dx", 0.5)
+        self.declare_parameter("inject_dy", 0.0)
+        self.declare_parameter("inject_dyaw_deg", 0.0)
         g = lambda n: self.get_parameter(n).value   # noqa: E731
         self.mission = load_mission(g("mission"))
         self.laser = (float(g("laser_x")), float(g("laser_y")), float(g("laser_yaw")))
@@ -90,6 +102,18 @@ class LocalizerNode(Node):
             self.create_subscription(PoseWithCovarianceStamped, "/amcl_pose", self.on_amcl, 10)
         self.create_subscription(LaserScan, "/scan", self.on_scan, qos_profile_sensor_data)
         self.create_service(Trigger, "/localization/initialize", self.on_init_srv)
+        self.allow_injection = bool(g("allow_injection"))
+        self.create_service(Trigger, "/localization/inject_false_update", self.on_inject)
+        self.csv_file = self.csv_writer = None
+        run_dir = str(g("run_dir"))
+        if run_dir:
+            path = os.path.join(run_dir, "estimate", "updates.csv")
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            new = not os.path.exists(path)
+            self.csv_file = open(path, "a", newline="")
+            self.csv_writer = csv.DictWriter(self.csv_file, fieldnames=UPDATE_COLUMNS)
+            if new:
+                self.csv_writer.writeheader()
         self.create_timer(0.2, self.publish_health)
         self.create_timer(0.05, self.publish_tf)
         self.get_logger().info(f"Localizer ({self.matcher}) on '{self.mission.plan}' "
@@ -157,9 +181,7 @@ class LocalizerNode(Node):
         if odom is None:
             return
         d = self.loc.update(pts, odom, t)
-        if not d["accepted"]:
-            self.get_logger().warn(f"lidar update rejected: {d['reason']}", throttle_duration_sec=1.0)
-            self.event({"event": "rejected", **d})
+        self.record(d)
         if not moving:
             self.init_scans.append(pts)
 
@@ -176,8 +198,39 @@ class LocalizerNode(Node):
         cov = np.array([[c[0], c[1], c[5]], [c[6], c[7], c[11]], [c[30], c[31], c[35]]])
         d = self.loc.fuse((p.position.x, p.position.y, yaw_of(p.orientation)), cov, True, "", odom, t,
                           {"source": "amcl"})
-        if not d["accepted"]:
-            self.event({"event": "rejected", **d})
+        self.record(d)
+
+    def record(self, d: dict) -> None:
+        """Every update, kept or not: /localization/events ("update" or "rejected") and
+        <run_dir>/estimate/updates.csv."""
+        if not d.get("accepted"):
+            self.get_logger().warn(f"lidar update rejected: {d.get('reason')}", throttle_duration_sec=1.0)
+        self.event({"event": "update" if d.get("accepted") else "rejected", **d})
+        if self.csv_writer is not None:
+            self.csv_writer.writerow(update_row(d))
+            self.csv_file.flush()
+
+    def on_inject(self, req, resp):
+        """S5 test hook (sim only): one confident fix offset by inject_dx/dy/dyaw_deg from the
+        prediction, through the normal gate. Set the offset first:
+            ros2 param set /drawing_localizer inject_dx 0.5
+            ros2 service call /localization/inject_false_update std_srvs/srv/Trigger"""
+        latest = self.buf.latest()
+        if not self.allow_injection:
+            resp.success, resp.message = False, "injection is allowed only in sim mode (allow_injection)"
+            return resp
+        if self.loc.x is None or latest is None:
+            resp.success, resp.message = False, "localizer not initialized"
+            return resp
+        g = lambda n: float(self.get_parameter(n).value)   # noqa: E731
+        d = self.loc.inject_false_update(g("inject_dx"), g("inject_dy"), math.radians(g("inject_dyaw_deg")),
+                                         latest[1], latest[0])
+        d["match"] = {"source": "injected"}
+        self.record(d)
+        resp.success = True          # the call worked; the decision is in the message
+        resp.message = json.dumps({"accepted": d["accepted"], "reason": d["reason"],
+                                   "innovation_m": d["innovation_m"], "innovation_deg": d["innovation_deg"]})
+        return resp
 
     def initialize(self) -> None:
         latest = self.buf.latest()

@@ -7,6 +7,9 @@ Claude-written (2026-11-20).
     ... matcher:=amcl          # fallback localizer (D6): nav2_amcl on maps/<plan>/map.pgm
     ... executor:=false        # the agent runs the executor in its own process (navigation.api)
     ... mission:=/workspace/maps/paper_test/mission.json
+    ... run_dir:=<run folder>  # localizer writes <run_dir>/estimate/updates.csv (W6 layout)
+Geometry (lidar, pen tip, footprint) comes from project/sim/robot/cad_offsets.yaml (W2).
+In sim mode the S5 hook /localization/inject_false_update is enabled.
 
 Starts
   wheel_odometry     /pico/wheel_ticks -> /wheel/odom          (scripts/odometry_node.py)
@@ -65,7 +68,9 @@ def _setup(context):
         ExecuteProcess(cmd=["python3", os.path.join(NODES, "localizer_node.py")] + ros_args + [
             "-p", f"mission:={mission}", "-p", f"matcher:={matcher}",
             "-p", f"laser_x:={geo.laser[0]}", "-p", f"laser_y:={geo.laser[1]}",
-            "-p", f"laser_yaw:={geo.laser[2]}"], output="screen"),
+            "-p", f"laser_yaw:={geo.laser[2]}",
+            "-p", f"run_dir:={LaunchConfiguration('run_dir').perform(context)}",
+            "-p", f"allow_injection:={'true' if sim else 'false'}"], output="screen"),
         ExecuteProcess(cmd=["python3", os.path.join(NODES, "planner_node.py")] + ros_args + [
             "-p", f"mission:={mission}"], output="screen"),
     ]
@@ -112,6 +117,8 @@ def generate_launch_description():
         DeclareLaunchArgument("mode", default_value="sim", description="sim | real"),
         DeclareLaunchArgument("matcher", default_value="icp", description="icp | amcl (fallback)"),
         DeclareLaunchArgument("mission", default_value="", description="mission.json (default: active plan)"),
+        DeclareLaunchArgument("run_dir", default_value="",
+                              description="run folder: the localizer writes estimate/updates.csv there"),
         DeclareLaunchArgument("executor", default_value="false",
                               description="true: start the executor node (the agent normally runs it in-process)"),
         OpaqueFunction(function=_setup),

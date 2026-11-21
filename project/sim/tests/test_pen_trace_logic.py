@@ -91,3 +91,14 @@ def test_stub_fixture_world_and_mission():
     with open(mission) as f:
         m = json.load(f)
     assert len(m["obstacles"]) == 4 and all(o["height_m"] == 0.3 for o in m["obstacles"])
+
+
+def test_walk_position_follows_the_actor_script():
+    from gz_util import walk_position, walk_waypoints
+    wps = walk_waypoints(0.0, 0.0, 0.8, 0.0, 0.4)          # 2 s out, 0.8 s turn, 2 s back, 0.8 s turn
+    assert wps[-1][0] == pytest.approx(5.6)
+    assert walk_position(0.0, 0.0, 0.0, 0.8, 0.0) == pytest.approx((0.0, 0.0))
+    assert walk_position(1.0, 0.0, 0.0, 0.8, 0.0) == pytest.approx((0.4, 0.0))
+    assert walk_position(2.4, 0.0, 0.0, 0.8, 0.0) == pytest.approx((0.8, 0.0))   # turning at the end
+    assert walk_position(3.8, 0.0, 0.0, 0.8, 0.0) == pytest.approx((0.4, 0.0))   # half way back
+    assert walk_position(5.6 + 1.0, 0.0, 0.0, 0.8, 0.0) == pytest.approx((0.4, 0.0))  # loops
