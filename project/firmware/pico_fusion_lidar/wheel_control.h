@@ -44,4 +44,10 @@ void wheel_control_telemetry(float *out);
 
 void wheel_control_stop(void);
 
+// Live tuning: feed-forward scale per wheel (m/s at full PWM) and the dead-zone duty;
+// a value of 0 or less keeps the current one. get_params: kp, ki, kd, ff, ramp,
+// max_speed_left, max_speed_right, min_duty.
+void wheel_control_set_feed_forward(float max_speed_left, float max_speed_right, float min_duty);
+void wheel_control_get_params(float out[8]);
+
 #endif

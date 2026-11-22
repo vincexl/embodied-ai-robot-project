@@ -6,7 +6,7 @@
 #include "tb6612.h"
 
 // ===== Course robot =====
-#define WHEEL_SEPARATION_M 0.1338f           // mean of IMU-calibrated L_ccw/L_cw (nominal 5 in = 0.127)
+#define WHEEL_SEPARATION_M 0.1327f           // IMU-referenced turns in place, loaded, 2026-11-22 (was 0.1338)
 #define WHEEL_DIAMETER_M 0.0659f             // floor-calibrated 2026-10-27, 3 x 1 m tape runs (nominal 2.5 in = 0.0635)
 #define COUNTS_PER_REV 4320.0f               // x4 counts per wheel turn
 #define M_PER_COUNT (3.14159265f * WHEEL_DIAMETER_M / COUNTS_PER_REV)
@@ -15,8 +15,11 @@
 // Wheel speed at full PWM (feed-forward scale), per wheel. Fitted from ff_only
 // (wheels lifted, 2026-10-26): speed = slope * (duty - MIN_DUTY). Rescaled
 // by 0.0659 / 0.0668 for the 2026-10-27 diameter.
-#define MAX_WHEEL_SPEED_LEFT_MPS 0.513f
-#define MAX_WHEEL_SPEED_RIGHT_MPS 0.493f
+// 2026-11-22: refitted ON THE FLOOR with the pen stage fitted (ff_fit.py, then +6 % on the left
+// after the drive check): the left gear motor now has noticeably more friction than the right.
+// Lifted values were 0.513 / 0.493.
+#define MAX_WHEEL_SPEED_LEFT_MPS 0.268f
+#define MAX_WHEEL_SPEED_RIGHT_MPS 0.377f
 // Duty where the speed line crosses 0. Keep it at or below the real breakaway:
 // above it, the wheel cannot run slower than MIN_DUTY's speed and limit-cycles.
 #define MIN_DUTY 0.05f
@@ -45,6 +48,8 @@ typedef struct {
 
 static wheel_t left_wheel, right_wheel;
 static bool feed_forward_on = true;
+static float min_duty = MIN_DUTY;   // live-tunable (wheel_control_set_feed_forward)
+static float gain_kp = DEFAULT_KP, gain_ki = DEFAULT_KI, gain_kd = DEFAULT_KD;
 static bool ramp_on = true;
 static bool have_counts = false;
 static uint32_t last_command_ms = 0;
@@ -62,7 +67,7 @@ static float effort_to_duty(float effort) {
     if (fabsf(effort) < 0.01f) {
         return 0.0f;
     }
-    float duty = MIN_DUTY + (1.0f - MIN_DUTY) * fabsf(effort);
+    float duty = min_duty + (1.0f - min_duty) * fabsf(effort);
     return effort > 0.0f ? duty : -duty;
 }
 
@@ -94,6 +99,9 @@ void wheel_control_command(float v, float w, uint32_t now_ms) {
 }
 
 void wheel_control_set_gains(float kp, float ki, float kd, bool feed_forward, bool ramp) {
+    gain_kp = kp;
+    gain_ki = ki;
+    gain_kd = kd;
     pid_init(&left_wheel.pid, kp, ki, kd);
     pid_init(&right_wheel.pid, kp, ki, kd);
     feed_forward_on = feed_forward;
@@ -178,4 +186,29 @@ void wheel_control_stop(void) {
     reset_wheel(&right_wheel);
     tb6612_stop();
     status = WHEEL_STATUS_STOPPED;
+}
+
+// Live tuning (2026-11-22, Claude-written): feed-forward scale per wheel and the dead-zone
+// duty. A value of 0 or less keeps the current one.
+void wheel_control_set_feed_forward(float max_speed_left, float max_speed_right, float new_min_duty) {
+    if (max_speed_left > 0.0f) {
+        left_wheel.max_speed = max_speed_left;
+    }
+    if (max_speed_right > 0.0f) {
+        right_wheel.max_speed = max_speed_right;
+    }
+    if (new_min_duty > 0.0f && new_min_duty < 0.5f) {
+        min_duty = new_min_duty;
+    }
+}
+
+void wheel_control_get_params(float out[8]) {
+    out[0] = gain_kp;
+    out[1] = gain_ki;
+    out[2] = gain_kd;
+    out[3] = feed_forward_on ? 1.0f : 0.0f;
+    out[4] = ramp_on ? 1.0f : 0.0f;
+    out[5] = left_wheel.max_speed;
+    out[6] = right_wheel.max_speed;
+    out[7] = min_duty;
 }

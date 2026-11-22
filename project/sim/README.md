@@ -162,7 +162,7 @@ left, −Y = forward, Z = up; the axle centre (midpoint of the two wheel centres
 | Item | Value in base_link (m) | Source | Status |
 |---|---|---|---|
 | Wheel diameter | 0.0659 | CALIBRATION.md (CAD 0.0669: wheel bounding box 66.9 mm) | calibrated |
-| Track | 0.1338 | CALIBRATION.md (CAD 0.1265 between tyre centres) | calibrated |
+| Track | 0.1327 | CALIBRATION.md, 2026-11-22 (was 0.1338; CAD 0.1265 between tyre centres) | calibrated |
 | Lidar spin axis x, y | 0.0731, 0 | RPLIDAR C1 mesh origin at Y = −47.1 mm; its front edge is 27.8 mm ahead of it (C1 radius) | CAD |
 | Lidar scan plane z | 0.094 | earlier CAD/tape (beam ≈ 0.127 m above the floor); current CAD: C1 base at 0.083, top at 0.125 | kept, check |
 | Lidar yaw | 0 | C1 part x axis points forward in the assembly | CAD |

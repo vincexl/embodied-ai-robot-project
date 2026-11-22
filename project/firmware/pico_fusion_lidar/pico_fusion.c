@@ -3,7 +3,7 @@
 // Publishes   /pico/wheel_ticks   std_msgs/Int32MultiArray  [left, right] counts, 50 Hz
 //             /pico/imu/data      sensor_msgs/Imu           orientation, gyro, accel, 50 Hz
 //             /pico/drive/status  std_msgs/Int32MultiArray
-//                                 [status, battery_mV, pen_state, pen_position], on change
+//                                 [status, battery_mV, pen_state, pen_position, pen_sensor], on change
 //                                 and every 1 s; status: 0 stopped, 1 driving, 2 timeout;
 //                                 pen_state: PEN_STATE_* in pen_stage.h. (The battery and
 //                                 the pen ride along because the micro-ROS library allows
@@ -45,7 +45,7 @@
 // The EKF uses these to decide how much to trust the IMU. They are starting
 // values: tune them live with /pico/imu/std, then copy your final values here.
 #define DEFAULT_ORIENTATION_STD_DEG 2.0f
-#define DEFAULT_GYRO_STD_RAD_S 0.02f
+#define DEFAULT_GYRO_STD_RAD_S 0.005f   // 10 x the measured standstill noise (0.00054), 2026-11-22
 #define DEFAULT_ACCEL_STD_M_S2 0.30f
 // While the gyroscope is not fully calibrated, report 10x the uncertainty
 // (100x the variance) so the EKF trusts the IMU much less.
@@ -70,9 +70,9 @@ static int32_t wheel_ticks_buffer[2];
 static sensor_msgs__msg__Imu imu_message;
 static char imu_frame_id[] = "imu_link";
 static std_msgs__msg__Float32MultiArray imu_std_message;
-static float imu_std_buffer[3];
+static float imu_std_buffer[8];   // 3 = IMU noise, 8 = wheel tuning (see imu_std_callback)
 static std_msgs__msg__Int32MultiArray drive_status_message;
-static int32_t drive_status_buffer[4];   // [status, battery_mV, pen_state, pen_position]
+static int32_t drive_status_buffer[5];   // [status, battery_mV, pen_state, pen_position, pen_sensor]
 static std_msgs__msg__Int32 pen_cmd_message;
 static uint32_t commands_received;
 
@@ -89,6 +89,7 @@ static void publish_drive_status(int32_t status) {
     drive_status_buffer[1] = battery_millivolts();
     drive_status_buffer[2] = pen_stage_state();
     drive_status_buffer[3] = pen_stage_position();
+    drive_status_buffer[4] = pen_stage_sensor();   // raw GP19 level (2026-11-22, diagnostics)
     if (rcl_publish(&drive_status_publisher, &drive_status_message, NULL) !=
         RCL_RET_OK) {
         printf("Failed to publish drive status.\n");
@@ -113,10 +114,27 @@ static void pen_cmd_callback(const void *incoming) {
 
 // /pico/imu/std: [orientation_deg, gyro_rad_s, accel_m_s2]. A value of 0 or
 // less keeps the current setting, so you can change just one of them.
+// The same topic also carries the wheel tuning (2026-11-22): an 8-value message is
+// [kp, ki, kd, feed_forward 0/1, ramp 0/1, max_speed_left, max_speed_right, min_duty]
+// (gains < 0 or speeds/duty <= 0 keep the current value). The micro-ROS library is built for
+// 3 subscriptions, all in use, so this shares /pico/imu/std instead of a new topic.
 static void imu_std_callback(const void *incoming) {
     const std_msgs__msg__Float32MultiArray *msg = incoming;
     const float *v = msg->data.data;
     size_t n = msg->data.size;
+    if (n == 8) {
+        float now[8];
+        wheel_control_get_params(now);
+        wheel_control_set_gains(v[0] >= 0.0f ? v[0] : now[0], v[1] >= 0.0f ? v[1] : now[1],
+                                v[2] >= 0.0f ? v[2] : now[2],
+                                v[3] >= 0.0f ? v[3] > 0.5f : now[3] > 0.5f,
+                                v[4] >= 0.0f ? v[4] > 0.5f : now[4] > 0.5f);
+        wheel_control_set_feed_forward(v[5], v[6], v[7]);
+        wheel_control_get_params(now);
+        printf("Wheel tuning: kp %.3f ki %.3f kd %.3f ff %d ramp %d max L %.3f R %.3f min duty %.3f\n",
+               now[0], now[1], now[2], (int) now[3], (int) now[4], now[5], now[6], now[7]);
+        return;
+    }
     if (n > 0 && v[0] > 0.0f) {
         orientation_std_deg = v[0];
     }
@@ -213,8 +231,8 @@ int main(void) {
 
     // micro-ROS needs all message memory set up in advance.
     drive_status_message.data.data = drive_status_buffer;
-    drive_status_message.data.size = 4;
-    drive_status_message.data.capacity = 4;
+    drive_status_message.data.size = 5;
+    drive_status_message.data.capacity = 5;
     drive_status_message.layout.dim.data = NULL;
     drive_status_message.layout.dim.size = 0;
     drive_status_message.layout.dim.capacity = 0;
@@ -229,7 +247,7 @@ int main(void) {
 
     imu_std_message.data.data = imu_std_buffer;
     imu_std_message.data.size = 0;
-    imu_std_message.data.capacity = 3;
+    imu_std_message.data.capacity = 8;
     imu_std_message.layout.dim.data = NULL;
     imu_std_message.layout.dim.size = 0;
     imu_std_message.layout.dim.capacity = 0;
@@ -422,6 +440,7 @@ int main(void) {
     int32_t last_status = WHEEL_STATUS_STOPPED;
     int32_t status = WHEEL_STATUS_STOPPED;
     int32_t last_pen_state = -1;
+    int32_t last_pen_sensor = -1;
     bool gyro_was_calibrated = false;
     bno055_reading_t reading = {0};
     bool reading_valid = false;
@@ -475,7 +494,10 @@ int main(void) {
 
         // Also publish at once when the pen state changes, so the host learns
         // within one loop pass that the pen is down (or up, or faulted).
-        if (status != last_status || pen_state != last_pen_state ||
+        // ... and when the pen sensor changes: each message then carries the position at
+        // which the beam was blocked or cleared.
+        int32_t pen_sensor = pen_stage_sensor();
+        if (status != last_status || pen_state != last_pen_state || pen_sensor != last_pen_sensor ||
             time_reached(next_status_publish)) {
             if (status == WHEEL_STATUS_TIMEOUT_STOP &&
                 last_status != WHEEL_STATUS_TIMEOUT_STOP) {
@@ -484,6 +506,7 @@ int main(void) {
             publish_drive_status(status);
             last_status = status;
             last_pen_state = pen_state;
+            last_pen_sensor = pen_sensor;
             next_status_publish = make_timeout_time_ms(1000);
         }
 

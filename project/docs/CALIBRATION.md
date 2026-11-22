@@ -1,7 +1,8 @@
 # Robot calibration procedure
 
 How the course robot's wheel-speed PID, wheel diameter and wheel separation
-were calibrated, in the order they must be done. Last full run: 2026-10-27.
+were calibrated, in the order they must be done. Last full run: 2026-10-27; feed-forward,
+wheel separation and IMU noise redone on 2026-11-22 with the pen stage fitted (section 6).
 
 | Order | What | Where it lives | Reference used |
 |---|---|---|---|
@@ -19,12 +20,13 @@ depends on D / L, so **every time D changes, L must be rescaled (step 4.3)**.
 | Parameter | Value | Set in |
 |---|---|---|
 | `MIN_DUTY` | 0.05 | `wheel_control.c` |
-| `MAX_WHEEL_SPEED_LEFT_MPS` / `RIGHT` | 0.513 / 0.493 | `wheel_control.c` |
+| `MAX_WHEEL_SPEED_LEFT_MPS` / `RIGHT` | 0.268 / 0.377 (on the floor, loaded; lifted 2026-10-27: 0.513 / 0.493) | `wheel_control.c` |
 | Kp / Ki / Kd | 3 / 5 / 0.05 | `DEFAULT_KP/KI/KD` in `wheel_control.c` |
 | `WHEEL_DIAMETER_M` (D) | 0.0659 m | `wheel_control.c` and odometry node |
 | `wheel_separation_ccw` (left turns) | 0.1330 m | odometry node |
 | `wheel_separation_cw` (right turns) | 0.1346 m | odometry node |
-| `WHEEL_SEPARATION_M` | 0.1338 m (mean of the two) | `wheel_control.c` (inverse kinematics only) |
+| `WHEEL_SEPARATION_M` / odometry `wheel_separation` | 0.1327 m (2026-11-22, loaded; was 0.1338) | `wheel_control.c`, `localization.launch.py`, `cad_offsets.yaml` |
+| BNO055 gyro std (`DEFAULT_GYRO_STD_RAD_S`) | 0.005 rad/s (measured 0.00054 at rest) | `pico_fusion.c` |
 
 Odometry node command with these values:
 
@@ -278,3 +280,25 @@ ros2 topic echo --once --field data /pico/imu/heading   # before and after the s
 | `odometry/imu_turn_cal.py` | Separation calibration against the IMU (step 4) |
 | `firmware/pico_pid/wheel_control.c` | All firmware calibration constants |
 | `pid/results/floor_*.png` | 2026-10-27 floor PID sweep |
+
+## 6. Recalibration with the pen stage fitted (2026-11-22)
+
+The pen stage made the car heavier, and the left gear motor now turns with noticeably more
+friction than the right (felt by hand; nothing rubs). Measured on the floor, battery 12.0 V:
+
+| Step | Tool | Result |
+|---|---|---|
+| Speed loop before | `scripts/wheel_pid_check.py` | left wheel 8-26 % slow, right within 4 %; left turns: wheels 69 deg vs IMU 83 deg |
+| Feed-forward fit (PID off) | `scripts/ff_fit.py` | left gives 0.236 m/s per unit duty, right 0.423 (left about 56 % of right); no motion at duty 0.088, so MIN_DUTY 0.05 kept; fitted max speed L 0.253, R 0.377, left then raised 6 % to 0.268 |
+| Speed loop after | `scripts/wheel_pid_check.py` | left within +4..+10 %, right within 2 %; 90 deg turns: wheels 87.9 / -88.7, IMU 86.0 / -88.3 deg |
+| Wheel separation | `scripts/track_cal.py` (4 half turns in place, BNO055 reference) | 0.1327 m, spread 0.7 mm, left 0.1328 / right 0.1325 |
+| IMU noise at rest | 15 s still, 49 Hz | gyro z std 0.00054 rad/s, no heading drift; firmware gyro std set to 0.005 rad/s |
+| Check after flashing | `wheel_pid_check.py`, `track_cal.py` | left +5..+9 %, right within 2 %, ripple <= 0.004 m/s; 90 deg turns wheels / IMU within 2-3 deg; track 0.1329 m (0.1324-0.1335) |
+| Ki 10 tried live, rejected | `wheel_pid_check.py` | at 0.05 m/s both wheels oscillated (ripple 0.016 m/s, ~100 % overshoot); left excess unchanged (+5..+8 %), so it is not integral-limited. Ki stays 5 |
+
+The firmware takes the wheel tuning live as an 8-value message on `/pico/imu/std`:
+`[kp, ki, kd, feed_forward 0/1, ramp 0/1, max_speed_left, max_speed_right, min_duty]`
+(a negative gain or a speed/duty of 0 keeps the current value). The micro-ROS library allows
+three subscriptions, all used, so the tuning shares that topic. If the left motor is replaced,
+run `ff_fit.py` again.
+

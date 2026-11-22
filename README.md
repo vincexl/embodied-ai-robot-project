@@ -71,7 +71,7 @@ operator ──> agent terminal (ROSA + Ollama qwen3:8b) │
 
 Geometry comes from the Onshape model of the car and is kept in one file,
 `project/sim/robot/cad_offsets.yaml`: wheel diameter 0.0659 m and track
-0.1338 m (calibrated, `project/docs/CALIBRATION.md`), lidar 0.0731 m ahead of
+0.1327 m (calibrated, `project/docs/CALIBRATION.md`), lidar 0.0731 m ahead of
 the axle with its beam about 12.7 cm above the floor, pen tip 0.1635 m ahead
 of the axle, camera footprint 0.0396 m ahead and 47 mm above the paper.
 

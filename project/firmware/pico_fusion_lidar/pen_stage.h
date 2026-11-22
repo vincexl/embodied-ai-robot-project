@@ -21,5 +21,6 @@ void    pen_stage_init(void);                            // pins and step timer,
 void    pen_stage_command(int32_t cmd);                  // from the /pico/pen/cmd callback
 void    pen_stage_poll(void);                            // main loop: prints pen messages, never steps
 int32_t pen_stage_state(void);                           // one of PEN_STATE_*
+int32_t pen_stage_sensor(void);                          // raw GP19 level: 1 high, 0 low (diagnostics)
 int32_t pen_stage_position(void);                        // steps from the top edge
 #endif

@@ -36,7 +36,7 @@ def generate_launch_description():
         # Calibrated wheels (project/docs/CALIBRATION.md, Oct 27).
         # The odometry node's own defaults are the uncalibrated 0.0635 / 0.127.
         DeclareLaunchArgument("wheel_diameter", default_value="0.0659"),
-        DeclareLaunchArgument("wheel_separation", default_value="0.1338"),
+        DeclareLaunchArgument("wheel_separation", default_value="0.1327"),
         # How much the EKFs trust the wheels (1 standard deviation)
         DeclareLaunchArgument("wheel_speed_std", default_value="0.03"),
         DeclareLaunchArgument("wheel_turn_rate_std", default_value="0.10"),
@@ -52,7 +52,7 @@ def generate_launch_description():
         # the C1's round cap is centred 60.9 mm ahead of the axle midpoint, on the centre
         # line; its scan window is 90-98 mm above the axles. Check x with a tape if the
         # lidar was remounted since.
-        DeclareLaunchArgument("laser_x", default_value="0.061"),
+        DeclareLaunchArgument("laser_x", default_value="0.0731"),
         DeclareLaunchArgument("laser_y", default_value="0.0"),
         DeclareLaunchArgument("laser_z", default_value="0.094"),
         DeclareLaunchArgument("laser_yaw", default_value="0.0"),

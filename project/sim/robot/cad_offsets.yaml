@@ -16,7 +16,7 @@ wheels:
   # Calibrated values (project/docs/CALIBRATION.md) override CAD (CAD: 0.0669 m, 0.1265 m).
   diameter: 0.0659
   radius: 0.03295
-  track: 0.1338
+  track: 0.1327            # IMU-referenced, loaded, 2026-11-22 (was 0.1338)
   width: 0.0242            # tyre width, module 6 CAD
   counts_per_rev: 4320     # encoders.h: 12 PPR x 90 gear ratio x 4 edges
 
