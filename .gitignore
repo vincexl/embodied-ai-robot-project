@@ -36,3 +36,9 @@ certs/
 
 # --- Run folders: ROS bags are large; keep CSV/JSON results only
 project/experiments/runs/**/bag/
+
+# AutoCAD lock, backup and temporary-save files
+*.dwl
+*.dwl2
+*.bak
+save*.tmp

@@ -1,5 +1,9 @@
 """Generate paper_test.dxf, the real-world test drawing at paper scale (RW-1, decision D3).
 
+SUPERSEDED 2026-11-22: the master is now paper_test.dwg, drawn in AutoCAD by
+draw_paper_test_autocad.ps1, and paper_test.dxf is AutoCAD's export. Running this script
+would overwrite that export; keep it only as the record of the geometry (identical).
+
 Claude-written (2026-11-20), workstream W1. Uses ezdxf, not AutoCAD, so it runs in the
 container:
     cd /workspace/project && python3 ../maps/paper_test/make_paper_test.py
