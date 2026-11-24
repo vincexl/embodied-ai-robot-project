@@ -8,6 +8,8 @@ Writes, next to this script:
     paper_test_setup.pdf   A3 landscape: dimensioned layout (not to scale) and the coordinate tables (mm)
     paper_test_1to1.pdf    2000 x 1500 mm page for a large-format plotter: outline, reference
                            marks, box outlines and the dock. The robot's lines are left off.
+    paper_test_dimensioned.png/.pdf   A2: fully dimensioned map (every feature with its mm
+                           coordinates, edge dimensions, enlarged views of the four boxes)
 """
 from __future__ import annotations
 
@@ -167,10 +169,135 @@ def full_scale(m, marks, boxes):
     return out
 
 
+def dim_h(ax, xa, xb, y, text, fs=8, color="black"):
+    """Horizontal dimension line from xa to xb at height y, text above it."""
+    ax.annotate("", xy=(xa, y), xytext=(xb, y), arrowprops=dict(arrowstyle="<->", lw=0.7, color=color))
+    ax.text((xa + xb) / 2, y + 8, text, ha="center", va="bottom", fontsize=fs, color=color)
+
+
+def dim_v(ax, ya, yb, x, text, fs=8, color="black"):
+    ax.annotate("", xy=(x, ya), xytext=(x, yb), arrowprops=dict(arrowstyle="<->", lw=0.7, color=color))
+    ax.text(x - 8, (ya + yb) / 2, text, ha="right", va="center", rotation=90, fontsize=fs, color=color)
+
+
+def box_detail(ax, b):
+    """Enlarged view of one box: outline, corners with coordinates, side lengths, angle."""
+    p = b["corners"]
+    ax.add_patch(Polygon(p, closed=True, fc="#e9dcc4", ec="#5b4a2e", lw=1.4))
+    cx, cy = b["c"]
+    ax.plot(cx, cy, "+", color="#5b4a2e", ms=10)
+    ax.text(cx, cy + 6, f"centre\n({cx:.1f}, {cy:.1f})", ha="center", va="bottom", fontsize=7)
+    for k, (x, y) in enumerate(p):
+        ox = 1 if x >= cx else -1
+        oy = 1 if y >= cy else -1
+        ax.plot(x, y, "o", color="#b45309", ms=4)
+        ax.annotate(f"({x:.1f}, {y:.1f})", (x, y), xytext=(x + ox * 14, y + oy * 14), fontsize=7.5,
+                    ha="left" if ox > 0 else "right", va="bottom" if oy > 0 else "top",
+                    arrowprops=dict(arrowstyle="-", lw=0.5, color="#b45309"))
+    for i in range(2):                                   # side lengths on two adjacent sides
+        a, c = p[i], p[i + 1]
+        mx, my = (a[0] + c[0]) / 2, (a[1] + c[1]) / 2
+        nx, ny = mx - cx, my - cy
+        nlen = math.hypot(nx, ny)
+        ax.text(mx + nx / nlen * 12, my + ny / nlen * 12, f"{math.dist(a, c):.0f}", ha="center",
+                va="center", fontsize=8, color="#1f4e79", weight="bold")
+    ang = b["long_deg"]
+    if 0.5 < ang < 89.5:                                  # turned box: show the angle to +x
+        li = 0 if math.dist(p[0], p[1]) >= math.dist(p[1], p[2]) else 1
+        a = p[li]
+        r = 55
+        ax.plot([a[0], a[0] + r * 1.4], [a[1], a[1]], color="#555", lw=0.6, ls="--")
+        th = [math.radians(t) for t in range(0, int(ang) + 1)]
+        ax.plot([a[0] + r * math.cos(t) for t in th], [a[1] + r * math.sin(t) for t in th], color="#555", lw=0.7)
+        ax.text(a[0] + r * 1.45, a[1] - 6, f"{ang:.0f}°", fontsize=8.5, color="#555", weight="bold",
+                va="top")
+    ax.set_title(f"{b['id']}  (102 x 133 x 175 mm; long side {ang:.0f}° from +x)", fontsize=9)
+    ax.set_xlim(cx - 160, cx + 160)
+    ax.set_ylim(cy - 115, cy + 115)
+    ax.set_aspect("equal")
+    ax.tick_params(labelsize=6)
+    ax.grid(color="#eeeeee", lw=0.5)
+
+
+def dimensioned_map(m, marks, boxes):
+    """Fully dimensioned drawing: every feature with its coordinates (mm), dimension lines from
+    the sheet edges, and an enlarged view of each box."""
+    (x0, y0), (x1, y1) = m["bounds"]
+    W, H = (x1 - x0) * MM, (y1 - y0) * MM
+    fig = plt.figure(figsize=(23.4, 16.5))              # A2 landscape
+    ax = fig.add_axes([0.20, 0.22, 0.60, 0.70])
+    draw_plan(ax, m, marks, boxes, lines=True, labels=True, small=8)
+    # sheet size
+    dim_h(ax, 0, W, -75, f"{W:.0f}", fs=10)
+    dim_v(ax, 0, H, -75, f"{H:.0f}", fs=10)
+    ax.text(-20, -20, "(0, 0)", ha="right", va="top", fontsize=9, weight="bold")
+    # reference marks: 50 mm in from each edge
+    for mk in marks:
+        x, y = mk["x"] * MM, mk["y"] * MM
+        ax.text(x + (25 if x < W / 2 else -25), y + (22 if y < H / 2 else -34), f"({x:.0f}, {y:.0f})",
+                ha="left" if x < W / 2 else "right", fontsize=8, color="#b91c1c")
+    dim_h(ax, 0, 50, -35, "50", fs=7, color="#b91c1c")        # just outside the sheet
+    dim_v(ax, 0, 50, -35, "50", fs=7, color="#b91c1c")
+    # dock: from the left and bottom edges
+    d = m["dock"]
+    dx, dy = d["x"] * MM, d["y"] * MM
+    dim_h(ax, 0, dx, dy + 35, f"{dx:.0f}", fs=8, color="#0f766e")
+    dim_v(ax, 0, dy, dx + 90, f"{dy:.0f}", fs=8, color="#0f766e")   # right of BOX4, clear of it
+    ax.text(dx + 125, dy, "heading 0° (+x),\nline 120 mm", va="center", fontsize=7.5, color="#0f766e")
+    # box centres from the nearest edges (ordinates)
+    for b in boxes:
+        cx, cy = b["c"]
+        ax.plot(cx, cy, "+", color="#5b4a2e", ms=8)
+        ax.text(cx, cy - 85 if cy > H / 2 else cy + 75, f"centre ({cx:.0f}, {cy:.0f})", ha="center",
+                fontsize=7.5, color="#5b4a2e")
+    # robot lines: end points
+    for ln in m["lines"]:
+        pa, pb = ln["points"][0], ln["points"][-1]
+        for q in (pa, pb):
+            ax.plot(q[0] * MM, q[1] * MM, "o", color="#1f4e79", ms=3)
+            ax.text(q[0] * MM, q[1] * MM - 28, f"({q[0] * MM:.0f}, {q[1] * MM:.0f})", ha="center",
+                    fontsize=7, color="#1f4e79")
+    ax.set_xticks(range(0, int(W) + 1, 100))
+    ax.set_yticks(range(0, int(H) + 1, 100))
+    ax.tick_params(labelsize=6)
+    ax.grid(color="#f0f0f0", lw=0.4)
+    ax.set_xlim(-130, W + 60)
+    ax.set_ylim(-130, H + 60)
+    ax.set_title("Paper test: fully dimensioned map. All dimensions in mm, measured from the sheet's "
+                 "lower-left corner (x along the 2000 mm edge, y up). Not to scale.", fontsize=12, loc="left")
+    # enlarged box views in the four corners of the page, next to their boxes
+    spots = {"BOX1": [0.01, 0.62, 0.18, 0.30], "BOX2": [0.81, 0.62, 0.18, 0.30],
+             "BOX4": [0.01, 0.22, 0.18, 0.30], "BOX3": [0.81, 0.22, 0.18, 0.30]}
+    for b in boxes:
+        box_detail(fig.add_axes(spots.get(b["id"], [0.81, 0.02, 0.18, 0.18])), b)
+    # legend and checks
+    t = fig.add_axes([0.20, 0.02, 0.60, 0.15])
+    t.axis("off")
+    pos = {mk["id"]: (mk["x"] * MM, mk["y"] * MM) for mk in marks}
+    lines = [
+        "Red crosses R1-R4: reference marks, fine (< 0.5 mm wide). Check R1-R2 {:.1f}, R2-R3 {:.1f}, R3-R4 {:.1f}, "
+        "R4-R1 {:.1f}, R1-R3 {:.1f}, R2-R4 {:.1f}: each within 1 mm.".format(
+            math.dist(pos["R1"], pos["R2"]), math.dist(pos["R2"], pos["R3"]), math.dist(pos["R3"], pos["R4"]),
+            math.dist(pos["R4"], pos["R1"]), math.dist(pos["R1"], pos["R3"]), math.dist(pos["R2"], pos["R4"])),
+        "Brown: boxes 102 x 133 x 175 mm standing on the 102 x 133 face. Mark the four corners (enlarged views); "
+        f"each outline's diagonal is {math.hypot(133, 102):.1f} mm.",
+        "Green: dock. The robot starts with the midpoint between its wheels on the cross, facing along the line.",
+        "Blue dashed: lines the robot draws (do not draw them). Sheet diagonal "
+        f"{math.hypot(W, H):.1f} mm. Plan {m['plan']}, sha256 {m['sha256'][:16]}.",
+    ]
+    t.text(0, 1, "\n".join(lines), va="top", fontsize=9.5)
+    out_png = HERE / "paper_test_dimensioned.png"
+    fig.savefig(out_png, dpi=100)
+    fig.savefig(HERE / "paper_test_dimensioned.pdf")
+    plt.close(fig)
+    return out_png
+
+
 def main():
     m, marks, boxes = load()
     print("wrote", setup_sheet(m, marks, boxes))
     print("wrote", full_scale(m, marks, boxes))
+    print("wrote", dimensioned_map(m, marks, boxes))
 
 
 if __name__ == "__main__":
