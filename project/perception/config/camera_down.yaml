@@ -1,38 +1,47 @@
 # Downward camera floor calibration (VS-2). Written by calibrate_camera.py or
 # calibrated: false = the ideal-pinhole placeholder (calibrate_camera.py --default).
-calibrated: false
+calibrated: true
 image_width: 320
 image_height: 240
 homography_pixel_to_pen_mm:
-- - 0.0
-  - -0.170869924
-  - -103.481044049
-- - -0.170869924
-  - 0.0
-  - 27.253752922
+- - 0.004530645
+  - -0.129921027
+  - -120.242874733
+- - -0.129921027
+  - -0.004530645
+  - 24.442244296
 - - 0.0
   - 0.0
   - 1.0
-mm_per_px: 0.1709
-mm_per_px_u: 0.1709
-mm_per_px_v: 0.1709
+mm_per_px: 0.13
+mm_per_px_u: 0.13
+mm_per_px_v: 0.13
 camera_center_from_pen_mm:
-- -123.9
-- 0.0
+- -135.05
+- 3.18
 footprint_corners_pen_mm:
-- - -103.5
-  - 27.3
-- - -103.5
-  - -27.3
-- - -144.3
-  - -27.3
-- - -144.3
-  - 27.3
+- - -120.2
+  - 24.4
+- - -118.8
+  - -17.0
+- - -149.8
+  - -18.1
+- - -151.3
+  - 23.4
 pen_tip_in_base_m:
 - 0.1635
 - 0.0
 camera_center_in_base_m:
-- 0.0396
-- 0.0
-source: ideal pinhole 320x240, hfov 60.16 deg, 0.0472 m above the floor, offsets from
-  /workspace/project/sim/robot/cad_offsets.yaml
+- 0.0285
+- 0.0032
+flat_field: camera_down_flat.png
+led_duty: 40
+detector:
+  dark_ratio: 0.92
+  blur_px: 5
+method: 'drive calibration: scale from a line end tracked through the image, pen line
+  and camera distance from dashes the car drew (press_sweep.py, press_eval.py)'
+stripe_tilt_deg: -1.997
+pen_line_column_px: 183.95
+camera_behind_pen_mm: 135.0
+scale_mm_per_px: 0.13

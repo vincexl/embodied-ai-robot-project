@@ -16,13 +16,14 @@ from __future__ import annotations
 
 import json
 import math
+import os
 import threading
 import time
 
 from geometry_msgs.msg import PoseStamped, Twist
 from nav_msgs.msg import Odometry, Path
 from rclpy.node import Node
-from rclpy.qos import DurabilityPolicy, QoSProfile, ReliabilityPolicy
+from rclpy.qos import DurabilityPolicy, QoSProfile, ReliabilityPolicy, qos_profile_sensor_data
 from std_msgs.msg import Bool, Int32, Int32MultiArray, String
 from visualization_msgs.msg import Marker, MarkerArray
 
@@ -39,6 +40,15 @@ def yaw_of(q) -> float:
 def safety_reason_text(reason: str) -> str:
     """W4's /safety/status reason, or the old wording when the detector gave none."""
     return reason or "object in the path"
+
+
+def stop_reason_after(status: dict, last: str) -> str:
+    """The reason to report for a stop, after one /safety/status message: that message's reason
+    when it asks for a stop, else the reason of the last one that did. /safety/stop (Bool) and
+    /safety/status (String) are separate topics, so the executor can still see the Bool true
+    after a short stop has already cleared on /safety/status; it must then report why it
+    stopped, not "clear" (dry run 10, 2026-11-27: "safety stop: /safety/stop is true (clear)")."""
+    return str(status.get("reason") or "") if status.get("stop") else last
 
 
 class RosRobotIO:
@@ -59,14 +69,17 @@ class RosRobotIO:
         self._status: tuple[list[int], float] | None = None
         self._safety: tuple[bool, float] | None = None
         self._missing = False
-        self._safety_reason = ""        # W4's /safety/status reason, so a stop says why (W7)
+        self._safety_reason = ""        # reason of the last /safety/status that asked for a stop (W7)
+        self._checked_path: str | None = None   # path_stamp of the last /safety/status; None = it
+        #                                         has none (a detector from before 2026-11-28)
         self.agent_stop: str | None = None
         self.cmd_pub = node.create_publisher(Twist, "/pico/cmd_vel", 10)
         self.pen_pub = node.create_publisher(Int32, "/pico/pen/cmd", 10)   # default QoS = reliable
         self.path_pub = node.create_publisher(Path, "/job/path", LATCHED)
         node.create_subscription(Odometry, "/odometry/global", self._on_pose, 10)
         node.create_subscription(String, "/localization/health", self._on_health, 10)
-        node.create_subscription(Int32MultiArray, "/pico/drive/status", self._on_status, 10)
+        node.create_subscription(Int32MultiArray, "/pico/drive/status", self._on_status,
+                                 qos_profile_sensor_data)   # the Pico sends it best effort
         node.create_subscription(Bool, "/safety/stop", self._on_safety, LATCHED)
         node.create_subscription(Bool, "/line_check/missing", self._on_missing, LATCHED)
         node.create_subscription(String, "/safety/status", self._on_safety_status, 10)
@@ -95,7 +108,10 @@ class RosRobotIO:
 
     def _on_safety_status(self, m: String) -> None:
         try:
-            self._safety_reason = str(json.loads(m.data).get("reason") or "")
+            d = json.loads(m.data)
+            with self.lock:
+                self._safety_reason = stop_reason_after(d, self._safety_reason)
+                self._checked_path = d.get("path_stamp")
         except (ValueError, AttributeError):
             pass
 
@@ -145,6 +161,9 @@ class RosRobotIO:
         self.cmd_pub.publish(t)
 
     def pen(self, cmd: int) -> None:
+        # second guard for the dry run (see executor.py): pen-down (1) is never published
+        if int(cmd) == 1 and os.environ.get("PEN_DRY_RUN", "") in ("1", "true", "yes"):
+            return
         self.pen_pub.publish(Int32(data=int(cmd)))
 
     def pen_state(self) -> int | None:
@@ -167,10 +186,17 @@ class RosRobotIO:
         if not s[0]:
             return None
         # The detector also stops for "no lidar scans" or "no fresh map pose": say which.
-        return f"/safety/stop is true ({safety_reason_text(self._safety_reason)})"
+        with self.lock:
+            reason = self._safety_reason
+        return f"/safety/stop is true ({safety_reason_text(reason)})"
 
     def line_missing(self) -> bool:
         return self._missing
+
+    def line_camera_active(self) -> bool:
+        """True when a line check node is running (it publishes /line_check/summary): the
+        executor then rolls on after each line so the camera sees the line's end."""
+        return self.node.count_publishers("/line_check/summary") > 0
 
     def drive_problem(self) -> str | None:
         with self.lock:
@@ -181,7 +207,13 @@ class RosRobotIO:
             return f"battery {st[0][1] / 1000:.2f} V is below {self.low_battery_mv / 1000:.2f} V"
         return None
 
-    def publish_path(self, points: list[Point]) -> None:
+    def route_checked(self, token: str) -> bool | None:
+        """Has the detector checked the path with this token? None: it does not say."""
+        with self.lock:
+            return None if self._checked_path is None else self._checked_path == token
+
+    def publish_path(self, points: list[Point], heading: float | None = None) -> str:
+        """The path of the next move. One point and a heading: a turn in place to it."""
         msg = Path()
         msg.header.frame_id = "map"
         msg.header.stamp = self.node.get_clock().now().to_msg()
@@ -189,9 +221,11 @@ class RosRobotIO:
             ps = PoseStamped()
             ps.header = msg.header
             ps.pose.position.x, ps.pose.position.y = float(x), float(y)
-            ps.pose.orientation.w = 1.0
+            h = heading or 0.0
+            ps.pose.orientation.z, ps.pose.orientation.w = math.sin(h / 2), math.cos(h / 2)
             msg.poses.append(ps)
         self.path_pub.publish(msg)
+        return f"{msg.header.stamp.sec}.{msg.header.stamp.nanosec:09d}"
 
 
 def _marker(mid: int, ns: str, kind: int, rgba, scale: float, stamp) -> Marker:

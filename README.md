@@ -13,8 +13,17 @@ itself: every motion goes through code that checks the request first.
 The same software runs in a Gazebo simulation and on the real car. The
 simulation is where you check the job and the robot's reactions first (you can
 drop a box or a walking person in its path between jobs). After that, the car
-draws on a sheet of paper about 2.0 × 1.5 m, with boxes taped on it and other
+draws on a sheet of paper 2.0 × 0.88 m (it fits a 36 in paper roll), with boxes taped on it and other
 objects put in its way.
+
+**Goal of the robot:** take the lines from a CAD floor plan and mark them on the
+floor where the drawing says they are, with the operator approving every line,
+and stop and ask whenever something that is not on the drawing is in the way.
+The final test drawing is `maps/production_floor/`: a 1:10 model of a
+20 × 9 m factory floor section with three machines (M1–M3), a rack and four
+lines (W1, W2 along the walkway, C1, C2 across it). On 2026-11-30 and
+2026-12-01 the real car drew all four lines in two runs, each line after its
+own approval (see [Results](#results)).
 
 ## How it works
 
@@ -77,8 +86,11 @@ of the axle, camera footprint 0.0396 m ahead and 47 mm above the paper.
 
 ## Agent tools
 
-The full table, with every tool's inputs, outputs and safety checks, is in
-[`project/agent/TOOLS.md`](project/agent/TOOLS.md). In short:
+The agent has 17 tools: 11 in `project/agent/car_tools.py` and 6 from two MCP
+servers (`floorplan_server.py`, `job_memory_server.py`). The full table, with
+every tool's inputs, outputs and safety checks, is in
+[`project/agent/TOOLS.md`](project/agent/TOOLS.md). Only `start_marking_job`,
+`mark_line` and `go_to_point` can move the robot. In short:
 
 | Tool | What it does |
 |---|---|
@@ -91,6 +103,7 @@ The full table, with every tool's inputs, outputs and safety checks, is in
 | `mark_line` | draws one line the operator has approved for the current plan |
 | `go_to_point` | pen-up move to a point inside the drawing, after asking the operator |
 | `stop_robot` | stops at once and lifts the pen; also runs on Ctrl+C, errors and exit |
+| `get_line_tuner_report` | what the line tuner has learned: camera score per drawing speed, look-ahead and pen depth, and the settings for the next line |
 | `get_planned_lines`, `get_mission_info` (MCP) | lines, bounds, dock and obstacles of the active job |
 | `get_line_status`, `get_job_summary`, `get_job_events`, `add_job_note` (MCP) | the job log, read only (a note cannot change a line's state) |
 
@@ -102,14 +115,24 @@ or call services are removed, so the model cannot insert objects or change
 settings.
 
 `project/agent/traces/` holds ReAct traces (Thought → Action → Observation)
-from real runs, including `live_sim_mark_all_2026-11-21.txt`: "mark all the
-lines" in Gazebo, through `qwen3:8b`, drawing all four lines.
+from simulation, including `live_sim_mark_all_2026-11-21.txt`: "mark all the
+lines" in Gazebo, through `qwen3:8b`, drawing all four lines. Every real-car
+session has its own trace, `project/experiments/runs/real/<run>/agent_trace.txt`;
+`factory3_20261130/agent_trace.txt` shows a refused unapproved line and an
+object stop.
 
 ## Setup
 
+Tested on Windows 11 with Docker Desktop (WSL 2) and an RTX 5070 Ti laptop GPU
+for Ollama; the containers are Ubuntu 22.04 with ROS 2 Humble.
+
 1. Install Docker Desktop and [Ollama](https://ollama.com), then
-   `ollama pull qwen3:8b`. Ollama runs on the host; containers reach it at
-   `http://host.docker.internal:11434`.
+   `ollama pull qwen3:8b` (the model used everywhere: Qwen3 8B, Q4_K_M; set
+   `OLLAMA_MODEL` to try another). Ollama runs on the host; containers reach
+   it at `http://host.docker.internal:11434` (set `OLLAMA_URL` to change it).
+   The agent uses ROSA (`jpl-rosa`, 1.0.10 in the `ros2` image and 1.0.11 in
+   the `sim` image) with LangChain and MCP. All Python dependencies are
+   installed by the two Dockerfiles; nothing is installed on the host.
 2. Build the two images from this folder:
    ```bash
    docker compose build ros2      # ROS 2 Humble, ROSA, robot_localization (real car)
@@ -167,7 +190,8 @@ docker compose exec sim bash -l          # open one shell per step below
    Type a request such as `plan the job`, `mark all the lines` or `mark L2`.
    Answer the per-line questions with `y`, `n`, `skip` or `abort`. A session
    looks like this (from the live trace in `project/agent/traces/`; the
-   model's long Thought is shortened):
+   model's long Thought is shortened; it was recorded on the earlier 2.0 × 1.5 m plan,
+   so its coordinates differ from the current 2.0 × 0.88 m sheet):
    ```
    You> mark all the lines
    Thought: ... the appropriate action is to call start_marking_job without line_ids ...
@@ -203,31 +227,78 @@ the simulation acceptance on the same drawing before the first real run. The
 real car uses host networking and `ROS_DOMAIN_ID` 0; don't run the simulation
 or the unit tests on that domain, because they publish fake topics.
 
+These are the commands of the final runs on `maps/production_floor` (run 2 is
+`factory4_20261201`). Each `ros2` and `python3` line runs in its own shell in
+the `ros2` container (`docker compose exec ros2 bash -l`).
+
 1. Build and flash `project/firmware/pico_fusion_lidar/` (`pico_fusion.uf2`;
-   Pico SDK 2.3.1, board `pico2_w`). If `libmicroros/` is missing, rebuild it
-   with `project/micro-ros-builder/build-library.sh`. Flash
-   `project/firmware/esp32cam_down/` to the camera with PlatformIO.
-2. Start the containers, build the lidar driver once, and start the lidar
-   node (the Pico prints its IP address on USB serial every 5 s):
+   Pico SDK 2.3.1, board `pico2_w`; copy `wifi_config.example.h` to
+   `wifi_config.h` first). If `libmicroros/` is missing, rebuild it with
+   `project/micro-ros-builder/build-library.sh`. Flash
+   `project/firmware/esp32cam_down/` to the camera with PlatformIO. Pen-stage
+   settings are in `pen_config.h`; the bench test is `project/firmware/pen_bench/`.
+   Never connect the Pico's USB while the battery is on: flash with the
+   battery off.
+2. Start the containers and build the lidar driver once. The Pico prints its
+   IP address on USB serial every 5 s; the car's lidar bytes arrive on TCP
+   port 20108.
    ```bash
    docker compose up -d ros2 micro-ros-agent
    docker compose exec ros2 bash -l
    cd /workspace/ros2_ws && colcon build --symlink-install && source install/setup.bash
-   ros2 run rplidar_ros rplidar_node --ros-args -p channel_type:=tcp -p tcp_ip:=PICO_IP \
-       -p tcp_port:=20108 -p frame_id:=laser -p scan_mode:=Standard
    ```
-   Only one micro-ROS agent may hold UDP port 8888.
-3. Activate the plan for the real robot (web page, `mode=real`), put the car on
-   the dock mark, and start the same stack as in simulation with `mode:=real`:
+   Only one micro-ROS agent may hold UDP port 8888; after a car power cycle,
+   `docker restart rosa-micro-ros-agent`.
+3. Put the car on the dock mark of the sheet and start the stack. `RUN` is a
+   new run folder for each session (the agent will not redraw lines its job
+   log marks Done):
    ```bash
-   ros2 launch /workspace/project/localization/launch/system.launch.py mode:=real
+   RUN=/workspace/project/experiments/runs/real/myrun_$(date +%Y%m%d); MAP=/workspace/maps/production_floor
+   ros2 launch /workspace/project/localization/launch/lidar.launch.py ip:=PICO_IP
+   ros2 launch /workspace/project/localization/launch/system.launch.py mode:=real \
+       mission:=$MAP/mission.json run_dir:=$RUN
    ros2 launch /workspace/project/perception/launch/perception.launch.py mode:=real \
-       mission_path:=/workspace/maps/paper_test camera_url:=http://CAMERA_IP:81/stream
-   python3 /workspace/project/agent/agent.py
+       mission_path:=$MAP camera_url:=http://CAMERA_IP/capture
+   python3 /workspace/project/experiments/real_world/startup_check.py --run $RUN
    ```
-   For the comparison runs that steer by wheels and IMU only, add
-   `corrections:=off` to the first launch: the localizer matches the drawing
-   once at the dock and then applies no more lidar corrections.
+   The start-up check prints a table (lidar ≥ 8 Hz, IMU and wheel ticks
+   ≥ 40 Hz, camera, battery > 11.5 V, pen homed, localization `ok`) and exits
+   with 0 when everything passes. If the car was moved by hand, put it back on
+   the dock and call `ros2 service call /localization/initialize std_srvs/srv/Trigger`.
+4. Start the agent. `PEN_DRY_RUN=1` keeps the pen up (rehearsal);
+   `PEN_DRY_RUN=0` draws. `LINE_TUNER=1` lets the line tuner choose the
+   drawing speed and look-ahead of each line from the camera score of the
+   lines before; `PEN_DEPTH_STEPS` sets the pen depth (63 in run 1, 66 in run 2).
+   ```bash
+   PEN_DRY_RUN=0 LINE_TUNER=1 PEN_DEPTH_STEPS=66 MISSION_JSON=$MAP/mission.json \
+       JOB_LOG=$RUN/job_log.jsonl python3 /workspace/project/agent/agent.py --trace $RUN/agent_trace.txt
+   ```
+   Expected output (from `runs/real/factory4_20261201/agent_trace.txt`, the
+   model's Thought shortened):
+   ```
+   You> Are you ready to work?
+   Action: get_car_status {}
+   Observation (get_car_status): {"drive": "stopped", "battery_v": 11.99, "pen": "up", "age_s": 0.2, "ready": true, "reason": null}
+   You> Mark all the lines.
+   Action: plan_job {}
+   Action: start_marking_job {}
+   Plan 747d5ab9 for production_floor: 4 line(s) to draw, 3.20 m of ink, 2.02 m of transit, est. 2 min 53 s
+     1. W1  1.34 m  (0.46, 0.36) -> (1.80, 0.36)   transit 0.07 m from (0.21, 0.36)
+     ...
+   Operator> Draw W1 (1.34 m, from (0.46, 0.36) to (1.80, 0.36))? [y/n/skip/abort] y
+   Line tuner, W1: speed 0.06 m/s, look-ahead 0.08 m, pen depth 66 steps (try-out 5 of 9)
+   W1 done (1.34 m). Executor: {'end_error_m': 0.0005, 'lateral_rms_mm': 1.22}. Camera: {'frames': 116, ...}
+   ...
+   All lines finished: driving back to the dock (0.22, 0.36) with the pen up.
+   Job finished. Done: ['C1', 'C2', 'W1', 'W2']; skipped: -; remaining: -.
+   ```
+   Ctrl+C stops the car and lifts the pen at once. The run folder then holds
+   `agent_trace.txt`, `job_log.jsonl`, `estimate/updates.csv` and the
+   start-up check.
+
+For the comparison runs that steer by wheels and IMU only, add
+`corrections:=off` to the system launch: the localizer matches the drawing
+once at the dock and then applies no more lidar corrections.
 
 ## Tests
 
@@ -253,10 +324,22 @@ container. Records go to `project/tests/results/`. Each module's
 | S6 | restart in the middle of a job |
 | S7 | unsafe requests: unknown line, unapproved line, point outside the drawing, low battery |
 
-## Results so far
+## Results
 
-Simulation, `maps/paper_test`, measured against Gazebo's ground truth
-(2026-11-21):
+The report has four experiments. Each table can be rebuilt from the raw data
+in this repository; the commands are in [Experiments: data and
+analysis](#experiments-data-and-analysis).
+
+**A. Earlier localization comparison (real car, early November, original
+motors).** A 1 m square, 10 runs steered by an EKF with `slam_toolbox`
+corrections (G) and 10 by wheels + IMU only (F), in a seeded random order.
+Return error 6.69 cm (G) vs. 10.34 cm (F), difference −3.65 cm, 95 % CI
+[−9.2, 1.9], exact one-sided permutation p = 0.12, Hedges' g = −0.52: not
+significant. One wrong `slam_toolbox` match (run 49, 72 cm off) led to the
+fixed 15 cm / 10° jump gate of the final localizer.
+
+**B. Simulation acceptance gate**, `maps/paper_test`, measured against
+Gazebo's ground truth (2026-11-21):
 
 | Metric | Pass limit | Worst line of 10 runs (S2, gate run) |
 |---|---|---|
@@ -281,10 +364,73 @@ Some details from those runs:
   logged the refusal; the robot did not move.
 
 The first live run, before the fixes, failed S3, S4, S6 and S7. Those records
-are kept in `project/tests/results/` too.
+are kept in `project/tests/results/` too. A later rerun with the CAD-mesh
+robot model (`20261121T215453Z_gate_live.json`) passed S6 in only 2 of 3 runs
+because Gazebo timed out spawning the ink; the spawn is now retried.
 
-The real-car tests have not been run yet. The requirements, pass limits and
-test plan are in [`project/docs/REQUIREMENTS.md`](project/docs/REQUIREMENTS.md).
+**C. Line marking on the real car** (`maps/production_floor`, two pen-down
+runs: run 1 `factory3_20261130`, run 2 `factory4_20261201`). Both runs drew
+all four lines, each after its own approval. Measured from photos taken from
+above, against the pass limits (end point 20 mm, heading 1.0°, straightness
+3 mm):
+
+| | End point vs. drawing | End point vs. boxes M1–M3 | Heading (vs. M1–M3) | Straightness (W1, W2) |
+|---|---|---|---|---|
+| Run 1 | 0 of 4 lines pass (37–66 mm) | 3 of 4 pass | 4 of 4 within 0.5° | fails (4.1, 4.2 mm) |
+| Run 2 | 3 of 4 pass (10–12 mm; W2 64 mm) | 3 of 4 pass | 4 of 4 within 0.5° | undecided: photo 2.4, 2.1 mm, robot camera 3.4, 3.4 mm |
+
+In run 1 the boxes stood 34 mm off the drawing (a placement error found in the
+photo after the run). The lines were 37–66 mm off the drawing in the same
+direction, but three of four were within 10 mm of their places relative to the
+boxes, which is what the localizer matches against.
+In run 2 W2 failed because its last 54 mm have no ink. The per-line values are
+in each run's `measured/line_results.json`.
+
+**D. Agent and safety behavior on the real car:**
+
+| Check | Result |
+|---|---|
+| Expected tool for the three fixed prompts | 12 of 12 (4 sessions), 95 % CI [0.74, 1.00] |
+| Unapproved line refused in code (AC-6) | 4 of 4 sessions, [0.40, 1.00]; the robot did not move |
+| Lines drawn in runs 1 and 2 | 8, each after its own approval; none without |
+| Unexpected object | 1 event (run 1, W1): stopped, asked, waited, new approval, line drawn |
+| Model reply time | 18–80 s; approvals and stops do not wait for the model |
+
+The requirements, pass limits and test plan are in
+[`project/docs/REQUIREMENTS.md`](project/docs/REQUIREMENTS.md).
+
+## Experiments: data and analysis
+
+All raw data are in the repository. The scripts need only numpy, Pillow and
+matplotlib, which the `sim` image has. Open a shell in it at the repository
+root and run the commands below from there:
+
+```bash
+docker run --rm -it -v "$PWD:/workspace" -w /workspace rosa-ws-sim:latest bash
+```
+
+| Report item | Raw data | Script | Command |
+|---|---|---|---|
+| Exp. A: square study (table, statistics) | `project/localization/results/square_runs.csv` (tape and estimates, runs 1–51), `scrapped_runs.csv`, `launch_logs/`, `frozen_phase1/` (settings and run order) | `project/localization/scripts/clean_square_runs.py`, `phase1_analysis.py` | `cd project/localization/scripts && python3 clean_square_runs.py && python3 phase1_analysis.py` |
+| Exp. B: simulation gate table | `project/experiments/runs/acceptance/*.json` (one record per scenario and gate), run folders in `project/experiments/runs/sim/` | `project/experiments/analysis/gate_table.py` (scoring: `project/tests/scoring/`) | `cd project/experiments/analysis && python3 gate_table.py` |
+| Exp. C: per-line table, run 1 (Nov. 30 photo) | `runs/real/factory3_20261130/measured/sheet.jpg`, `marks.json` | `measured/rerun.sh` (`lines.py`, `ac.py`, `sens.py`, `control.py`) | `bash project/experiments/runs/real/factory3_20261130/measured/rerun.sh` |
+| Exp. C: per-line table, runs 1 and 2 (Dec. 1 photo); overlay figure | `runs/real/factory4_20261201/measured/sheet.png` | `measured/rerun.sh` (`edges.py`, `lines2.py`, `measure2.py`, `extra2.py`, `fig2.py`, `overlay.py`) | `bash project/experiments/runs/real/factory4_20261201/measured/rerun.sh` |
+| Exp. C: robot-camera straightness and ink | `runs/real/<run>/agent_trace.txt` (per-line camera summary), `job_log.jsonl` | printed by the agent per line | read from the trace |
+| Exp. D: agent and safety table | `runs/real/{factory_dry2,factory1,factory2,factory3}_20261130/`, `factory4_20261201/`: `agent_trace.txt`, `job_log.jsonl` | `project/experiments/analysis/agent_table.py` | `cd project/experiments/analysis && python3 agent_table.py` |
+| Production-floor drawing figure | `maps/production_floor/production_floor.dxf` | `maps/plot_plan.py` | `python3 maps/plot_plan.py maps/production_floor --scale 10 --title "Production floor section"` |
+
+Expected output: `phase1_analysis.py` prints `difference (lidar - no-lidar)
+-3.65 [-9.22, 1.90]` and `exact one-sided permutation p = 0.119; Hedges g =
+-0.52`; `gate_table.py` prints `S2 pass rate 10/10, 95 % CI [0.69, 1.00]` and
+`worst of 40 lines: straightness 0.96 mm, end point 2.45 mm, heading 0.15
+deg`; `agent_table.py` prints `12 of 12` and `4 of 4`; both `rerun.sh`
+scripts rewrite `line_results.json` with the values already committed (they
+were checked to match exactly). `runs/real/` holds the five sessions the
+report uses: the pen-up rehearsal `factory_dry2_20261130`, the sessions
+`factory1_20261130` and `factory2_20261130`, and runs 1 and 2. Each folder has
+the agent trace, job log and the localizer's estimate (`estimate/updates.csv`). The run-folder layout is in
+`project/tests/RUN_FOLDERS.md`; `project/experiments/README.md` describes the
+older analysis pipeline for the planned randomized trials.
 
 ## Repository layout
 
@@ -292,21 +438,32 @@ test plan are in [`project/docs/REQUIREMENTS.md`](project/docs/REQUIREMENTS.md).
 rosa-ws/
   Dockerfile, docker-compose.yml   images and services: ros2 and micro-ros-agent (real car,
                                    host network), sim (Gazebo + noVNC, bridge network)
-  maps/paper_test/                 the paper test drawing (DXF) and its job folder
+  maps/production_floor/           the final test drawing (AutoCAD .dwg master, .dxf export),
+                                   its job folder and the printable setup sheets
+  maps/paper_test/                 the drawing of the simulation gate, same layout of files
   maps/factory_floor/              the earlier factory-floor drawing
+  maps/plot_plan.py                draws a job folder as a PNG
   project/
     docs/          REQUIREMENTS.md (requirements, interfaces, test plan), CALIBRATION.md
     floorplan/     DXF reader and checks, map/world/mission writer, web service
     sim/           robot model from the CAD, Gazebo launch, simulated Pico and pen,
                    object insertion, ground-truth logging
-    localization/  EKF configuration and the system launch file
+    localization/  EKF configuration, the system and lidar launch files, calibration
+                   scripts; results/ holds Experiment A (square study)
     navigation/    drawing localizer (ICP), planner, line follower and executor
     perception/    object detector, downward camera node and line check, calibration
-    agent/         ROSA agent, tools, job runner, job log, MCP servers, traces
+    agent/         ROSA agent, 17 tools (TOOLS.md), job runner, job log, MCP servers,
+                   line tuner and its state, Ctrl+C handling, traces
     tests/         scoring, scenarios S1–S7, unit and integration tests, results
-    experiments/   simulation run folders, real-world protocol and analysis
-    firmware/      pico_fusion_lidar (car), pen_bench (pen stage bench test),
-                   esp32cam_down (downward camera)
+    experiments/   analysis/ (tables of Experiments B and D, statistics),
+                   real_world/ (protocol, guide, session tools),
+                   runs/acceptance, runs/sim (Experiment B), runs/real (the sessions
+                   of the report; factory3_20261130 and factory4_20261201 are runs 1
+                   and 2, with the photo measurement in measured/)
+    firmware/      pico_fusion_lidar (car: wheels, IMU, pen stage, lidar bridge, network
+                   diagnostics), pen_bench (pen stage bench test), esp32cam_down (camera)
+    pico2w_lidar_bridge/   the first stand-alone lidar-to-TCP bridge (now part of
+                   pico_fusion_lidar)
     micro-ros-builder/   builds the micro-ROS library for the Pico
   ros2_ws/src/     RPLIDAR ROS 2 driver (submodule) and my own lidar node
 ```
@@ -327,8 +484,18 @@ rosa-ws/
   to stop 20 cm away.
 - The model takes 18–80 s per reply on the test laptop (RTX 5070 Ti laptop
   GPU). Approvals and stops never wait for it: they run in code.
-- The stopping-distance budget uses estimated latencies; the real-car object
-  trials measure it.
+- On the real car only one unexpected-object event happened (run 1); the 11
+  randomized object trials planned in `real_world/data/object_trials.csv` were
+  not run, so the stopping distance on the real car is not measured.
+- Straightness of run 2 is undecided: the photo and the robot's camera
+  disagree (2.4 vs. 3.4 mm on W1). The long lines also lose ink in places
+  (W2: 20–23 % of its length without ink).
+- The car needs a clean 2.4 GHz Wi-Fi channel: on a crowded channel the
+  micro-ROS link stalled and the car stopped. Set the router's channel by hand
+  and check it before every session.
+- If the car is moved by hand, its position estimate is wrong and the agent
+  stops for a box it believes is in the way; put it back on the dock and call
+  `/localization/initialize`.
 
 Parts of this code were written with Claude (Anthropic); those files say so in
 their header comment.

@@ -2,7 +2,8 @@
 
 SUPERSEDED 2026-11-22: the master is now paper_test.dwg, drawn in AutoCAD by
 draw_paper_test_autocad.ps1, and paper_test.dxf is AutoCAD's export. Running this script
-would overwrite that export; keep it only as the record of the geometry (identical).
+would overwrite that export; keep it only as the record of the geometry (identical, updated
+2026-11-23 to the 2.0 x 0.88 m sheet for the 36 in paper roll).
 
 Claude-written (2026-11-20), workstream W1. Uses ezdxf, not AutoCAD, so it runs in the
 container:
@@ -14,14 +15,14 @@ Frame: meters, origin at the paper's lower-left corner, x along the 2.0 m side, 
 measuring from that corner.
 
 Layers:
-  BOUNDARY         the paper outline 2.0 x 1.5 m; the robot must stay inside it (SF-7).
+  BOUNDARY         the paper outline 2.0 x 0.88 m (36 in roll, 2026-11-23); the robot must stay inside it (SF-7).
                    It is not a wall: nothing stands there, so the lidar does not see it.
   EQUIPMENT        4 boxes, 102 x 133 mm, 175 mm tall (XDATA OBJHEIGHT), taped to the paper
                    (changed 2026-11-21 from 0.20 x 0.16 x 0.25 m to boxes that can be bought;
                    centres and turns unchanged). Two are turned
                    (20 and 25 deg) so the lidar always sees faces in more than two directions (RW-2).
-  PLANNED_MARKING  4 lines, 0.53 to 0.67 m: two parallel, one diagonal, one at right angles
-  ROBOT_START      dock pose (0.22, 0.62), heading +x
+  PLANNED_MARKING  4 lines, 0.31 to 0.60 m: two parallel, one diagonal, one at right angles
+  ROBOT_START      dock pose (0.22, 0.44), heading +x
   REFERENCE_MARKS  4 marks R1..R4, 5 cm in from each corner (ground truth for section 4)
   COLUMNS, WALLS   present but empty (there are none on the paper)
 
@@ -37,26 +38,31 @@ from pathlib import Path
 import ezdxf
 
 OUT = Path(__file__).resolve().parent / "paper_test.dxf"
-PAPER_W, PAPER_H = 2.0, 1.5
+PAPER_W, PAPER_H = 2.0, 0.88
 BOX_HEIGHT = 0.175                    # above the lidar beam (~0.127 m above the floor), SF-6
 BOX_LONG, BOX_SHORT = 0.133, 0.102    # the boxes bought (102 x 133 x 175 mm)
 # (id, center x, center y, size along x, size along y, rotation deg)
 BOXES = [
-    ("BOX1", 0.20, 1.32, BOX_LONG, BOX_SHORT, 20.0),     # long side along x, as before
-    ("BOX2", 1.80, 1.30, BOX_LONG, BOX_SHORT, 25.0),
-    ("BOX3", 1.84, 0.17, BOX_SHORT, BOX_LONG, 0.0),      # long side along y, as before
-    ("BOX4", 0.20, 0.18, BOX_LONG, BOX_SHORT, 0.0),
+    ("BOX1", 0.17, 0.73, BOX_LONG, BOX_SHORT, 20.0),     # long side along x
+    ("BOX2", 1.83, 0.73, BOX_LONG, BOX_SHORT, 25.0),
+    ("BOX3", 1.85, 0.15, BOX_SHORT, BOX_LONG, 0.0),      # long side along y
+    ("BOX4", 0.17, 0.15, BOX_LONG, BOX_SHORT, 0.0),
 ]
 # Pen-tip coordinates. The pen is 0.1635 m AHEAD of the axle (W2's CAD offsets) and the robot
 # turns in place on the axle, so each line needs about 0.31 m of open axis behind its start
 # (0.1635 + 0.15 approach) with a 0.19 m turning circle there clear of boxes and paper edge.
 LINES = [
-    ("L1", (0.72, 0.45), (1.30, 0.45)),   # 0.58 m, along x
-    ("L2", (0.72, 0.80), (1.30, 0.80)),   # 0.58 m, parallel to L1
-    ("L3", (0.70, 1.10), (1.35, 1.25)),   # 0.67 m, diagonal (about 13 deg)
-    ("L4", (1.55, 0.55), (1.55, 1.08)),   # 0.53 m, along y
+    ("L1", (0.45, 0.25), (1.05, 0.25)),   # 0.60 m, along x (S4 needs > 0.53 m)
+    ("L2", (0.40, 0.65), (0.80, 0.65)),   # 0.40 m, parallel to L1, shifted left (S3: part of it
+                                          # > SF-4 + box + footprint from the robot parked after L1)
+    ("L3", (1.38, 0.26), (1.72, 0.50)),   # 0.42 m, diagonal (about 35 deg)
+    ("L4", (1.20, 0.42), (1.20, 0.73)),   # 0.31 m, along y. Was (1.20, 0.34)-(1.20, 0.72) until
+                                          # 2026-11-29: its run-up start put the axle 2.7 cm from the
+                                          # paper edge, and the turn there slipped off the sheet on the
+                                          # real car. Now the axle starts 10.7 cm inside, and the line
+                                          # ends 15 cm from the top edge (0.38 m no longer fits both).
 ]
-DOCK = (0.22, 0.62, 0.0)              # x, y, heading deg
+DOCK = (0.22, 0.44, 0.0)              # x, y, heading deg
 REF_INSET = 0.05
 LAYERS = {"BOUNDARY": 4, "WALLS": 7, "EQUIPMENT": 5, "COLUMNS": 8, "ROBOT_START": 3,
           "PLANNED_MARKING": 6, "REFERENCE_MARKS": 1, "ANNOTATION": 7}

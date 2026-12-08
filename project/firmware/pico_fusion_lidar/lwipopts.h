@@ -21,9 +21,9 @@
 #endif
 #define MEM_ALIGNMENT               4
 #ifndef MEM_SIZE
-#define MEM_SIZE                    24000
+#define MEM_SIZE                    32000   // 24000 before net_diag's TCP connection (2026-11-29)
 #endif
-#define MEMP_NUM_TCP_SEG            32
+#define MEMP_NUM_TCP_SEG            64      // 32 before net_diag's TCP connection
 #define MEMP_NUM_ARP_QUEUE          10
 #define PBUF_POOL_SIZE              24
 #define LWIP_ARP                    1
@@ -34,6 +34,11 @@
 #define TCP_MSS                     1460
 #define TCP_SND_BUF                 (8 * TCP_MSS)
 #define TCP_SND_QUEUELEN            ((4 * (TCP_SND_BUF) + (TCP_MSS - 1)) / (TCP_MSS))
+// TCP timers every 25 ms instead of 250 ms. lwIP's shortest retransmit timeout is 3 slow ticks
+// (2 x this): 1.5 s by default, 0.6 s with 100 ms, 0.15 s now, so a lost Wi-Fi frame stalls the
+// lidar stream for less time (Claude, 2026-11-26, shortened 2026-11-29). lidar_bridge.c also
+// caps the doubling.
+#define TCP_TMR_INTERVAL            25
 #define LWIP_NETIF_STATUS_CALLBACK  1
 #define LWIP_NETIF_LINK_CALLBACK    1
 #define LWIP_NETIF_HOSTNAME         1

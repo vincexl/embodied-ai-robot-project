@@ -98,7 +98,7 @@ def _one_line(paper, geo, **kw):
 
 
 def test_s5_lidar_dropped_2s_stops_the_line(paper, geo):
-    """LC-4: no accepted update for > 1 s while drawing -> pen up, stop, reported."""
+    """LC-4: no accepted update for > 1.5 s while drawing -> pen up, stop, reported."""
     sim, loc, io, ex, lid = _one_line(paper, geo)
     # the drop window is set 3 s after the pen first touches the paper
     io.faults = Faults()
@@ -115,7 +115,7 @@ def test_s5_lidar_dropped_2s_stops_the_line(paper, geo):
     assert r["status"] == "aborted" and r["abort_code"] == "localization_silent", r
     lift = next(t for t, c in ex.pen_log if c == PEN_UP and t > t_drop)
     print(f"\nS5 drop: aborted {lift - t_drop:.2f} s after the last scan; drawn {r['drawn_m']} m")
-    assert 1.0 <= lift - t_drop <= 1.25
+    assert 1.45 <= lift - t_drop <= 1.75     # 1.5 s limit, give or take one 50 ms tick and scan phase
     assert sim.cmd_now == (0.0, 0.0) or io.cmds[-1][1:3] == (0.0, 0.0)
     assert r["drawn_m"] > 0.05 and r["drawn_intervals"]
 
@@ -214,3 +214,61 @@ def test_pen_down_only_after_stage_reports_down(full_job):
     downs = [t for t, c in ex.pen_log if c == PEN_DOWN]
     draws = [t for t, v, w, pen in io.cmds if pen == 1 and v > 0]
     assert downs and draws and min(draws) - min(downs) >= 0.6 - 1e-6
+
+
+def _at_start_check(ex):
+    live = ex.live
+    return bool(live and live[1] and live[1][-1].status == "start_check")
+
+
+def test_start_check_waits_out_a_scan_gap(paper, geo):
+    """Dry run 13: scans that stop at the line start must make the robot wait, not abort or
+    put the pen down on a stale pose. 1 s without scans at the start: the line finishes and
+    the pen goes down only after the fixes are back and agree."""
+    sim, loc, io, ex, lid = _one_line(paper, geo)
+    state = {}
+
+    def gap(t):
+        if "t" not in state and _at_start_check(ex):
+            state["t"] = t
+            io.faults.drop = [(t, t + 1.0)]
+        return None
+    io.stop_fn = gap
+    r = ex.execute_line(lid)
+    assert r["status"] == "done", r
+    first = r["start_checks"][0]
+    assert first["agreed"] and first["fixes"] >= ex.p.start_fixes
+    first_down = next(t for t, c in ex.pen_log if c == PEN_DOWN)
+    assert first_down >= state["t"] + 1.0
+
+
+def test_start_check_reapproaches_after_a_sideways_offset(paper, geo):
+    """Dry run 13: a burst of late scans moved the estimate sideways at the end of the
+    approach. Here the estimate jumps 2 cm sideways at the line start (over the 10 mm start
+    limit) while the robot stands still: back off, approach again (the filter converges
+    while it drives), then draw; the line stays inside NV-5."""
+    sim, loc, io, ex, lid = _one_line(paper, geo)
+    state = {}
+
+    def shove(t):
+        if "done" not in state and _at_start_check(ex):
+            x, y, th = loc.x
+            loc.x = (x - 0.02 * math.sin(th), y + 0.02 * math.cos(th), th)
+            state["done"] = True
+        return None
+    io.stop_fn = shove
+    r = ex.execute_line(lid)
+    checks = r["start_checks"]
+    print(f"\nstart checks: {checks}")
+    assert r["status"] == "done", r
+    assert len(checks) >= 2 and abs(checks[0]["lateral_mm"]) > 10 and abs(checks[1]["lateral_mm"]) <= 10
+    assert r["max_lateral_error_mm"] < 15
+
+
+def test_start_check_aborts_before_pen_down_when_the_offset_stays(paper, geo):
+    sim, loc, io, ex, lid = _one_line(paper, geo)
+    ex.p.start_lateral_max_m = 1e-5      # unreachable: every approach "misses"
+    r = ex.execute_line(lid)
+    assert r["status"] == "aborted" and r["abort_code"] == "start_offset", r
+    assert len(r["start_checks"]) == ex.p.start_reapproaches + 1
+    assert not any(c == PEN_DOWN for _, c in ex.pen_log)

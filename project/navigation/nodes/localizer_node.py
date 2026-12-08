@@ -86,12 +86,29 @@ class LocalizerNode(Node):
         self.declare_parameter("inject_dx", 0.5)
         self.declare_parameter("inject_dy", 0.0)
         self.declare_parameter("inject_dyaw_deg", 0.0)
+        # LC-2 start gate: per-scan yaw spread at the dock (the real C1 scatters 0.4-0.8 deg
+        # on the paper test's four boxes; Claude, 2026-11-26)
+        self.declare_parameter("init_agree_yaw_deg", 0.5)
+        self.declare_parameter("ambiguity_yaw_deg", 2.0)
+        # Recovery away from the dock (Claude, 2026-11-27): fewest scan points on mapped
+        # faces for a fix, and "x,y,yaw_deg" to start from instead of the dock (empty = dock),
+        # e.g. the last pose of a localizer that went lost where few faces are visible.
+        self.declare_parameter("min_face_points", 30)
+        self.declare_parameter("start_pose", "")
         g = lambda n: self.get_parameter(n).value   # noqa: E731
         self.mission = load_mission(g("mission"))
         self.laser = (float(g("laser_x")), float(g("laser_y")), float(g("laser_yaw")))
         params = LocalizerParams(gate_xy_m=float(g("gate_xy_m")), gate_yaw_deg=float(g("gate_yaw_deg")),
                                  init_scans=int(g("init_scans")),
+                                 init_agree_yaw_deg=float(g("init_agree_yaw_deg")),
+                                 ambiguity_yaw_deg=float(g("ambiguity_yaw_deg")),
                                  corrections=bool(g("corrections")))
+        params.icp.min_inliers = int(g("min_face_points"))
+        self.start = self.mission.dock
+        if str(g("start_pose")).strip():
+            sx, sy, syaw = (float(v) for v in str(g("start_pose")).split(","))
+            self.start = (sx, sy, math.radians(syaw))
+            self.get_logger().warn(f"starting from ({sx:.3f}, {sy:.3f}, {syaw:.1f} deg), not the dock")
         self.loc = GlobalLocalizer(segments_array(self.mission.map_segments()), params)
         self.matcher = str(g("matcher"))
         self.still_speed = float(g("still_speed"))
@@ -243,7 +260,7 @@ class LocalizerNode(Node):
 
     def initialize(self) -> None:
         latest = self.buf.latest()
-        res = self.loc.initialize(list(self.init_scans), self.mission.dock, latest[1], self.now_s())
+        res = self.loc.initialize(list(self.init_scans), self.start, latest[1], self.now_s())
         self.init_scans.clear()
         self.event({"event": "initialize", "ok": res.ok, "reason": res.reason,
                     "pose": res.pose, "sigma_xy_m": res.sigma_xy_m})

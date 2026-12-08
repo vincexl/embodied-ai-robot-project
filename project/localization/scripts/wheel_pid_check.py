@@ -31,7 +31,7 @@ from rclpy.qos import qos_profile_sensor_data
 from sensor_msgs.msg import Imu
 from std_msgs.msg import Int32MultiArray
 
-DIAMETER, TRACK, CPR = 0.0659, 0.1338, 4320.0    # calibrated (CALIBRATION.md, wheel_control.c)
+DIAMETER, TRACK, CPR = 0.0659, 0.1327, 4320.0    # calibrated (CALIBRATION.md, wheel_control.c)
 M_PER_COUNT = math.pi * DIAMETER / CPR
 RAMP = 0.5                                        # m/s^2 per wheel, firmware setpoint ramp
 WINDOW_S = 0.2                                    # speed averaging window (arrival time)

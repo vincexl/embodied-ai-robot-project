@@ -79,7 +79,9 @@ class Harness:
 
         return JobRunner(self.mission, self.log, self.io, self.nav, ask=ask, say=say,
                          clock=self.clock, sleep=self.clock.sleep,
-                         settings=settings or Settings(poll_s=0.05))
+                         # the dock drive has its own tests (test_return_to_dock.py); it would add a
+                         # question to every job here that had a stop or a skipped line
+                         settings=settings or Settings(poll_s=0.05, return_to_dock=False))
 
     def text(self) -> str:
         return "\n".join(self.said)

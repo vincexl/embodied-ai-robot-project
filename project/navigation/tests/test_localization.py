@@ -107,12 +107,12 @@ def test_lc3_gate_rejects_and_logs_a_50cm_fix():
     assert d["accepted"] and loc.x[0] > 1.0
 
 
-def test_lc4_health_goes_stale_after_one_second():
+def test_lc4_health_goes_stale_after_1_5_seconds():
     loc = GlobalLocalizer(segments_array([((0, 0), (1, 0))]))
     loc.set_pose((1.0, 1.0, 0.0), (0.0, 0.0, 0.0), 10.0)
-    assert loc.health(10.5)["state"] == "ok"
-    h = loc.health(11.2)
-    assert h["state"] == "stale" and abs(h["last_update_age_s"] - 1.2) < 1e-6
+    assert loc.health(11.2)["state"] == "ok"
+    h = loc.health(11.7)
+    assert h["state"] == "stale" and abs(h["last_update_age_s"] - 1.7) < 1e-6
 
 
 def test_lc5_health_reports_covariance_and_quality(paper, geo):
@@ -190,7 +190,7 @@ def test_corrections_off_health_is_ok_and_says_so():
     assert abs(h["last_update_age_s"] - 0.2) < 1e-6 and abs(h["last_lidar_fix_age_s"] - 20.2) < 1e-6
     assert h["sigma_xy_m"] < 0.01                 # the executor's LC-5 gate still accepts it
     assert h["sigma_xy_dead_reckoning_m"] > 0.03  # 2 % of 2 m: reported, not hidden
-    assert loc.health(31.5)["state"] == "stale"  # odometry silent for over 1 s: LC-4 still applies
+    assert loc.health(31.7)["state"] == "stale"  # odometry silent for over 1.5 s: LC-4 still applies
 
 
 def test_corrections_on_is_the_default():

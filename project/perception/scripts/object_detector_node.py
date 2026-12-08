@@ -7,8 +7,8 @@ Subscribes:
     /scan               sensor_msgs/LaserScan   (laser frame, 10 Hz)
     /odometry/global    nav_msgs/Odometry       (map = drawing frame)
     /job/path           nav_msgs/Path, latched  (W3's executor: map frame, base_link
-                        path of the current move, empty when idle; without one
-                        the corridor is straight ahead of the robot)
+                        path of the current move; one point = turning in place,
+                        empty = idle: the corridor is straight ahead of the robot)
 Publishes:
     /objects/unexpected std_msgs/String  JSON list per REQUIREMENTS 6.1, every scan
     /safety/stop        std_msgs/Bool    true = stop now; reliable + transient_local
@@ -45,9 +45,17 @@ LATCHED = QoSProfile(depth=1, reliability=ReliabilityPolicy.RELIABLE,
 
 
 def path_points(msg: PathMsg) -> list | None:
-    """(x, y) list from a /job/path message; None when the path is empty (idle)."""
+    """(x, y) list from a /job/path message. One point = turning in place, as (x, y, heading to
+    turn to); None when the path is empty (idle: the corridor is straight ahead)."""
     pts = [(ps.pose.position.x, ps.pose.position.y) for ps in msg.poses]
-    return pts if len(pts) >= 2 else None
+    if len(pts) == 1:
+        q = msg.poses[0].pose.orientation
+        return [(*pts[0], yaw_from_quaternion(q.x, q.y, q.z, q.w))]
+    return pts or None
+
+
+def path_id(header) -> str:
+    return f"{header.stamp.sec}.{header.stamp.nanosec:09d}"
 
 
 def stamp_s(header) -> float:
@@ -81,9 +89,18 @@ class ObjectDetectorNode(Node):
         self.pose_stamp: float | None = None
         self.turn_rate = 0.0                  # robot yaw rate from the pose's twist (rad/s)
         self.path = None
+        # A route counts as checked after confirm_scans scans with it (a new object needs as
+        # many to be confirmed). /safety/status names it in path_stamp; the executor waits for
+        # its own route there before it moves.
+        self.path_id = ""
+        self.checked_id = ""
+        self.path_scans = 0
         self.stop = True                      # until the first scan says otherwise
         self.last_status: dict = {"stop": True, "reason": "starting"}
-        self.scan_timeout_s = float(self.declare_parameter("scan_timeout_s", 0.5).value)
+        # 1.0 s, not 0.5 s (2026-11-27): over the Pico's Wi-Fi the lidar stream pauses for
+        # 0.5-1 s several times a minute, and each pause stopped a line. Matches the
+        # executor's 1.0 s limit on localization silence. Budget: perception/README.md.
+        self.scan_timeout_s = float(self.declare_parameter("scan_timeout_s", 1.0).value)
         self.last_scan_wall = None            # node clock time of the last scan
 
         self.pub_objects = self.create_publisher(String, "/objects/unexpected", 10)
@@ -105,6 +122,12 @@ class ObjectDetectorNode(Node):
 
     def on_path(self, msg: PathMsg) -> None:
         self.path = path_points(msg)
+        self.path_id = path_id(msg.header)
+        self.path_scans = 0
+
+    def checking(self) -> str:
+        n = len(self.path or [])
+        return "route" if n >= 2 else "turn" if n == 1 else "straight ahead"
 
     def on_scan(self, msg: LaserScan) -> None:
         self.last_scan_wall = self.get_clock().now()
@@ -112,12 +135,17 @@ class ObjectDetectorNode(Node):
                                          msg.angle_increment, self.pose, self.pose_stamp,
                                          self.path, self.turn_rate)
         self.pub_objects.publish(String(data=json.dumps(out.objects)))
-        self.last_status = {"stop": out.stop, "reason": out.reason, "stamp": stamp_s(msg.header),
-                            "objects": len(out.objects), **out.status}
-        self.pub_status.publish(String(data=json.dumps(self.last_status)))
+        # the stop goes out before the status that says the route was checked
         if out.stop != self.stop:
             self.get_logger().warn(f"safety stop {'ON' if out.stop else 'off'}: {out.reason}")
             self.publish_stop(out.stop)
+        self.path_scans += 1
+        if self.path_scans >= self.detector.cfg.confirm_scans:
+            self.checked_id = self.path_id
+        self.last_status = {"stop": out.stop, "reason": out.reason, "stamp": stamp_s(msg.header),
+                            "objects": len(out.objects), "checking": self.checking(),
+                            "path_stamp": self.checked_id, **out.status}
+        self.pub_status.publish(String(data=json.dumps(self.last_status)))
 
     def publish_stop(self, value: bool) -> None:
         self.stop = value
@@ -130,7 +158,10 @@ class ObjectDetectorNode(Node):
             if not self.stop:
                 self.get_logger().warn("safety stop ON: no lidar scans")
             self.stop = True
-            self.pub_status.publish(String(data=json.dumps({"stop": True, "reason": "no lidar scans"})))
+            self.path_scans = 0               # scans from before the gap do not check a route
+            self.checked_id = ""
+            self.pub_status.publish(String(data=json.dumps(
+                {"stop": True, "reason": "no lidar scans", "checking": self.checking(), "path_stamp": ""})))
         # Regular republish, so a consumer can treat silence (> 1 s) as "stop".
         self.pub_stop.publish(Bool(data=self.stop))
 

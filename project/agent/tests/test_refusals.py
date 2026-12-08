@@ -83,7 +83,7 @@ def test_stale_status_refuses(tools):
 
 @pytest.mark.parametrize("setup,expected", [
     (lambda io, c: setattr(io, "pose_stamp", None), "no localization"),
-    (lambda io, c: setattr(io, "pose_stamp", c() - 1.5), "localization is stale"),
+    (lambda io, c: setattr(io, "pose_stamp", c() - 2.0), "localization is stale"),
     (lambda io, c: setattr(io, "std_m", 0.08), "uncertainty 8.0 cm"),
     (lambda io, c: (setattr(io, "x", 2.3)), "outside the drawing"),
 ])

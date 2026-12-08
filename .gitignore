@@ -42,3 +42,48 @@ project/experiments/runs/**/bag/
 *.dwl2
 *.bak
 save*.tmp
+
+# --- ROS bags in any run folder (bag/, bag2/): large; the CSV/JSON results are kept
+project/experiments/runs/**/bag*/
+*.db3
+# raw camera frame dumps of the camera bring-up sessions (large, not used by any result)
+project/experiments/runs/real/camtest*/*.npz
+
+# --- Local simulation output (default run folder of the sim container) and test caches
+/runs/
+.pytest_cache/
+
+# --- Agent state backups made by the line tuner on each reset
+project/agent/state/*.old
+project/agent/state/*.before_*
+
+# --- PlatformIO template file
+.gitignore.optional
+
+# --- Bring-up, tuning and rehearsal material: kept on disk, not part of the final project
+project/perception/results/
+project/localization/results/motor_swap_*/
+project/localization/scripts/wheel_tune.py
+project/localization/scripts/tel_report.py
+project/localization/scripts/motor_diag.py
+project/localization/scripts/wheel_scale_check.py
+project/localization/scripts/encoder_decoder_ref.py
+project/firmware/pico_fusion_lidar/tests/
+project/experiments/real_world/net_diag.py
+/maps/paper_camtest*/
+/maps/paper_practice*/
+# real-car sessions: only the ones the report uses are kept
+project/experiments/runs/real/*
+!project/experiments/runs/real/factory_dry2_20261130/
+!project/experiments/runs/real/factory1_20261130/
+!project/experiments/runs/real/factory2_20261130/
+!project/experiments/runs/real/factory3_20261130/
+!project/experiments/runs/real/factory4_20261201/
+# the incomplete gate rerun of 2026-11-21 21:57-22:43 UTC
+project/experiments/runs/acceptance/20261121T215753Z_S1_live.json
+project/experiments/runs/acceptance/20261121T222559Z_S2_live.json
+project/experiments/runs/acceptance/20261121T223136Z_S3_live.json
+project/experiments/runs/acceptance/20261121T223642Z_S4_live.json
+project/experiments/runs/acceptance/20261121T224258Z_S5_live.json
+project/experiments/runs/sim/20261121T2157*/
+project/experiments/runs/sim/20261121T22*/

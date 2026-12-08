@@ -20,7 +20,12 @@ Publishes:
                          (also appended to summary_log if set)
 
 Parameters: calibration_path (default config/camera_down.yaml), mission_path,
-cad_offsets_path, missing_limit_m (0.05), max_rate_hz (15), summary_log ('').
+cad_offsets_path, missing_limit_m (0.05; 0 or less = no live alarm, the line is only scored
+in the summary after pen-up), max_rate_hz (15), summary_log ('').
+
+The calibration file may carry settings for the real camera (2026-11-30):
+`detector:` (fields of LineDetectConfig, e.g. dark_ratio) and `flat_field:` (a blank-paper
+photo next to the yaml; see line_detect.py).
 """
 
 from __future__ import annotations
@@ -40,7 +45,7 @@ from std_msgs.msg import Bool, Int32MultiArray, String
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from perception_lib.geometry import Pose2D, load_mission, yaw_from_quaternion  # noqa: E402
-from perception_lib.homography import load_config  # noqa: E402
+from perception_lib.homography import load_config, load_flat_field  # noqa: E402
 from perception_lib.line_detect import LineDetectConfig, detect_line  # noqa: E402
 from perception_lib.line_monitor import (LineMonitor, pen_mm_to_map,  # noqa: E402
                                          planned_in_pen_frame, select_planned_line)
@@ -84,9 +89,27 @@ class LineCheckNode(Node):
         self.pen_xy = (off.pen_tip.x, off.pen_tip.y)
         self.mission = load_mission(mission_path) if mission_path else None
         cam_from_pen_m = np.asarray(self.cal["camera_center_from_pen_mm"]) / 1000.0
-        grace = abs(float(cam_from_pen_m[0])) + 0.01
-        self.monitor = LineMonitor(missing_limit_m=limit, grace_m=grace)
+        # The view must lie wholly on the new line before a frame is judged: camera distance
+        # behind the pen, plus half the view's length along the car (image height), plus 2 mm.
+        half_view_m = 0.5 * float(self.cal.get("image_height", 240)) * float(
+            self.cal.get("mm_per_px_v", self.cal.get("mm_per_px", 0.17))) / 1000.0
+        grace = abs(float(cam_from_pen_m[0])) + half_view_m + 0.002
+        # After pen-up the car rolls on with the pen up; frames count until the front of the
+        # view reaches the end of the stroke (camera distance minus half the view).
+        tail = max(0.0, abs(float(cam_from_pen_m[0])) - half_view_m - 0.002)
+        self.monitor = LineMonitor(missing_limit_m=limit, grace_m=grace, tail_m=tail)
+        self.get_logger().info(f"frames are judged from {grace:.3f} m after pen-down "
+                               f"to {tail:.3f} m after pen-up")
         self.cfg = LineDetectConfig()
+        for key, value in (self.cal.get("detector") or {}).items():
+            if key in ("flat", "flat_min") or not hasattr(self.cfg, key):
+                self.get_logger().warn(f"calibration file: unknown detector setting '{key}'")
+                continue
+            setattr(self.cfg, key, type(getattr(self.cfg, key))(value))
+        self.cfg.flat = load_flat_field(self.cal, calib or None)
+        if self.cfg.flat is not None:
+            self.get_logger().info(f"flat field {self.cal.get('flat_field')}, "
+                                   f"dark_ratio {self.cfg.dark_ratio}")
         self.pose: Pose2D | None = None
         self.last_frame_t = -1e9
         self.missing = False
@@ -97,14 +120,15 @@ class LineCheckNode(Node):
         self.pub_summary = self.create_publisher(String, "/line_check/summary", LATCHED)
         self.create_subscription(Image, "/camera/down/image", self.on_image, qos_profile_sensor_data)
         self.create_subscription(Odometry, "/odometry/global", self.on_pose, qos_profile_sensor_data)
-        self.create_subscription(Int32MultiArray, "/pico/drive/status", self.on_status, 10)
+        self.create_subscription(Int32MultiArray, "/pico/drive/status", self.on_status,
+                                 qos_profile_sensor_data)   # the Pico sends it best effort
         self.create_timer(0.1, self.publish_missing_if_changed)
         self.pub_missing.publish(Bool(data=False))
 
     def on_pose(self, msg: Odometry) -> None:
         q, p = msg.pose.pose.orientation, msg.pose.pose.position
         self.pose = Pose2D(p.x, p.y, yaw_from_quaternion(q.x, q.y, q.z, q.w))
-        self.monitor.update_odom(p.x, p.y)
+        self.monitor.update_odom(p.x, p.y, yaw_from_quaternion(q.x, q.y, q.z, q.w))
 
     def on_status(self, msg: Int32MultiArray) -> None:
         if len(msg.data) < 3:
@@ -142,13 +166,19 @@ class LineCheckNode(Node):
         ink_xy = None
         if res.present and self.pose is not None:
             ink_xy = pen_mm_to_map(self.pose, self.pen_xy, res.point_mm)
+        # point_mm is on the detected line next to the camera centre, in the pen frame: its y
+        # is how far the ink sits from the robot's own axis through the pen (no pose needed).
+        axis_offset = res.point_mm[1] if res.present else float("nan")
         self.monitor.update_check(stamp, res.present, res.offset_mm, res.angle_deg,
-                                  ink_xy, line_id)
+                                  ink_xy, line_id, width_mm=res.width_mm, darkness=res.darkness,
+                                  axis_offset_mm=axis_offset, fill=res.fill)
         check = {"present": res.present, "offset_mm": clean(res.offset_mm),
                  "angle_deg": clean(res.angle_deg), "stamp": round(stamp, 3)}
         self.pub_check.publish(String(data=json.dumps(check)))
         detail = dict(check, line_id=line_id, reason=res.reason, pixels=res.pixels,
                       width_mm=clean(res.width_mm), length_mm=clean(res.length_mm),
+                      darkness=clean(res.darkness), axis_offset_mm=clean(axis_offset),
+                      fill=clean(res.fill),
                       ink_xy=None if ink_xy is None else [round(float(v), 4) for v in ink_xy],
                       reference="planned line" if planned is not None else "robot x axis",
                       **self.monitor.status())

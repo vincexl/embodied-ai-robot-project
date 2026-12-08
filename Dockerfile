@@ -22,7 +22,7 @@ ENV PIP_CERT=/etc/ssl/certs/ca-certificates.crt \
 # Pre-install Python dependencies (used in the ROSA guide)
 RUN pip3 install --no-cache-dir \
     ollama \
-    jpl-rosa \
+    'jpl-rosa>=1.0.10,<1.1' \
     'langchain-ollama<1.0' \
     'langchain-core>=0.3.52,<1.0' \
     'mcp>=1.2,<2' \

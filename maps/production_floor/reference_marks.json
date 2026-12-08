@@ -1,6 +1,6 @@
 {
   "plan": "production_floor",
-  "sha256": "2f0bd435601f23ea0323d3b8374a263abe7661ef86eb4bc541fd6f9cbaa4173d",
+  "sha256": "278ffe25defdee97d709fd0505f023014333ec407dfd2c9b46610f23a1d49fb2",
   "units": "m",
   "marks": [
     {
@@ -16,12 +16,12 @@
     {
       "id": "R3",
       "x": 1.95,
-      "y": 1.45
+      "y": 0.83
     },
     {
       "id": "R4",
       "x": 0.05,
-      "y": 1.45
+      "y": 0.83
     }
   ]
 }

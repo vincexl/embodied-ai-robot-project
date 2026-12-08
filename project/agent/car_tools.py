@@ -15,7 +15,7 @@ from __future__ import annotations
 
 from langchain_core.tools import tool
 
-from job_runner import JobRunner, fmt_xy
+from job_runner import JobInterrupted, JobRunner, fmt_xy
 from robot_io import DRIVE_STATES, PEN_STATES
 
 _runner: JobRunner | None = None
@@ -70,10 +70,10 @@ def get_robot_pose() -> dict:
 @tool
 def get_car_status() -> dict:
     """Drive state, battery voltage and pen state reported by the car, and whether it is
-    ready to move (ready is false with the reason if not)."""
+    ready to move (ready is false with the reason if not; a safety stop counts)."""
     r = _r()
     st = r.io.status()
-    reason = r.motion_refusal()
+    reason = r.motion_refusal() or r.safety_refusal()
     if st is None:
         return {"ready": False, "reason": reason}
     return {"drive": DRIVE_STATES.get(st["drive"], st["drive"]),
@@ -141,9 +141,12 @@ def show_plan() -> dict:
 def start_marking_job(line_ids: list[str] | None = None) -> dict:
     """Mark lines with the operator: plans the whole job first and shows it, then asks the
     operator in the terminal before EACH line ('Draw L2 ...? [y/n/skip/abort]'), draws the
-    approved lines, and asks the operator what to do about any unexpected object. Use it
-    for 'mark all the lines' (no line_ids) or 'mark L3' (line_ids=['L3']). Returns the job
-    outcome and every line's state. You cannot answer the questions; the operator does."""
+    approved lines, and asks the operator what to do about any unexpected object. When every
+    line was drawn without a stop, it drives the car back to the dock with the pen up by
+    itself; after a stop or a skipped line it asks the operator first. The result is in
+    'return_to_dock', so do not call go_to_point for that. Use it for 'mark all the lines' (no line_ids) or 'mark L3' (line_ids=['L3']).
+    Returns the job outcome and every line's state. You cannot answer the questions; the
+    operator does."""
     return _r().run_job(_ids(line_ids))
 
 
@@ -158,7 +161,10 @@ def mark_line(line_id: str) -> dict:
     r = _r()
     result = _logged("mark_line", {"line_id": line_id}, r.execute_line(line_id))
     if "object" in result:
-        result["operator_decision"] = r.handle_object(result["line_id"], result["object"])
+        try:
+            result["operator_decision"] = r.handle_object(result["line_id"], result["object"])
+        except JobInterrupted as exc:
+            result["operator_decision"] = f"none: stopped by {exc}"
     return result
 
 
@@ -174,16 +180,20 @@ def go_to_point(x: float, y: float) -> dict:
     refusal = r.motion_refusal()
     if refusal:
         return r.refused("go_to_point", args, refusal)
+    r.nav.preview(goal=(x, y))
     if r.objects_present():
         return r.refused("go_to_point", args, "an unexpected object is in the path; ask the operator")
     if not r.nav.can_go_to():
         return r.refused("go_to_point", args, "the navigation module has no go_to()")
-    answer = r.ask_choice(f"Drive to {fmt_xy((x, y))} with the pen up? [y/n] ",
-                          {"y": "y", "yes": "y", "n": "n", "no": "n"})
+    try:
+        answer = r.ask_choice(f"Drive to {fmt_xy((x, y))} with the pen up? [y/n] ",
+                              {"y": "y", "yes": "y", "n": "n", "no": "n", "a": "n", "abort": "n"})
+    except JobInterrupted as exc:
+        return {"refused": f"stopped by {exc}"}
     r.log.record_answer("-", f"go_to_point {fmt_xy((x, y))}", answer, r.plan_sha or "")
     if answer != "y":
         return {"refused": "the operator said no"}
-    return r.nav.go_to(x, y)
+    return r.drive_to(x, y, clear_stop=True)
 
 
 @tool
@@ -193,5 +203,19 @@ def stop_robot() -> dict:
     return _r().stop("stop_robot tool")
 
 
+@tool
+def get_line_tuner_report() -> dict:
+    """What the line tuner has learned from the lines drawn so far: for the drawing speed, the
+    steering look-ahead and the pen depth, the mean camera score of every value it has tried,
+    the best value of each, and the settings it will use for the next line. Read-only; use it
+    when the operator asks how well the lines came out or which drawing settings are used."""
+    tuner = _r().tuner
+    if tuner is None:
+        return {"line_tuner": "off", "note": "the drawing settings are fixed in this session "
+                                             "(the agent was started without LINE_TUNER=1, or as a pen-up dry run)"}
+    return tuner.report_dict()
+
+
 CAR_TOOLS = [get_robot_pose, get_car_status, get_unexpected_objects, check_work_zone,
-             plan_job, show_plan, start_marking_job, mark_line, go_to_point, stop_robot]
+             plan_job, show_plan, start_marking_job, mark_line, go_to_point, stop_robot,
+             get_line_tuner_report]

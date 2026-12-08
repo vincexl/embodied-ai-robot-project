@@ -88,13 +88,26 @@ class NavAdapter:
         fn = getattr(self.backend, "drawn_intervals", None)
         return fn(line_id) if fn else None
 
+    def preview(self, line_id: str | None = None, goal: tuple | None = None) -> str | None:
+        """Have the object detector check this route before its reports are read. No motion."""
+        fn = getattr(self.backend, "preview", None)
+        return fn(line_id, goal) if fn else None
+
+    def apply_draw_settings(self, settings: dict) -> dict | None:
+        """Drawing settings for the next lines (line tuner). Returns what is now in force, or
+        None when this backend has no such settings (the stub)."""
+        fn = getattr(self.backend, "apply_draw_settings", None)
+        return fn(dict(settings)) if fn else None
+
     def can_go_to(self) -> bool:
         return hasattr(self.backend, "go_to")
 
-    def go_to(self, x: float, y: float) -> dict:
+    def go_to(self, x: float, y: float, clear_stop: bool = True) -> dict:
+        """clear_stop only after a recorded yes: without one, a stop stays in force."""
         if not self.can_go_to():
             return {"status": "aborted", "reason": f"{self.name} has no go_to()"}
-        return dict(self.backend.go_to(x, y))
+        return dict(self.backend.go_to(x, y) if clear_stop
+                    else self.backend.go_to(x, y, clear_stop=False))
 
 
 def _pt(p) -> list[float]:
@@ -204,8 +217,20 @@ class W3Backend:
     def stop(self) -> None:
         self.nav.stop("agent")
 
+    def go_to(self, x: float, y: float, clear_stop: bool = True) -> dict:
+        if clear_stop:                  # only after a recorded yes; the dock drive at the end
+            self.nav.clear_stop()       # of a clean job has none and keeps any stop in force
+        return self.nav.go_to(x, y)
+
+    def preview(self, line_id: str | None = None, goal: tuple | None = None) -> str | None:
+        fn = getattr(self.nav, "preview", None)
+        return fn(line_id, goal) if fn else None
+
     def drawn_intervals(self, line_id: str) -> list:
         return self.nav.executor.drawn_intervals(line_id)
+
+    def apply_draw_settings(self, settings: dict) -> dict:
+        return self.nav.set_draw_settings(**settings)
 
 
 def load_nav(backend: str | None = None, io=None, mission_path=None) -> NavAdapter:

@@ -1,7 +1,8 @@
 # Draws the paper test floor plan in the running AutoCAD (COM), then saves paper_test.dwg
 # (the master) and exports paper_test.dxf for the converter. Claude-written, 2026-11-21.
-# Same layers, coordinates, tags and box heights as make_paper_test.py (which it replaces as
-# the source): 2.0 x 1.5 m sheet, four 102 x 133 x 175 mm boxes, lines L1..L4, dock, R1..R4.
+# Sheet 2.0 x 0.88 m (2026-11-23: fits a 36 in = 914 mm paper roll, 17 mm spare each side; the
+# 2.0 m runs along the roll), four 102 x 133 x 175 mm boxes, lines L1..L4, dock, R1..R4.
+# Was 2.0 x 1.5 m.
 #   powershell -ExecutionPolicy Bypass -File draw_paper_test_autocad.ps1
 # AutoCAD must be running with no dialog open. It draws into the active drawing and clears
 # its model space first: run it on a new drawing.
@@ -42,13 +43,13 @@ foreach ($name in $layers.Keys) {
 }
 function On($ent, [string]$layer) { Invoke-Retry { $ent.Layer = $layer }; return $ent }
 
-# Sheet outline (BOUNDARY): 2.0 x 1.5 m, origin at the lower-left corner
-$pl = Invoke-Retry { $ms.AddLightWeightPolyline([double[]]@(0, 0, 2.0, 0, 2.0, 1.5, 0, 1.5)) }
+# Sheet outline (BOUNDARY): 2.0 x 0.88 m, origin at the lower-left corner
+$pl = Invoke-Retry { $ms.AddLightWeightPolyline([double[]]@(0, 0, 2.0, 0, 2.0, 0.88, 0, 0.88)) }
 Invoke-Retry { $pl.Closed = $true }; On $pl "BOUNDARY" | Out-Null
 
 # Boxes (EQUIPMENT): id, centre x, y, size along x, along y, rotation deg; 0.175 m tall
-$boxes = @(@("BOX1", 0.20, 1.32, 0.133, 0.102, 20.0), @("BOX2", 1.80, 1.30, 0.133, 0.102, 25.0),
-           @("BOX3", 1.84, 0.17, 0.102, 0.133, 0.0),  @("BOX4", 0.20, 0.18, 0.133, 0.102, 0.0))
+$boxes = @(@("BOX1", 0.17, 0.73, 0.133, 0.102, 20.0), @("BOX2", 1.83, 0.73, 0.133, 0.102, 25.0),
+           @("BOX3", 1.85, 0.15, 0.102, 0.133, 0.0),  @("BOX4", 0.17, 0.15, 0.133, 0.102, 0.0))
 foreach ($b in $boxes) {
     $id, $cx, $cy, $sx, $sy, $deg = $b
     $c = [math]::Cos($deg * [math]::PI / 180); $s = [math]::Sin($deg * [math]::PI / 180)
@@ -67,21 +68,21 @@ foreach ($b in $boxes) {
 }
 
 # Lines to draw (PLANNED_MARKING), pen-tip coordinates
-$lines = @(@("L1", 0.72, 0.45, 1.30, 0.45), @("L2", 0.72, 0.80, 1.30, 0.80),
-           @("L3", 0.70, 1.10, 1.35, 1.25), @("L4", 1.55, 0.55, 1.55, 1.08))
+$lines = @(@("L1", 0.45, 0.25, 1.05, 0.25), @("L2", 0.40, 0.65, 0.80, 0.65),
+           @("L3", 1.38, 0.26, 1.72, 0.50), @("L4", 1.20, 0.42, 1.20, 0.73))   # L4 moved 2026-11-29, see make_paper_test.py
 foreach ($ln in $lines) {
     $e = Invoke-Retry { $ms.AddLine((P3 $ln[1] $ln[2]), (P3 $ln[3] $ln[4])) }
     On $e "PLANNED_MARKING" | Out-Null; Set-Tag $e "LINEMARK" 1000 $ln[0]
 }
 
 # Dock (ROBOT_START): circle = position, line = heading +x
-$dock = Invoke-Retry { $ms.AddCircle((P3 0.22 0.62), 0.05) }
+$dock = Invoke-Retry { $ms.AddCircle((P3 0.22 0.44), 0.05) }
 On $dock "ROBOT_START" | Out-Null; Set-Tag $dock "LINEMARK" 1000 "START"
-$hd = Invoke-Retry { $ms.AddLine((P3 0.22 0.62), (P3 0.34 0.62)) }
+$hd = Invoke-Retry { $ms.AddLine((P3 0.22 0.44), (P3 0.34 0.44)) }
 On $hd "ROBOT_START" | Out-Null; Set-Tag $hd "LINEMARK" 1000 "START_HEADING"
 
 # Reference marks R1..R4 (REFERENCE_MARKS): a point plus a 4 cm cross, 5 cm in from each corner
-$marks = @(@("R1", 0.05, 0.05), @("R2", 1.95, 0.05), @("R3", 1.95, 1.45), @("R4", 0.05, 1.45))
+$marks = @(@("R1", 0.05, 0.05), @("R2", 1.95, 0.05), @("R3", 1.95, 0.83), @("R4", 0.05, 0.83))
 foreach ($m in $marks) {
     $p = Invoke-Retry { $ms.AddPoint((P3 $m[1] $m[2])) }
     On $p "REFERENCE_MARKS" | Out-Null; Set-Tag $p "LINEMARK" 1000 $m[0]

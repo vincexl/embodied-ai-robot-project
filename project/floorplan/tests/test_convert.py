@@ -221,13 +221,17 @@ def test_cli(tmp_path, capsys):
 def test_paper_test_is_current():
     m = load_mission(PAPER / "mission.json")
     assert m.sha256 == sha256_file(PAPER / "paper_test.dxf"), "re-run the converter on paper_test.dxf"
-    assert m.bounds == ((0.0, 0.0), (2.0, 1.5))
+    assert m.bounds == ((0.0, 0.0), (2.0, 0.88))   # D3 (2026-11-23): 36 in paper roll, < 914 mm wide
 
 
 def test_paper_test_meets_d3():
     m = load_mission(PAPER / "mission.json")
     assert len(m.lines) == 4
-    assert all(0.5 <= ln.length_m <= 1.2 for ln in m.lines)
+    # On the 0.88 m wide sheet a line along y has room for 0.31 m: 0.15 m to the far edge, the
+    # run-up 0.31 m behind its start, and the axle 10 cm inside the near edge there. (Until
+    # 2026-11-29 the limit was 0.35 m and L4 was 0.38 m: its run-up started 2.7 cm from the
+    # edge, and on the real car the turn there slipped off the sheet.)
+    assert all(0.30 <= ln.length_m <= 1.2 for ln in m.lines)
     angles = {round(math.degrees(math.atan2(ln.end[1] - ln.start[1], ln.end[0] - ln.start[0])) % 180, 1)
               for ln in m.lines}
     assert len(angles) >= 3                                  # at least one line not parallel to the others
@@ -235,7 +239,8 @@ def test_paper_test_meets_d3():
     assert len(boxes) == 4 and all(o.height_m >= 0.15 for o in boxes)   # SF-6/RW-2: 15 cm (175 mm boxes, 2026-11-21)
     assert all(m.in_bounds(x, y) for o in boxes for x, y in o.polygon)
     # every line at least 0.15 m from every box and from the paper edge
-    paper = segments_of([(0, 0), (2, 0), (2, 1.5), (0, 1.5)], True)
+    (bx0, by0), (bx1, by1) = m.bounds
+    paper = segments_of([(bx0, by0), (bx1, by0), (bx1, by1), (bx0, by1)], True)
     for ln in m.lines:
         for seg in ln.segments:
             pts = [seg[0], seg[1]]

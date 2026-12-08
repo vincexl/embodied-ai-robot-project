@@ -1,13 +1,24 @@
 {
   "plan": "production_floor",
-  "sha256": "2f0bd435601f23ea0323d3b8374a263abe7661ef86eb4bc541fd6f9cbaa4173d",
+  "sha256": "278ffe25defdee97d709fd0505f023014333ec407dfd2c9b46610f23a1d49fb2",
   "source": "production_floor.dxf",
   "converter_version": "1.0.0",
   "drawing_units": "m",
-  "dxf_version": "AC1024",
+  "dxf_version": "AC1032",
   "bounds_source": "boundary",
   "errors": [],
-  "warnings": [],
+  "warnings": [
+    {
+      "level": "warning",
+      "code": "close_edge",
+      "message": "Line C1 is 10.0 cm from the edge of the area (less than 15 cm)."
+    },
+    {
+      "level": "warning",
+      "code": "close_edge",
+      "message": "Line C2 is 10.0 cm from the edge of the area (less than 15 cm)."
+    }
+  ],
   "files": [
     "production_floor.dxf",
     "mission.json",

@@ -1,0 +1,30 @@
+<!doctype html>
+<!-- The live picture of the camera under the car, for the recorded screen (Claude, 2026-11-30).
+     camera_view_node.py writes view.jpg next to this page and copies the page there. -->
+<meta charset="utf-8">
+<title>pen camera</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
+  canvas { position: absolute; inset: 0; margin: auto; max-width: 100%; max-height: 100%; }
+  #wait { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+          color: #999; font: 16px system-ui, sans-serif; }
+</style>
+<div id="wait">waiting for the camera under the car</div>
+<canvas id="view"></canvas>
+<script>
+  // Reloads view.jpg about eight times a second and paints it; a picture that is being
+  // rewritten at that moment fails to load and is simply tried again.
+  const canvas = document.getElementById('view'), ctx = canvas.getContext('2d');
+  function next() {
+    const im = new Image();
+    im.onload = () => {
+      if (canvas.width !== im.naturalWidth) { canvas.width = im.naturalWidth; canvas.height = im.naturalHeight; }
+      ctx.drawImage(im, 0, 0);
+      document.getElementById('wait').style.display = 'none';
+      setTimeout(next, 120);
+    };
+    im.onerror = () => setTimeout(next, 250);
+    im.src = 'view.jpg?t=' + Date.now();
+  }
+  next();
+</script>

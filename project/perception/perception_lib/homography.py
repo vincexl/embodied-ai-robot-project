@@ -129,3 +129,14 @@ def load_config(path: str | Path | None = None) -> dict:
     data = yaml.safe_load(p.read_text(encoding="utf-8"))
     data["H"] = np.asarray(data["homography_pixel_to_pen_mm"], dtype=float)
     return data
+
+
+def load_flat_field(data: dict, path: str | Path | None = None) -> np.ndarray | None:
+    """The blank-paper reference photo named by `flat_field:` in the calibration file (a
+    grayscale image next to the yaml), as a float array, or None if the file names none."""
+    name = data.get("flat_field")
+    if not name:
+        return None
+    from PIL import Image          # Pillow is only needed with a real camera
+    base = (Path(path) if path else DEFAULT_CONFIG).parent
+    return np.asarray(Image.open(base / name).convert("L")).astype(float)

@@ -182,8 +182,14 @@ and in every abort.
   is not a go);
 - an agent `stop()`;
 - `/line_check/missing` true while drawing;
-- no accepted localization fix for over 1 s while moving (LC-4);
+- no accepted localization fix for over 1.5 s while moving (LC-4);
 - pen tip more than 15 mm off the line (NV-5);
+- pen tip more than 10 mm off the line at the start, after the extra approach (`start_offset`).
+  Before every pen-down the robot stands still until 3 consecutive accepted lidar fixes agree
+  (pen-tip lateral within 3 mm, heading within 1 deg; at most 4 s), so late scans land before
+  the check. Over 10 mm off, it backs off 10 cm and approaches once more. Each check is in the
+  line result's `start_checks` (2026-11-27, dry run 13: a scan burst swung the heading 6 deg
+  at the end of an approach and NV-5 aborted the line at 0.00 m);
 - pen fault, robot out of bounds by 5 cm, or a timeout.
 
 **Refusal (LC-5).** A line does not start if any of these hold: localization
@@ -229,7 +235,7 @@ node or the in-process API, not both.
 | `/localization/initialize` | std_srvs/Trigger | srv | redo LC-2 |
 | `/job/plan`, `/job/plan_json`, `/job/plan_text` | MarkerArray, String | out | latched |
 | `/job/plan_request` | String JSON | in | planner node: `{"done", "partial", "extra_obstacles"}` |
-| `/job/path` | nav_msgs/Path (map) | out | base_link path of the current move (W4 corridor); empty when idle |
+| `/job/path` | nav_msgs/Path (map) | out | base_link path of the current move (W4 corridor); one point while turning; empty when idle. Published before a move and kept after a stop, so the detector judges the route and not where the car points; the move waits for its stamp in `/safety/status` `path_stamp` |
 | `/safety/stop` | Bool, latched, 5 Hz | in | from W4 |
 | `/line_check/missing` | Bool, latched | in | from W4 |
 | `/pico/cmd_vel`, `/pico/pen/cmd` | Twist, Int32 | out | executor only |

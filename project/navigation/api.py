@@ -102,18 +102,61 @@ class Navigator:
         self.extra += [it for it in items if it.get("id") not in known]
         self.executor.planner = Planner(self.mission, self.robot, extra=self.extra)
 
+    def preview(self, line_id: str | None = None, goal: tuple | None = None) -> str | None:
+        """Have the detector check the route to a line or a point. No motion."""
+        if not self.busy.acquire(blocking=False):
+            return None
+        try:
+            return (self.executor.preview_line(line_id) if line_id is not None
+                    else self.executor.preview_goal((float(goal[0]), float(goal[1]))))
+        finally:
+            self.busy.release()
+
     def restore(self, done: list[str] | None = None, partial: dict | None = None) -> None:
         self.executor.done = set(done or [])
         self.executor.partial = dict(partial or {})
 
     # ----- motion -----------------------------------------------------------------
+    def set_draw_settings(self, **settings) -> dict:
+        """Drawing speed, steering look-ahead and pen depth for the lines that follow
+        (executor.set_draw_settings). Not while a line is running."""
+        if not self.busy.acquire(blocking=False):
+            raise RuntimeError("a line is running: settings are changed between lines")
+        try:
+            return self.executor.set_draw_settings(**settings)
+        finally:
+            self.busy.release()
+
     def execute_line(self, line_id: str) -> dict:
         if not self.busy.acquire(blocking=False):
             return {"line_id": line_id, "status": "refused", "reason": "another line is running"}
+        result: dict = {}
         try:
-            return self.executor.execute_line(line_id)
+            result = self.executor.execute_line(line_id)
+            return result
         finally:
+            self._idle(result)
+            self.busy.release()
+
+    def _idle(self, result: dict) -> None:
+        """Erase the path only after a finished move. After a stop it stays, so the detector
+        goes on judging the route, not whatever the car happens to point at."""
+        if result.get("status") == "done":
             self.io.publish_path([])
+
+    def go_to(self, x: float, y: float) -> dict:
+        """Pen-up move to (x, y). A goal within 2 cm of the dock also ends on the dock
+        heading, so the next job starts as from the dock (Claude, 2026-11-26)."""
+        if not self.busy.acquire(blocking=False):
+            return {"status": "refused", "reason": "a line is running"}
+        result: dict = {}
+        try:
+            d = self.mission.dock
+            heading = d[2] if math.hypot(x - d[0], y - d[1]) <= 0.02 else None
+            result = self.executor.go_to((float(x), float(y)), heading)
+            return result
+        finally:
+            self._idle(result)
             self.busy.release()
 
     def stop(self, reason: str = "agent") -> dict:

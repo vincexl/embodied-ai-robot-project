@@ -32,3 +32,16 @@ def test_safety_stop_reason_comes_from_the_detector():
     ros_io = pytest.importorskip("navigation.ros_io")
     assert ros_io.safety_reason_text("no lidar scans") == "no lidar scans"
     assert ros_io.safety_reason_text("") == "object in the path"
+
+
+def test_safety_stop_reason_survives_a_clear_status():
+    """Dry run 10: a 50 ms "no lidar scans" stop was reported as "(clear)"."""
+    import pytest
+    ros_io = pytest.importorskip("navigation.ros_io")
+    r = ""
+    r = ros_io.stop_reason_after({"stop": True, "reason": "no lidar scans"}, r)
+    r = ros_io.stop_reason_after({"stop": False, "reason": "clear"}, r)
+    assert r == "no lidar scans"
+    r = ros_io.stop_reason_after({"stop": True, "reason": "unexpected object in path"}, r)
+    assert r == "unexpected object in path"
+    assert ros_io.safety_reason_text(ros_io.stop_reason_after({"stop": True}, r)) == "object in the path"

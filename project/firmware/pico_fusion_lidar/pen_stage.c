@@ -56,7 +56,11 @@
 
 #define E_PER_STEP 16               // Electrical angle units in one full step.
 #define E_PER_CYCLE (4 * E_PER_STEP) // Four full steps make one electrical cycle.
-#define RELEASE_LIMIT_STEPS 20      // Maximum unconfirmed down steps while leaving the top edge.
+// Maximum unconfirmed down steps while leaving the top edge. 20 until 2026-11-30: homing from
+// a blocked start first goes PEN_ESCAPE_STEPS (15) up and the lead screw has about 12 steps
+// of backlash, so 20 steps down often did not get clear of the top edge (a fault at 2 of 5
+// power-ons, and on 2026-11-30 one that a home command could not clear).
+#define RELEASE_LIMIT_STEPS 40
 #define RELEASE_EXTRA_STEPS 10      // Extra steps before returning to the requested edge.
 #define ENERGIZE_MS 50              // Coil-settling time before a new job starts stepping.
 #define SETTLE_MS 60                // Coil-settling time after a job reaches its destination.
@@ -79,6 +83,17 @@ typedef enum { EDGE_TOP, EDGE_BOTTOM } edge_t;
 typedef enum { THEN_SEEK, THEN_PRESSED } extra_next_t;  // Action after PH_EXTRA finishes.
 
 static int16_t COS1000[E_PER_CYCLE];    // Cosine lookup table scaled by 1000.
+// Steps past the bottom edge at pen-down. Starts at PEN_PRESS_STEPS; /pico/pen/cmd can change
+// it (PEN_CMD_PRESS_BASE + n). Read by the step timer, written with interrupts off.
+static volatile int32_t press_steps = PEN_PRESS_STEPS;
+// Pen-down depth in full steps below the top edge, or 0 for the bottom-edge way.
+static volatile int32_t down_depth = PEN_DOWN_DEPTH_STEPS;
+// For /pico/drive/status[5] and [6] (2026-11-30): how far the step count was off when the
+// last pen-up found the top edge (beyond PEN_EDGE_TOLERANCE_STEPS = steps were lost), and how
+// many pen-ups there have been. The host scores each drawn line with it. Homing does not
+// count: its error says nothing.
+static volatile int32_t last_up_error;
+static volatile int32_t up_count;
 static repeating_timer_t step_timer;
 
 // S contains the movement state shared by command handlers and on_tick().
@@ -251,7 +266,13 @@ static void start_seek(edge_t goal) {
     if (goal == EDGE_TOP) {
         S.dir = UP;
         // Homing allows a longer search because S.position may be stale.
-        S.limit = S.position - (S.job == JOB_HOME ? PEN_HOME_LIMIT_STEPS : PEN_UP_SEARCH_STEPS);
+        // PEN_UP_SEARCH_STEPS covers the span and a margin; the press depth comes on top, and
+        // a pen-down depth beyond the span needs its own allowance.
+        int32_t up_search = PEN_UP_SEARCH_STEPS + press_steps;
+        if (down_depth + 15 > up_search) {
+            up_search = down_depth + 15;
+        }
+        S.limit = S.position - (S.job == JOB_HOME ? PEN_HOME_LIMIT_STEPS : up_search);
     } else {
         S.dir = DOWN;
         // Stop three steps before the configured stroke limit.
@@ -287,7 +308,9 @@ static void go_to_edge(edge_t goal, bool blocked) {
     } else if (S.position <= middle()) {
         start_leave(DOWN, RELEASE_LIMIT_STEPS, false);          // Near the top edge.
     } else {
-        start_leave(UP, PEN_PRESS_STEPS + PEN_ESCAPE_STEPS, false); // Near or below the bottom edge.
+        // Near or below the bottom edge: as far below it as the press or the depth took the pen.
+        int32_t below = down_depth > PEN_SPAN_STEPS ? down_depth - PEN_SPAN_STEPS : 0;
+        start_leave(UP, (press_steps > below ? press_steps : below) + PEN_ESCAPE_STEPS, false);
     }
 }
 
@@ -317,6 +340,10 @@ static void edge_found(void) {
         S.homed = true;
         S.pen_down = false;
         S.release_budget = RELEASE_LIMIT_STEPS;  // A confirmed top edge resets the safety budget.
+        if (was_homed && S.job != JOB_HOME) {
+            last_up_error = error;
+            up_count++;
+        }
         if (!was_homed || S.job == JOB_HOME) {
             pen_log("pen homed: top edge found, position set to 0");
         } else if (abs(error) > PEN_EDGE_TOLERANCE_STEPS) {
@@ -332,8 +359,8 @@ static void edge_found(void) {
         pen_log("bottom edge at %ld, %+ld from PEN_SPAN_STEPS: steps lost, or the span changed",
                 (long) S.position, (long) error);
     }
-    if (PEN_PRESS_STEPS > 0) {
-        start_extra(DOWN, PEN_PRESS_STEPS, THEN_PRESSED);
+    if (press_steps > 0) {
+        start_extra(DOWN, press_steps, THEN_PRESSED);
     } else {
         pressed();
     }
@@ -417,6 +444,16 @@ static bool on_tick(repeating_timer_t *rt) {
         break;
 
     case PH_SEEK:
+        if (S.job == JOB_DOWN && S.goal == EDGE_BOTTOM && down_depth > 0) {
+            // Pen-down by depth: count steps from the top edge and stop; the sensor is not
+            // consulted (the pen may be resting on the paper above the bottom edge).
+            if (S.position >= down_depth) {
+                pressed();
+            } else {
+                step(DOWN);
+            }
+            break;
+        }
         if (blocked) {
             S.phase = PH_CONFIRM;   // Stop and count this blocked reading as the first confirmation.
             S.count = 1;
@@ -521,11 +558,17 @@ void pen_stage_init(void) {
 
 void pen_stage_command(int32_t cmd) {
     const char *note = NULL;
+    int32_t new_press = -1;
+    int32_t new_depth = -1;
     LOCK();
     switch (cmd) {
     case PEN_CMD_HOME:
         S.fault = false;
         S.pen_down = false;
+        // An operator's home command re-arms the allowance for unconfirmed down steps. Until
+        // 2026-11-30 only a confirmed top edge or a power cycle did, so a homing that had run
+        // out of steps short of the edge could not be retried.
+        S.release_budget = RELEASE_LIMIT_STEPS;
         start_job(JOB_HOME, EDGE_TOP);
         note = "pen: homing";
         break;
@@ -548,13 +591,45 @@ void pen_stage_command(int32_t cmd) {
         break;
 
     default:
-        note = "pen: unknown command (0 up, 1 down, 2 home)";
+        if (cmd >= PEN_CMD_PRESS_BASE && cmd <= PEN_CMD_PRESS_BASE + PEN_PRESS_MAX_STEPS) {
+            press_steps = cmd - PEN_CMD_PRESS_BASE;      // used by the next pen-down
+            new_press = press_steps;
+        } else if (cmd >= PEN_CMD_DEPTH_BASE && cmd <= PEN_CMD_DEPTH_BASE + PEN_DEPTH_MAX_STEPS) {
+            down_depth = cmd - PEN_CMD_DEPTH_BASE;       // used by the next pen-down
+            new_depth = down_depth;
+        } else {
+            note = "pen: unknown command (0 up, 1 down, 2 home, 100 + n press, 200 + n depth)";
+        }
         break;
     }
     UNLOCK();
     if (note) {
         pen_log("%s", note);
     }
+    if (new_press >= 0) {
+        pen_log("pen: press depth set to %ld steps past the bottom edge", (long) new_press);
+    }
+    if (new_depth > 0) {
+        pen_log("pen: pen-down depth set to %ld steps below the top edge", (long) new_depth);
+    } else if (new_depth == 0) {
+        pen_log("pen: pen-down goes to the bottom edge again");
+    }
+}
+
+int32_t pen_stage_press(void) {
+    return press_steps;
+}
+
+int32_t pen_stage_depth(void) {
+    return down_depth;
+}
+
+int32_t pen_stage_last_up_error(void) {
+    return last_up_error;
+}
+
+int32_t pen_stage_up_count(void) {
+    return up_count;
 }
 
 void pen_stage_poll(void) {

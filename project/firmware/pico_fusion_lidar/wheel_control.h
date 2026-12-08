@@ -44,6 +44,10 @@ void wheel_control_telemetry(float *out);
 
 void wheel_control_stop(void);
 
+// Times the loop guard found the main loop stuck for over 200 ms and cut the motors
+// (it also counts while the car stands still). For net_diag's status line.
+uint32_t wheel_control_guard_trips(void);
+
 // Live tuning: feed-forward scale per wheel (m/s at full PWM) and the dead-zone duty;
 // a value of 0 or less keeps the current one. get_params: kp, ki, kd, ff, ramp,
 // max_speed_left, max_speed_right, min_duty.

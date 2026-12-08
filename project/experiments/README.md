@@ -3,6 +3,25 @@
 Claude-written, 2026-11-21 (W6). Raw data are the run folders
 (`runs/`, layout in `project/tests/RUN_FOLDERS.md`); everything else is made from them.
 
+## The report's tables (2026-12-07)
+
+The final runs were measured from photos rather than with the steel-rule
+workflow below, so the report's tables come from these scripts (commands and
+expected output in the root README, section "Experiments: data and analysis"):
+
+```
+analysis/gate_table.py           Experiment B: simulation gate table, from runs/acceptance/
+analysis/agent_table.py          Experiment D: agent and safety table, from the real sessions'
+                                 agent_trace.txt and job_log.jsonl
+runs/real/factory3_20261130/measured/rerun.sh   Experiment C, run 1, photo of Nov. 30
+runs/real/factory4_20261201/measured/rerun.sh   Experiment C, runs 1 and 2, photo of Dec. 1,
+                                                and the overlay figure
+../localization/scripts/phase1_analysis.py      Experiment A: the square study
+```
+
+The pipeline below (randomized line runs and object trials) was built for the
+planned real-world test; its randomized object trials were not run.
+
 ```
 real_world/PROTOCOL.md           operator checklist for the real-world test (section 7.2)
 real_world/make_randomization.py seeded run order (D5) and object-trial points -> real_world/data/

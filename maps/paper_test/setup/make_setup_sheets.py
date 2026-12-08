@@ -6,7 +6,7 @@ In the container:
     python3 /workspace/maps/paper_test/setup/make_setup_sheets.py
 Writes, next to this script:
     paper_test_setup.pdf   A3 landscape: dimensioned layout (not to scale) and the coordinate tables (mm)
-    paper_test_1to1.pdf    2000 x 1500 mm page for a large-format plotter: outline, reference
+    paper_test_1to1.pdf    full-size page (sheet + 12 mm margin, 904 mm wide) for a large-format plotter: outline, reference
                            marks, box outlines and the dock. The robot's lines are left off.
     paper_test_dimensioned.png/.pdf   A2: fully dimensioned map (every feature with its mm
                            coordinates, edge dimensions, enlarged views of the four boxes)
@@ -68,7 +68,17 @@ def draw_plan(ax, m, marks, boxes, *, lines: bool, labels: bool, small: float):
             ax.plot([q[0] for q in p], [q[1] for q in p], color="#1f4e79", lw=1.0, ls="--")
             mx = (p[0][0] + p[-1][0]) / 2
             my = (p[0][1] + p[-1][1]) / 2
-            ax.text(mx, my + 18, f"{ln['id']} (robot draws)", ha="center", fontsize=small, color="#1f4e79")
+            name = f"{ln['id']} (robot draws)"
+            ex, ey = p[-1][0] - p[0][0], p[-1][1] - p[0][1]
+            if abs(ey) < 1e-6:                        # a line along x: above its middle
+                ax.text(mx, my + 18, name, ha="center", fontsize=small, color="#1f4e79")
+            else:                                     # along y or diagonal: beside its middle, never on the line
+                n = math.hypot(ex, ey)
+                nx, ny = -ey / n, ex / n              # normal to the line
+                if ny < -1e-6 or (abs(ny) <= 1e-6 and nx > 0):
+                    nx, ny = -nx, -ny                 # the side that points up; left for a line along y
+                ax.text(mx + 16 * nx, my + 16 * ny, name, ha="right" if nx < 0 else "left",
+                        va="bottom" if ny > 0.3 else "center", fontsize=small, color="#1f4e79")
     ax.set_xlim(-60, W + 60)
     ax.set_ylim(-60, H + 60)
     ax.set_aspect("equal")
@@ -130,7 +140,7 @@ def setup_sheet(m, marks, boxes):
         "LAYOUT PROCEDURE",
         "1  Lay the paper flat on a hard floor, at least 0.5 m from walls. Tape the edges.",
         "2  Mark the origin (0, 0) at one corner. Draw the 2000 mm x edge and the 1500 mm y edge",
-        "   with a straightedge and a large square; check the diagonal (2500.0 mm).",
+        f"   with a straightedge and a large square; check the diagonal ({math.hypot(W, H):.1f} mm).",
         "3  Reference marks: measure x along the x edge, then y square to it. Mark fine crosses.",
         "   Check R1-R2, R2-R3, R3-R4, R4-R1 and both diagonals: each within 1 mm, else redo.",
         "4  Boxes: mark the four corners of each box (table), joining them with light pencil.",
@@ -152,7 +162,7 @@ def setup_sheet(m, marks, boxes):
 def full_scale(m, marks, boxes):
     (x0, y0), (x1, y1) = m["bounds"]
     W, H = (x1 - x0) * MM, (y1 - y0) * MM
-    margin = 30.0
+    margin = 12.0      # page 904 mm wide: fits a 36 in (914 mm) roll with the 880 mm sheet
     fig = plt.figure(figsize=((W + 2 * margin) / 25.4, (H + 2 * margin) / 25.4))
     ax = fig.add_axes([margin / (W + 2 * margin), margin / (H + 2 * margin),
                        W / (W + 2 * margin), H / (H + 2 * margin)])
@@ -161,8 +171,8 @@ def full_scale(m, marks, boxes):
     ax.set_ylim(0, H)
     ax.axis("off")
     # 100 mm scale bar to check the print scale
-    ax.plot([60, 160], [750, 750], color="black", lw=2)
-    ax.text(110, 765, "100 mm: check the print scale", ha="center", fontsize=14)
+    ax.plot([1300, 1400], [110, 110], color="black", lw=2)      # empty floor between L3 and BOX3
+    ax.text(1350, 125, "100 mm: check the print scale", ha="center", fontsize=14)
     out = HERE / "paper_test_1to1.pdf"
     fig.savefig(out)
     plt.close(fig)
@@ -234,7 +244,7 @@ def dimensioned_map(m, marks, boxes):
     # reference marks: 50 mm in from each edge
     for mk in marks:
         x, y = mk["x"] * MM, mk["y"] * MM
-        ax.text(x + (25 if x < W / 2 else -25), y + (22 if y < H / 2 else -34), f"({x:.0f}, {y:.0f})",
+        ax.text(x + (25 if x < W / 2 else -25), y + 22, f"({x:.0f}, {y:.0f})",   # above: boxes sit below the top marks
                 ha="left" if x < W / 2 else "right", fontsize=8, color="#b91c1c")
     dim_h(ax, 0, 50, -35, "50", fs=7, color="#b91c1c")        # just outside the sheet
     dim_v(ax, 0, 50, -35, "50", fs=7, color="#b91c1c")
@@ -253,9 +263,12 @@ def dimensioned_map(m, marks, boxes):
     # robot lines: end points
     for ln in m["lines"]:
         pa, pb = ln["points"][0], ln["points"][-1]
-        for q in (pa, pb):
+        along_x = abs(pb[1] - pa[1]) < 1e-9
+        for q, other in ((pa, pb), (pb, pa)):
             ax.plot(q[0] * MM, q[1] * MM, "o", color="#1f4e79", ms=3)
-            ax.text(q[0] * MM, q[1] * MM - 28, f"({q[0] * MM:.0f}, {q[1] * MM:.0f})", ha="center",
+            # under the point, except at the upper end of a line that climbs: there the line itself is below
+            dy = -28 if along_x or q[1] < other[1] else 14
+            ax.text(q[0] * MM, q[1] * MM + dy, f"({q[0] * MM:.0f}, {q[1] * MM:.0f})", ha="center",
                     fontsize=7, color="#1f4e79")
     ax.set_xticks(range(0, int(W) + 1, 100))
     ax.set_yticks(range(0, int(H) + 1, 100))

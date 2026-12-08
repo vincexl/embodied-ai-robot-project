@@ -71,6 +71,11 @@ class SimNavigator:
     def execute_line(self, line_id):
         return self.executor.execute_line(line_id)
 
+    def go_to(self, x, y):                  # as in navigation.api.Navigator
+        self.drives = getattr(self, "drives", 0) + 1
+        d = self.mission.dock
+        return self.executor.go_to((x, y), d[2] if math.hypot(x - d[0], y - d[1]) <= 0.02 else None)
+
     def stop(self, reason="agent"):
         self.stops.append(reason)
         self.executor.stop()
@@ -167,3 +172,32 @@ def test_a_line_drawn_from_its_far_end_reports_what_was_drawn():
     r = convert_w3_result({"status": "aborted", "drawn_m": 0.2, "progress_m": 0.3,
                            "drawn_intervals": [[0.0, 0.3], [0.25, 0.4]]})       # overlap counted once
     assert r["progress_m"] == 0.4
+
+
+def test_a_clean_job_really_drives_back_to_the_dock(w3):
+    """The whole way through W3's executor in the 2D simulator: the line leaves the car away
+    from the dock, and the drive brings it back. (The first version of this check passed
+    without any drive: the stub pose it looked at never leaves the dock.)"""
+    h, simnav = w3(["y"])
+    d = simnav.mission.dock
+    before = []
+
+    def live_pose():
+        x, y, th = simnav.io.pose()
+        return {"x": x, "y": y, "heading_deg": math.degrees(th), "std_m": 0.005, "age_s": 0.0}
+    h.io.pose = live_pose
+    real = simnav.go_to
+
+    def go_to(x, y):
+        before.append(math.dist(simnav.io.pose()[:2], d[:2]))
+        return real(x, y)
+    simnav.go_to = go_to
+    h.runner.s.return_to_dock = True
+    cleared = simnav.cleared
+    report = h.runner.run_job([h.runner.make_plan()["order"][0]])
+    assert report["return_to_dock"]["status"] == "done", report["return_to_dock"]
+    assert simnav.drives == 1 and before[0] > 0.20          # it really was away
+    x, y, th = simnav.io.pose()
+    assert math.dist((x, y), d[:2]) < 0.03
+    assert abs(math.degrees(math.atan2(math.sin(th - d[2]), math.cos(th - d[2])))) < 5.0
+    assert simnav.cleared == cleared + 1                    # for the line's yes, not for the drive

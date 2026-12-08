@@ -30,6 +30,8 @@ add_executable(pico_fusion
   battery.c
   bno055.c
   lidar_bridge.c
+  net_diag.c
+  cyw43_ll_stall.c
   pid.c
   wheel_control.c
   encoders.c
@@ -48,6 +50,23 @@ set_target_properties(micro_ros PROPERTIES
   INTERFACE_INCLUDE_DIRECTORIES
     "${CMAKE_CURRENT_LIST_DIR}/libmicroros/include"
 )
+
+# cyw43_ll_stall.c is the SDK's cyw43_ll.c with an adjustable send-stall timeout and counters
+# (see the note at its top). Build it instead of the SDK's copy, never both.
+get_target_property(cyw43_sdk_sources cyw43_driver INTERFACE_SOURCES)
+set(cyw43_kept_sources "")
+set(cyw43_removed 0)
+foreach(source ${cyw43_sdk_sources})
+  if(source MATCHES "/cyw43_ll\\.c$")
+    math(EXPR cyw43_removed "${cyw43_removed} + 1")
+  else()
+    list(APPEND cyw43_kept_sources ${source})
+  endif()
+endforeach()
+if(NOT cyw43_removed EQUAL 1)
+  message(FATAL_ERROR "Expected exactly one cyw43_ll.c in the SDK's cyw43_driver sources, found ${cyw43_removed}")
+endif()
+set_target_properties(cyw43_driver PROPERTIES INTERFACE_SOURCES "${cyw43_kept_sources}")
 
 pico_set_program_name(pico_fusion "pico_fusion")
 pico_set_program_version(pico_fusion "0.1")

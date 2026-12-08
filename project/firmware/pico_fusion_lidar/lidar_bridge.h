@@ -21,6 +21,9 @@ typedef struct {
     uint32_t bytes_to_lidar;     // TCP -> lidar
     uint32_t rx_overflows;       // UART bytes dropped because the ring was full
     uint32_t sessions;           // TCP clients served since boot
+    uint32_t ring_bytes;         // UART bytes waiting to be sent, now
+    uint32_t tcp_queued;         // bytes handed to TCP and not yet acknowledged, now
+    uint32_t tcp_resends;        // resends in a row of the oldest unacknowledged data, now
 } lidar_bridge_stats_t;
 
 bool lidar_bridge_init(void);    // UART0 + TCP listener; false if the listener fails

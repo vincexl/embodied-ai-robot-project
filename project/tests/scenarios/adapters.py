@@ -65,7 +65,7 @@ COMMANDS = {
     "bag": "ros2 bag record -o {run}/bag /pico/cmd_vel /pico/drive/status /pico/pen/cmd /scan "
            "/odometry/filtered /odometry/global /line_check /objects/unexpected /job/state",
 }
-AGENT_CMD = ("python3 /workspace/project/agent/agent.py --mission {mission} "
+AGENT_CMD = ("RETURN_TO_DOCK=0 python3 /workspace/project/agent/agent.py --mission {mission} "
              "--trace {run}/operator/agent_trace.txt")   # W5 (AG-1); the trace keeps the ReAct text
 AGENT_ENV = {"JOB_LOG": "{job_log}", "OLLAMA_HOST": "http://host.docker.internal:11434",
              "PYTHONUNBUFFERED": "1"}

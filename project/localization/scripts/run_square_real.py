@@ -32,7 +32,7 @@ import rclpy
 from geometry_msgs.msg import PoseWithCovarianceStamped
 from std_msgs.msg import Int32MultiArray
 from nav_msgs.msg import OccupancyGrid, Odometry
-from rclpy.qos import DurabilityPolicy, QoSProfile, ReliabilityPolicy
+from rclpy.qos import DurabilityPolicy, QoSProfile, ReliabilityPolicy, qos_profile_sensor_data
 from rclpy.node import Node
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -76,7 +76,8 @@ class Poses(Node):
         self.create_subscription(PoseWithCovarianceStamped, "/pose", self.on_slam, 10)
         # Firmware with the battery sensor: /pico/drive/status = [status, battery_mV]
         self.battery_v = None
-        self.create_subscription(Int32MultiArray, "/pico/drive/status", self.on_status, 10)
+        self.create_subscription(Int32MultiArray, "/pico/drive/status", self.on_status,
+                                 qos_profile_sensor_data)   # the Pico sends it best effort
         # slam_toolbox publishes /map only after it has processed scans: proof that it is
         # connected to /scan (some launches never connect, and the lidar EKF then runs blind).
         self.map_seen = False

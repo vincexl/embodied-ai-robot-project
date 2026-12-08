@@ -73,7 +73,7 @@ RUN python3 -m pip install --no-cache-dir --retries 10 \
     https://files.pythonhosted.org/packages/0c/93/ba19ca54701c6118e68f8785949b6c0eab1df3a5cfa5310508cc86877994/langchain_core-0.3.86-py3-none-any.whl
 RUN python3 -m pip install --no-cache-dir --retries 10 --timeout 60 \
     ollama \
-    jpl-rosa \
+    'jpl-rosa>=1.0.10,<1.1' \
     'langchain-ollama<1.0' \
     'langchain-core>=0.3.52,<1.0' \
     'mcp>=1.2,<2' \

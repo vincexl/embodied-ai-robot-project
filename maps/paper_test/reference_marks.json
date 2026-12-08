@@ -1,6 +1,6 @@
 {
   "plan": "paper_test",
-  "sha256": "1baaf92c1bd7b1e67a5e165bcd14f8a88805b716e6cb8f60bb7d76100444c835",
+  "sha256": "947401f8d4afa4d5ebe398a8bbbe229fee86dc8e24eaffb8a75a70837837d2bf",
   "units": "m",
   "marks": [
     {
@@ -16,12 +16,12 @@
     {
       "id": "R3",
       "x": 1.95,
-      "y": 1.45
+      "y": 0.83
     },
     {
       "id": "R4",
       "x": 0.05,
-      "y": 1.45
+      "y": 0.83
     }
   ]
 }

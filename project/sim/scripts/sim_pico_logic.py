@@ -69,6 +69,8 @@ class PenStage:
                 self._start_job("down", now)
         elif cmd == PEN_CMD_UP:
             self._request_up(now)
+        elif 100 <= cmd <= 130 or 200 <= cmd <= 275:
+            pass                           # press / pen-down depth settings: no effect in the simulator
         else:
             self.log.append("pen: unknown command (0 up, 1 down, 2 home)")
 

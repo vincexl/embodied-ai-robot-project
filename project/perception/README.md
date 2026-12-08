@@ -86,8 +86,13 @@ the pen tip, within 25° of the heading), so it needs nothing from W3.
    + 20 cm, the same as the SF-4 margin since the 2026-11-21 requirement
    change; up to 0.6 m beyond the front) and objects inside the margin.
    After a box goes, the stop stays on for 0.5 s more.
-7. If the pose is older than 0.5 s, or no scan has come in for 0.5 s, the
-   stop goes on.
+7. If the pose is older than 0.5 s, or no scan has come in for 1.0 s
+   (`scan_timeout_s`), the stop goes on. The scan limit was 0.5 s until
+   2026-11-27: over the Pico's Wi-Fi the lidar stream pauses for 0.5-1 s
+   several times a minute, and every pause stopped the line being drawn. While
+   no scans come in the robot is blind: at transit speed (0.15 m/s) it can move
+   up to 150 mm before the stop goes on, then 22.5 mm braking, 173 mm in all.
+   That is inside the 20 cm margin, with less to spare than at 0.5 s (98 mm).
 
 ### Stopping budget (SF-4)
 

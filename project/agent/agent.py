@@ -39,8 +39,9 @@ AGENT_DIR = Path(__file__).resolve().parent
 sys.path.insert(0, str(AGENT_DIR))
 
 from console import Console, now_stamp  # noqa: E402
+from interrupts import StopOnSignal  # noqa: E402
 from job_log import JobLog, default_log_path  # noqa: E402
-from job_runner import JobRunner, fmt_xy  # noqa: E402
+from job_runner import JobInterrupted, JobRunner, fmt_xy  # noqa: E402
 from mission import FIXTURE, load_mission  # noqa: E402
 
 MODEL = os.environ.get("OLLAMA_MODEL", "qwen3:8b")
@@ -162,7 +163,15 @@ def build_runner(args, console: Console) -> JobRunner:
     console.say(f"Mission {mission.name} ({len(mission.lines)} lines) from {mission.path}")
     console.say(f"Job log {log.path}; navigation: {nav.name}; robot: "
                 f"{'stub (no ROS)' if args.stub else 'ROS 2 topics'}")
-    return JobRunner(mission, log, io, nav, ask=console.ask, say=console.say)
+    tuner = None
+    import line_tuner
+    if line_tuner.enabled():            # LINE_TUNER=1 and not a pen-up dry run
+        try:
+            tuner = line_tuner.LineTuner()
+            console.say(tuner.report())
+        except Exception as exc:
+            console.say(f"Line tuner not started: {exc}")
+    return JobRunner(mission, log, io, nav, ask=console.ask, say=console.say, tuner=tuner)
 
 
 async def build_agent(runner: JobRunner, stub: bool = False):
@@ -273,7 +282,19 @@ async def main() -> None:
     runner = build_runner(args, console)
     agent, tool_names = await build_agent(runner, stub=args.stub)
     console.say(f"Loaded {len(tool_names)} line-marking tools: {tool_names}")
-    runner.resolve_running_lines()          # a line left Running goes to the operator (AG-5)
+
+    def leave(code: int) -> None:
+        # The main thread may sit in input(), which cannot be woken, so end the process here.
+        # Reached only after the stop was sent (or reported as not sent).
+        console.close_trace()
+        os._exit(code)
+    StopOnSignal(runner, console.say, leave).install()
+    while True:                             # a line left Running goes to the operator (AG-5)
+        try:
+            runner.resolve_running_lines()
+            break
+        except JobInterrupted:              # the question is asked again; Ctrl+C twice leaves
+            runner.begin_request()
     if not args.stub:
         start_state_publisher(runner)
     runner.publish_state()
@@ -302,12 +323,14 @@ async def main() -> None:
                 continue
             if text == "/quit":
                 break
+            busy = runner.begin_request()   # a new request ends an earlier Ctrl+C
+            if busy:
+                console.say(busy)
+                continue
             try:
                 if not run_command(text, runner, console):
                     latency = await run_query(agent, runner, console, text)
                     console.say(f"[latency {latency:.1f} s]\n")
-            except KeyboardInterrupt:
-                console.say(json.dumps(runner.stop("Ctrl+C"), default=str))
             except Exception as exc:
                 runner.stop(f"error: {exc}")
                 console.say(f"Agent error: {exc} (robot stopped)\n")

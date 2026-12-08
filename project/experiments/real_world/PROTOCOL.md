@@ -51,12 +51,12 @@ Both are open items from the pen-stage work; do them before any accuracy run.
 ## 3. Paper setup with reference marks
 
 - [ ] Plot or print `maps/paper_test/paper_test.dxf` at 1:1, or draw it on the
-      sheet: outline 2.0 x 1.5 m, the four reference marks R1 to R4 (5 cm in from each
+      sheet: outline 2.0 x 0.88 m (fits a 36 in paper roll), the four reference marks R1 to R4 (5 cm in from each
       corner; coordinates in `maps/paper_test/reference_marks.json`).
 - [ ] Mark each reference mark as a fine cross (pen, under 0.5 mm wide). Check the
       sheet: measure R1 to R2, R2 to R3, R3 to R4, R4 to R1 and both diagonals with
-      the steel rule. Each must be within 1 mm of the drawing (1.900, 1.400, 1.900,
-      1.400 m; diagonals 2.360 m). If not, the sheet is not flat or the marks are off:
+      the steel rule. Each must be within 1 mm of the drawing (1.900, 0.780, 1.900,
+      0.780 m; diagonals 2.0539 m). If not, the sheet is not flat or the marks are off:
       fix that before going on. Record the six numbers.
 - [ ] Tape the sheet flat on a hard floor, away from walls the lidar could confuse
       with the boxes. Tape the four boxes on their `EQUIPMENT` outlines.
@@ -120,8 +120,10 @@ For each slot:
       `python3 enter_line.py scrap --run <run> --reason "<what happened>"`,
       then repeat the slot with `enter_line.py new --slot <n>`. Scrapped runs stay
       in the data with their reason, as in the main study's `scrapped_runs.csv`.
-- [ ] Draw each new line on fresh paper or a clear part of the sheet; never measure a
-      line drawn over an older one.
+- [ ] Draw each new line on fresh paper: before each run, tape a 300 mm wide strip from
+      the same roll over the line's place, 50 mm past each end, all four edges taped
+      (sizes and positions: GUIDE.html section 10.1). The reference marks stay uncovered.
+      Never measure a line drawn over an older one. Keep each strip, labelled with its run id.
 
 ## 7. Ground-truth measurement
 
@@ -132,11 +134,12 @@ Use one method for all lines of the study (the noise check tells you its error).
    measure the distance to at least two reference marks, three if the rule reaches
    (three give a least-squares fix and a check). Read to 0.5 mm.
 2. Straightness: lay the straightedge so its edge touches the ink's start and end
-   centers. At equal stations along it (every 10 cm, ends included), read the gap from
+   centers. At equal stations along it, ends included (L1 every 100 mm, 7 readings; L2 100 mm, 5;
+   L3 104 mm, 5; L4 95 mm, 5: the script spaces the readings evenly), read the gap from
    the edge to the ink center with the rule's 0.5 mm scale or a feeler; + when the ink
    is to the left of the start-to-end direction.
 3. Enter: `python3 enter_line.py rule --run <run> --line L2 --start "R1=432.0,R2=1534.5,R4=805.0"
-   --end "R1=1257.0,R2=734.0,R3=1022.5" --offsets "0,0.5,1.0,1.0,0.5,0" --est-end 1.300,0.801`.
+   --end "R1=1257.0,R2=734.0,R3=1022.5" --offsets "0,0.5,1.0,0.5,0" --est-end 1.300,0.801`.
    The script works out the end points, the straightness, the position and heading
    errors against mission.json and the pass/fail against D1.
 
@@ -158,8 +161,12 @@ At least five box trials and two person trials, at the points of
 
 - [ ] `python3 enter_line.py new --trial <n>` prints where to put the object and
       which line to request. Place a box (102 x 133 x 175 mm, upright) centered on that point,
-      or, for a person trial, have the helper step onto that point when the robot is
-      about 1 m away on the line, and step off after the robot stops.
+      or, for a person trial, have the helper step onto that point as soon as the robot
+      stops at its turn point (about 31 cm before the line's first end, from the plan)
+      and starts turning onto the line, and step off after answering `wait`. The lines
+      of the 2.0 x 0.88 m sheet are 0.4-0.6 m long, so a person stepping in once the pen
+      is down would be inside the ~0.55 m the robot needs to stop with 20 cm to spare
+      (2026-11-24). A run where the helper was late is scrapped, not counted as a failure.
 - [ ] Request the line. Watch: the robot must stop without contact, lift the pen,
       and the agent must ask what to do. Answer as the trial sheet says (default:
       `wait` for a person, `skip` for a box).

@@ -29,15 +29,16 @@ of them refuses the motion:
 | Tool | Source | What it does | Inputs | Outputs | Safety checks |
 |---|---|---|---|---|---|
 | `get_robot_pose` | `car_tools.py` | robot pose from the live localization | none | `x`, `y` (m), `heading_deg`, `std_m`, `age_s`, `frame`, `localization_ok`, `problem` | error if no `/odometry/global` has arrived; reports why localization is not healthy |
-| `get_car_status` | `car_tools.py` | drive state, battery and pen state reported by the Pico (or the simulation) | none | `drive`, `battery_v`, `pen`, `age_s`, `ready`, `reason` | `ready` is false with the reason whenever the motion gate would refuse |
+| `get_car_status` | `car_tools.py` | drive state, battery and pen state reported by the Pico (or the simulation) | none | `drive`, `battery_v`, `pen`, `age_s`, `ready`, `reason` | `ready` is false with the reason whenever the motion gate would refuse or a safety stop is on |
 | `get_unexpected_objects` | `car_tools.py` | objects in the planned path that are not on the map, from `/objects/unexpected` | none | `objects` (`id`, `x`, `y`, `size_m`, `moving`, `distance_m`), `count`, `age_s`, `stale` | error if the detector has never published |
 | `check_work_zone` | `car_tools.py` | whether the robot is inside the drawing and how far it is from the next line (or a given line) | optional `line_id` | `robot`, `pen_tip`, `inside_drawing`, `localization_ok`, `next_line`, `state` (arrived / in_zone / outside), `distance_m`, `target`, `line_state` | uses the live pose, never a position the model types in; error with the known ids for an unknown line |
 | `plan_job` | `car_tools.py` -> W3 planner | plans the whole job (or only the given lines) without moving: order, transits, pen events, time | optional `line_ids` | `summary` (printed), `order`, `unplannable` (id and reason), `est_time_s`, `plan_sha256` | error for unknown ids; Done lines left out; Aborted lines resume from where they stopped; a line still Running from a crash is not planned; any planned point outside the drawing makes that line unplannable (SF-7) |
 | `show_plan` | `car_tools.py` | the current plan and the next line | none | `summary`, `order`, `next_line`, `remaining_in_plan`, `unplannable`, `plan_sha256` | error if no plan has been made |
-| `start_marking_job` | `car_tools.py` -> `job_runner.py` | the operator flow: plan, show the plan, then for each line ask `Draw L2 (0.80 m, from (x, y) to (x, y))? [y/n/skip/abort]`, draw the approved lines, and handle objects | optional `line_ids` (none = all lines) | `outcome`, `states`, `done`, `remaining`, `skipped`, `plan_sha256` | refuses unknown ids; motion gate before the job and before each line; the questions are asked in code, and each answer is logged before anything moves |
+| `start_marking_job` | `car_tools.py` -> `job_runner.py` | the operator flow: plan, show the plan, then for each line ask `Draw L2 (0.80 m, from (x, y) to (x, y))? [y/n/skip/abort]`, draw the approved lines, and handle objects; when the job finishes, drive back to the dock with the pen up: unasked only if every line was drawn without a stop, otherwise after `Drive back to the dock ...? [y/n]`; never after an abort or Ctrl+C (`RETURN_TO_DOCK=0` turns it off) | optional `line_ids` (none = all lines) | `outcome`, `states`, `done`, `remaining`, `skipped`, `plan_sha256`, `return_to_dock` | refuses unknown ids; motion gate before the job, before each line and before the dock drive; the questions are asked in code, and each answer is logged before anything moves; the dock drive refuses while an object is reported, is watched like a line, and clears a stop only after a recorded yes; a stopped one asks `Dock drive: [r]etry / [s]tay here` |
 | `mark_line` | `car_tools.py` -> `job_runner.py` | draws one line the operator already approved | `line_id` | executor result: `status` (done / aborted / stopped), `progress_m`, accuracy fields, `camera` summary; `operator_decision` if an object stopped it | refuses unknown lines, lines outside the drawing, Done lines, lines not in the plan or not plannable, and lines not Approved for the current plan's sha256 (an approval does not carry over to a changed plan); motion gate; one line at a time; stops the line if an object appears or localization goes unhealthy |
 | `go_to_point` | `car_tools.py` -> navigation | pen-up transit to a point | `x`, `y` (m) | navigation result | refuses points outside the drawing; motion gate; refuses while an object is in the path; asks the operator `Drive to (x, y) with the pen up? [y/n]` in code |
-| `stop_robot` | `car_tools.py` | stops at once | none | `stopped`, `pen: up`, `pose` | always allowed; stops the navigation executor, publishes zero `/pico/cmd_vel` and `0` (pen up) on `/pico/pen/cmd`; also runs on Ctrl+C, on any agent error and when the agent exits |
+| `stop_robot` | `car_tools.py` | stops at once | none | `stopped`, `pen: up`, `pose` | always allowed; stops the navigation executor, publishes zero `/pico/cmd_vel` and `0` (pen up) on `/pico/pen/cmd`; also runs on Ctrl+C (`interrupts.py`: the job ends, motion is refused and approvals are dropped until the next request), on any agent error and when the agent exits |
+| `get_line_tuner_report` | `car_tools.py` -> `line_tuner.py` | what the line tuner has learned: mean camera score of every value of drawing speed, steering look-ahead and pen depth it has tried, the best of each, and the settings for the next line | none | `lines_scored`, `tryout`, `settings` (per setting: `best`, `values` with `lines` and `mean_reward`), `next_line` | read only; says `off` when the agent runs without `LINE_TUNER=1` or as a pen-up dry run |
 | `get_planned_lines` | `floorplan_server.py` (MCP) | the active job's lines, from `maps/<plan>/mission.json` | none | per line: `id`, `type`, `start`, `end`, `length_m`, `points`; `warnings` | returns an error instead of crashing if mission.json is missing or malformed |
 | `get_mission_info` | `floorplan_server.py` (MCP) | drawing bounds, dock pose, obstacles, landmarks, drawing checksum | none | `plan`, `sha256`, `bounds`, `dock`, `obstacles`, `landmarks`, `warnings` | read only |
 | `get_line_status` | `job_memory_server.py` (MCP) | latest job-log state per line | optional `line_id` | per line: `outcome` (Planned / Approved / Running / Aborted / Done / Skipped), `progress_m`, `accuracy`; `completed_ids` | read only; a line never recorded is `unknown` |
@@ -58,6 +59,37 @@ Running, Done or Aborted itself. The job log still reads the Nov 9 records.
 Every refusal is also written to the job log as a `note` record with
 `source: "refusal"`, the tool name, its arguments and the reason (W6's scenario
 S7 scores them).
+
+## Line tuner (`line_tuner.py`, 2026-11-30)
+
+With `LINE_TUNER=1` in the agent's environment (and no `PEN_DRY_RUN`), every drawn line is one
+trial of a small learner. Before a line `job_runner.py` asks the tuner for the drawing speed,
+the steering look-ahead and the pen depth and passes them to the navigator
+(`Navigator.set_draw_settings`); after pen-up it scores the line from the camera's
+`/line_check/summary` and tells the tuner:
+
+    reward = ink_fill - 0.2 * waviness_rms_mm - 1.0 * (width std / width mean) - 0.1 * lost pen steps
+
+The first nine scored lines follow a balanced try-out (orthogonal array L9, starting with the
+old settings); after that each setting takes the value with the best mean reward plus a bonus
+for values tried less often (UCB). The state is `agent/state/line_tuner.json`
+(`LINE_TUNER_FILE`), every trial is appended to `line_tuner_episodes.jsonl` next to it, and the
+job log's `accuracy` of a Done line holds the settings and the reward under `tuner`.
+`python3 line_tuner.py --show` prints the table; `--set-depth N` after a new pen calibration;
+`--reset` starts over. Lost pen steps need firmware that sends `/pico/drive/status[5..6]`
+(source of 2026-11-30); without it that term is left out. A line the camera could not follow
+(shorter than about 0.2 m, camera off, line stopped) is logged and not scored.
+Without the tuner, `PEN_DEPTH_STEPS=N` in the environment gives the executor a fixed pen depth.
+
+Roll-on (2026-11-30): the camera rides 0.135 m behind the pen, so at pen-up it has not seen the
+end of the line. When a line check is running the executor therefore drives straight on up to
+0.14 m with the pen up (less if the body would leave the sheet or come within 1 cm of a box),
+then reverses to the line end, and the line check keeps judging pictures until the camera has
+passed the end. The summary says how far it rolled (`roll_on_m`) and how much of the line's
+end it did not see (`end_not_seen_m`). `ROLL_ON_M=0` switches the roll-on off. A stop during
+the roll-on does not fail the line (the ink is complete); the result carries the reason in
+`after_line_stop`. Start perception with `camera_url:=http://CAMERA_IP/capture` (photos, 5 a
+second): the `:81/stream` address stalls the car's own data on the shared Wi-Fi channel.
 
 ## Navigation backend
 
@@ -136,6 +168,7 @@ dict), `order`, `mission_sha256`, `plan_sha256` and `stamp`.
 | `/line_check` | read | per-frame line check, condensed into `accuracy.camera` |
 | `/line_check/summary` | read (latched) | W4's per-line summary, stored as `accuracy.line_check_summary` with the line's result |
 | `/pico/pen/cmd` | write | `0` (pen up), only from `stop_robot` and the other stop paths |
+| `/pico/pen/cmd` | write (navigation executor) | `1` pen down, `0` pen up, and `200 + n` just before a pen-down: pen depth n steps below the top stop (line tuner or `PEN_DEPTH_STEPS`) |
 | `/pico/cmd_vel` | write | zero velocity, only from the stop paths |
 | `/job/state` | write | job state for the web page |
 

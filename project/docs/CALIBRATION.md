@@ -3,6 +3,8 @@
 How the course robot's wheel-speed PID, wheel diameter and wheel separation
 were calibrated, in the order they must be done. Last full run: 2026-10-27; feed-forward,
 wheel separation and IMU noise redone on 2026-11-22 with the pen stage fitted (section 6).
+Both gear motors were replaced on 2026-11-29: feed-forward, the integral gain and the encoder
+decoder were redone (section 7).
 
 | Order | What | Where it lives | Reference used |
 |---|---|---|---|
@@ -19,9 +21,11 @@ depends on D / L, so **every time D changes, L must be rescaled (step 4.3)**.
 
 | Parameter | Value | Set in |
 |---|---|---|
-| `MIN_DUTY` | 0.05 | `wheel_control.c` |
-| `MAX_WHEEL_SPEED_LEFT_MPS` / `RIGHT` | 0.268 / 0.377 (on the floor, loaded; lifted 2026-10-27: 0.513 / 0.493) | `wheel_control.c` |
-| Kp / Ki / Kd | 3 / 5 / 0.05 | `DEFAULT_KP/KI/KD` in `wheel_control.c` |
+| `MIN_DUTY` | 0.028 (2026-11-29, new motors; was 0.05) | `wheel_control.c` |
+| `MAX_WHEEL_SPEED_LEFT_MPS` / `RIGHT` | 0.503 / 0.466 (2026-11-29, new motors, on the floor; old motors: 0.268 / 0.377) | `wheel_control.c` |
+| Kp / Ki / Kd | 3 / 20 / 0.05 (Ki was 5 until 2026-11-29) | `DEFAULT_KP/KI/KD` in `wheel_control.c` |
+| Encoder decoder | repaired x4, `ENCODER_MODE_REPAIRED` (2026-11-29) | `encoders.c`, `encoder_decode.h` |
+| Motor PWM frequency | 1.2 kHz (unchanged) | `tb6612.c` |
 | `WHEEL_DIAMETER_M` (D) | 0.0659 m | `wheel_control.c` and odometry node |
 | `wheel_separation_ccw` (left turns) | 0.1330 m | odometry node |
 | `wheel_separation_cw` (right turns) | 0.1346 m | odometry node |
@@ -302,3 +306,182 @@ The firmware takes the wheel tuning live as an 8-value message on `/pico/imu/std
 three subscriptions, all used, so the tuning shares that topic. If the left motor is replaced,
 run `ff_fit.py` again.
 
+## 7. New gear motors (2026-11-29)
+
+Both gear motors were replaced by the all-metal-gearbox version of the same type: 1:90, hall
+encoder with 12 pulses per motor turn, 113 rpm with no load at 12 V, encoder supply 3.3 to 5 V
+(Amazon B0GHYFZ2SQ). The wheels are the same. Checked against the lidar position and the IMU,
+the encoder scale is within 1 % of the old one (7.5). What had to be redone: the feed-forward
+and the integral gain. The new encoders also leave plain quadrature decoding little margin,
+and a large count loss was seen once (7.1); the firmware now counts with a repaired decoder
+as a safeguard.
+
+Every number below was measured on the paper_test sheet with the car's own lidar position
+(taken while standing still, so it does not depend on the wheels) and the BNO055 heading as
+the reference.
+
+### 7.1 The encoders and the repaired decoder
+
+What a capture of the four encoder pins showed at 0.15 m/s (diagnostic port `enc`, 100 ms windows):
+
+| | Low for this part of a cycle (a clean encoder: 50 %) | Low pulses of A and B overlap for |
+|---|---|---|
+| Left encoder | A 23 %, B 35 % | 6 to 10 % of a cycle (63 to 102 us) |
+| Right encoder | A 36 %, B 42 % | about 14 % of a cycle (170 us) |
+
+Plain x4 quadrature takes the direction from that overlap. In a cycle without it the pins read
+A low, A high, B low, B high, which x4 counts as +1 -1 -1 +1: nothing, and no error either. The
+same would happen if one channel's pulse were missing. So these encoders leave x4 little
+margin.
+
+| When | x4 counts lost |
+|---|---|
+| 2026-11-29 22:18 to 22:44, 0.10 to 0.15 m/s | right wheel forward 13 to 31 %, left wheel backward 3 to 7 % (up to 0.07 m/s: none) |
+| After the restart of 2026-11-29 23:20: cold, after a 4 min patrol, 45 min powered, after the flash | none: over eight 100 ms windows at 0.15 and 0.25 m/s the Pico counted 4 counts per recorded pulse pair, within 2 counts |
+
+The loss of 22:18 to 22:44 was real: the IMU and the lidar agreed that the car had turned
++11.8 degrees in a run where the wheel counts said -13.6. It made the speed loop over-drive the
+wheel that under-reported (told to drive straight at 0.10 m/s, the car curved 59 degrees in
+0.37 m). It could not be reproduced after the car had been off for 22 minutes, its trigger is
+not known, and the pins were never recorded in that state. The Wi-Fi link was clean during
+those runs and the count of impossible transitions stayed low, so it was not missed interrupts.
+
+A caution about the pin captures (`enc` on the diagnostic port): the capture loop is itself
+interrupted by the encoder interrupts, so two edges a few microseconds apart can be recorded
+late or out of order. Decoded offline, the captures come out 1 % short of the pulses they
+contain. That is the capture, not the car: the interrupt decoder on the Pico counted every
+pulse pair in the same windows. The duty and
+overlap figures above are medians and are not affected.
+
+The firmware now counts with `ENCODER_MODE_REPAIRED` (`encoder_decode.h`): x4 as before, plus
+two rules that only apply while the wheel is driven and add steps in the driven direction.
+
+1. A low pulse ended and the other channel is at the level it had when the pulse began: the
+   pulse's two x4 steps cancelled, so 2 steps are added.
+2. A channel completed two low pulses less than 3 ms apart with none on the other channel in
+   between: the other channel missed a pulse, so 2 more steps are added.
+
+Pulses shorter than 30 us are left out of both rules. They are noise: the motor PWM couples
+spikes of under a microsecond into the encoder lines (300 to 585 extra edge events on the left
+B line per backward run at 1.2 kHz, 35 to 157 at 20 kHz; a pin poll with 1 us resolution does
+not see them).
+
+This decoder is a safeguard against the signal failure that fits the loss of 22:18 (valid
+transitions, few errors, counts short). It has not met that failure on the car.
+
+| Check | Result |
+|---|---|
+| C decoder compiled for the PC against a Python model of the rules | identical counts on 372 inputs: 60 captures, 12 made-up signals with a known answer (no overlap, nested pulses, missing pulses, one channel dead, spikes, a wheel pushed by hand, a wheel rocking at rest), 300 random pulse shapes |
+| On the car, healthy signals (2026-11-30 00:47, eight moves, 0.05 to 0.25 m/s and turns) | counts equal plain x4 within 2 counts per move; the rules applied 0 or 1 time per move |
+
+Reading the decoder on the car: the Pico's console prints once a second
+`Encoders: decoder L 4 R 4 | plain x4 ... | no-overlap repairs ... | missing-pulse repairs ...`.
+A few per cent of the counts as repairs is normal for these encoders. On the diagnostic port
+(TCP 20109), `encmode 0 0` switches to plain x4 for a comparison and `encmode 4 4` back,
+`edges` prints the counters, and `enc 100` records the pins for 100 ms.
+
+### 7.2 Feed-forward
+
+`ff_fit.py` (PID off, car on the sheet, battery 12.2 V), speed = slope * (duty - breakaway):
+
+| PWM | Left: slope, breakaway | Right: slope, breakaway | MIN_DUTY, MAX left / right |
+|---|---|---|---|
+| 1.2 kHz (in use) | 0.518 m/s, 0.028 | 0.508 m/s, 0.043 | 0.028, 0.503 / 0.466 |
+| 20 kHz (tried) | 0.518 m/s, 0.038 | 0.539 m/s, 0.056 | 0.038, 0.498 / 0.483 |
+
+The constants of the old motors (0.268 / 0.377, MIN_DUTY 0.05) asked for 88 % too much duty
+on the left wheel and 24 % too much on the right.
+
+### 7.3 Gains
+
+From the Pico's own log of every control step, with
+the new feed-forward, 1.2 kHz:
+
+| Kp / Ki / Kd | 0.05 to 0.15 m/s | 0.01 to 0.02 m/s and turns at 0.2 rad/s |
+|---|---|---|
+| 3 / 5 / 0.05 | speed within 3 %, overshoot 5 to 11 % | wheels up to 2.4 mm from the commanded distance; a straight command turned up to 1.6 deg; 45.8 deg turn gave 43.9 |
+| 3 / 10 / 0.05 | same | within 1.0 mm; 0.4 deg; 45.0 deg |
+| **3 / 20 / 0.05** | same, overshoot 6 to 13 % | within 0.9 mm; 0.3 deg; 45.2 deg |
+| 5 / 15 / 0.05 | not run | as 3 / 20, with more effort noise |
+
+No setting showed ringing. The remaining 6 to 13 % overshoot comes from the 0.5 m/s2 setpoint
+ramp, not from the gains: it is the same for Ki 5, 10 and 20.
+
+### 7.4 Before and after
+
+Same test sequence, firmware constants of the old motors against the new
+ones, both with the new motors:
+
+| | Old constants | New constants |
+|---|---|---|
+| Wheel speed against the command | left 12 to 19 % fast, right 5 to 8 % fast | both within 0 to 2.3 % |
+| Overshoot after a start | left 33 to 41 %, right 16 to 25 % | 6 to 13 % |
+| Wheel ahead of its commanded distance after a move | left 22 to 45 mm, right 8 to 19 mm | up to 5 mm, both wheels alike |
+| 0.15 m/s straight for 1.6 s | turned 9.3 and 10.4 deg | turned 0.3 and 0.1 deg |
+| 0.05 m/s straight for 3 s, 0.150 m commanded | 0.168 m, turned 7.1 deg | 0.152 m, turned 1.5 deg |
+| Turn on the spot, 90 deg commanded | 103.7 and 102.5 deg | 92.0 and 92.3 deg |
+| Pen-up job, four lines: lateral error (rms / max) | 2.7 to 4.6 / 6.0 to 7.7 mm (2026-11-29 22:18) | 1.0 to 2.0 / 2.7 to 4.7 mm (2026-11-30 00:19) |
+
+With the old motors the same job had 8.7 to 10.9 mm rms (take ink6, 2026-11-29 18:13).
+The "new constants" column was measured with the values sent live to the build of 22:55.
+
+After flashing the build of 2026-11-30 00:11 (constants built in, repaired decoder), 00:46 to
+01:06, battery 12.1 to 12.3 V:
+
+| Check | Result |
+|---|---|
+| `startup_check.py --no-camera` | passed |
+| Wheel speed at 0.05 and 0.15 m/s | within 1.6 %, overshoot 10 to 16 %, wheels within 5.5 mm of the commanded distance |
+| Straight commands, 0.01 to 0.15 m/s | turned 0.3 to 0.8 deg |
+| 90 deg turns at 1.0 rad/s; 45.8 deg turns at 0.2 rad/s | 92.8 and 93.0 deg; 45.3 and 45.2 deg |
+| Pen-up job, four lines and back to the dock | all done; lateral error 0.8 to 1.7 mm rms, 1.6 to 3.0 mm max; 154 s |
+
+### 7.5 Distance scale and track with the new gearboxes
+
+| Measurement (flashed build, 2026-11-30 00:57) | Result |
+|---|---|
+| Four straight runs of 1.14 m at 0.15 m/s, lidar distance against wheel counts | the car travels 0.5 to 1.2 % farther than the counts say (mean 0.8 %) |
+| `track_cal.py`, four half turns against the IMU | track 0.1318 m, spread 0.4 mm (constant in use: 0.1327) |
+
+Both fit one cause: the new gearboxes give about 0.7 % fewer counts per wheel turn than the
+old ones, with the wheels and the real track unchanged (0.1318 * 1.007 = 0.1327). In this
+document's terms the effective D is about 0.0664 m instead of 0.0659, with L left at 0.1327.
+
+The constants were not changed. The effect is 0.7 % on distance and on turn angle from the
+wheels alone, the lidar corrects it ten times a second, and D is set from a tape measure here
+(section 3), not from the car's own lidar. To settle it: one tape run as in section 3, then
+put D in `wheel_control.c`, `sim/robot/cad_offsets.yaml` and `localization.launch.py`, and
+leave L alone.
+
+Short moves show a second, smaller effect that is not a scale error: 2 to 3 mm per stop,
+with a sign that depends on the speed and on the direction of the previous move (gear
+backlash and coasting). It makes a 0.25 m move read 1 to 2 % long at 0.15 m/s and up to 1 %
+short at 0.03 m/s.
+
+### 7.6 How to repeat
+
+In `localization/scripts/`, run in the ros2 container with the lidar, system and perception
+launches up. The car moves, pen up.
+
+| Tool | What it does |
+|---|---|
+| `ff_fit.py` | the feed-forward line per wheel (it sends the car's tuning back afterwards) |
+| `track_cal.py` | track from half turns against the IMU (section 6) |
+
+After a motor change: check the counts against the lidar first (the console's `Encoders:`
+line and `edges` on the diagnostic port), then `ff_fit.py`, then the gains, then put the
+constants in `wheel_control.c` and flash.
+
+### 7.7 Left open
+
+- The trigger of the 13 to 31 % count loss of 2026-11-29 22:18 to 22:44 is unknown, and the
+  pins were not recorded in that state. If it comes back: the console's `Encoders:` line shows
+  the repair counters climbing, and `enc 100` on the diagnostic port records the pins.
+- Effective wheel diameter with the new gearboxes (7.5): a tape run is still to be done.
+- 20 kHz PWM cuts the spikes on the encoder lines to about a fifth and gave the same control
+  accuracy. It was not adopted, to change no more than needed the night before the demo
+  (`pwm 20000` on the diagnostic port tries it live; the feed-forward values are in 7.2).
+- One MIN_DUTY serves both wheels although the right one starts at 0.043. A dead zone per wheel
+  would make the right wheel's feed-forward exact at 0.05 m/s; the integral term covers it now.
+- The encoders run on 3.3 V, the bottom of their rated range. Whether 5 V would give cleaner
+  pulses was not tried (the outputs would then need a check against the Pico's input limits).

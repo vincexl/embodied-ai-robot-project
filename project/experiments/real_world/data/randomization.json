@@ -1,9 +1,9 @@
 {
   "seed": 1125,
   "plan": "paper_test",
-  "plan_sha256": "1baaf92c1bd7b1e67a5e165bcd14f8a88805b716e6cb8f60bb7d76100444c835",
+  "plan_sha256": "2ea66c8f52a4e4046fc0b8ada7f11f82a352db0978e671810604c7bacc96cd5e",
   "mission": "maps/paper_test/mission.json",
-  "written": "2026-11-22T01:09:01+00:00",
+  "written": "2026-11-24T04:59:04+00:00",
   "accuracy_slots": 10,
   "object_trials": 7,
   "spares": 4,

@@ -18,6 +18,20 @@ The job folder holds: a copy of the DXF, `mission.json`, `map.pgm` + `map.yaml`,
 `preview.png`, `report.json` (errors, warnings, files, checksum) and, if the drawing has
 reference marks, `reference_marks.json`.
 
+### From AutoCAD
+
+Only DXF is read. To bring a drawing in from AutoCAD, save it into its job folder with
+`SAVEAS`, file type "AutoCAD 2018 DXF (*.dxf)", and convert it in place:
+
+```bash
+python3 -m floorplan.convert ../maps/production_floor/production_floor.dxf --out ../maps/production_floor/
+```
+
+`maps/production_floor/production_floor.dwg` is the same drawing as an AutoCAD file. Checked on
+2026-11-30 with AutoCAD 2026: the DXF exported from that DWG converts to the same lines, boxes,
+dock and map as the generated drawing. Line ids and box heights survive the round trip, and
+only the checksum differs.
+
 ## Layer convention (FP-3)
 
 | Layer | Meaning | Entities |

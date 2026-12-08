@@ -13,6 +13,12 @@
 #define PEN_SPAN_STEPS            60       // N_span, measured on the bench (window 9.00 mm)
 #define PEN_DOWN_SEARCH_STEPS     70       // N_span + 10: pen-down faults if no bottom edge
 #define PEN_PRESS_STEPS           0        // stop at the bottom edge; set N_touch + 1 after the paper test
+// Pen-down by depth (2026-11-30). 0 = the original way: go down to the bottom edge, then
+// PEN_PRESS_STEPS more. A value above 0 = stop that many full steps below the top edge,
+// counted, without looking for the bottom edge. Needed when the pen meets the paper before
+// the stage meets its bottom edge: the edge is then never found and pen-down ends in a fault.
+// /pico/pen/cmd can change it while running (PEN_CMD_DEPTH_BASE + n).
+#define PEN_DOWN_DEPTH_STEPS      0
 #define PEN_UP_SEARCH_STEPS       70       // N_span + N_press + 10: pen-up faults if no top edge
 #define PEN_STEP_RATE_HZ          100      // chosen on the bench, with 1/16 stepping
 #define PEN_MICROSTEPS            16       // 1/16 stepping, chosen on the bench

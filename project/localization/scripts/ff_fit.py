@@ -30,7 +30,10 @@ from std_msgs.msg import Float32MultiArray, Int32MultiArray
 
 DIAMETER, CPR = 0.0659, 4320.0
 M_PER_COUNT = math.pi * DIAMETER / CPR
-DEFAULT = {"kp": 3.0, "ki": 5.0, "kd": 0.05, "max_l": 0.513, "max_r": 0.493, "min_duty": 0.05}
+# The car's tuning: sent for the measurement (gains zeroed) and sent back afterwards. Keep it equal
+# to wheel_control.c (values of 2026-11-29, all-metal gear motors); until then this held the
+# lifted-wheel values 0.513 / 0.493, so a run without --apply left the car on those.
+DEFAULT = {"kp": 3.0, "ki": 20.0, "kd": 0.05, "max_l": 0.503, "max_r": 0.466, "min_duty": 0.028}
 SPEEDS = [0.02, 0.04, 0.07, 0.10, 0.14, 0.18]     # m/s commanded (feed-forward only)
 RUN_S, SETTLE_S, WINDOW_S = 1.4, 0.6, 0.2
 

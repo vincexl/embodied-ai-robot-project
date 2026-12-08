@@ -287,3 +287,89 @@ def test_person_walking_at_s4_speed_is_a_person():
         y += 0.015                                                    # 0.15 m/s at 10 Hz
         t += 0.1
     assert flagged
+
+
+# ── turning in place (2026-11-28, take edge1b) ──
+def _seen(circle, path, pose=START, scans=4):
+    det = make_detector()
+    for k in range(scans):
+        out = run(det, pose, [circle], 0.1 * k, path=path)
+    return out
+
+
+def _turn(pose, to_deg):
+    return [(pose.x, pose.y, math.radians(to_deg))]
+
+
+def _gap(pose, circle):
+    """Clearance of the footprint at this pose."""
+    from perception_lib.geometry import distance_to_rectangle
+    fp = OFF.footprint
+    q = pose.to_robot(np.array([circle[:2]]))
+    return float(distance_to_rectangle(q, fp.x_min, fp.x_max, fp.y_min, fp.y_max)[0]) - circle[2]
+
+
+MID = Pose2D(1.0, 0.75, 0.0)            # 0.6 m away is on the sheet in every direction
+
+
+@pytest.mark.parametrize("heading", [0, 45, 90, 135, 180, 270])
+def test_a_turn_does_not_sweep_the_straight_ahead_corridor(heading):
+    th = math.radians(heading)
+    pose = Pose2D(MID.x, MID.y, th)
+    ahead = (pose.x + 0.60 * math.cos(th), pose.y + 0.60 * math.sin(th), 0.04)
+    assert not _seen(ahead, _turn(pose, heading + 90), pose).stop
+    assert _seen(ahead, None, pose).stop        # idle: straight ahead still counts
+
+
+@pytest.mark.parametrize("start", [-150, -20, 75.8, 170])
+@pytest.mark.parametrize("turn", [-165, -60, -8, 8, 60, 165])
+def test_a_turn_stops_exactly_when_the_swept_footprint_would_come_within_20cm(start, turn):
+    """Brute force: the true smallest clearance over the turn decides, not a formula of ours."""
+    pose = Pose2D(MID.x, MID.y, math.radians(start))
+    for bearing in range(0, 360, 15):
+        for d in (0.30, 0.36, 0.42, 0.50):
+            c = (MID.x + d * math.cos(math.radians(bearing)), MID.y + d * math.sin(math.radians(bearing)), 0.03)
+            least = min(_gap(Pose2D(MID.x, MID.y, math.radians(start + turn * k / 60)), c) for k in range(61))
+            if abs(least - 0.20) < 0.025:
+                continue                        # within scan and shape rounding of the limit
+            assert _seen(c, _turn(pose, start + turn), pose).stop == (least < 0.20), (bearing, d, least)
+
+
+def test_a_half_turn_guards_both_ways_round():
+    for side in (90, -90):
+        b = math.radians(side)
+        c = (MID.x + 0.34 * math.cos(b), MID.y + 0.34 * math.sin(b), 0.03)
+        assert _seen(c, _turn(MID, 179), MID).stop and _seen(c, _turn(MID, -179), MID).stop
+
+
+def test_a_turn_without_a_heading_guards_the_whole_circle():
+    for side in range(0, 360, 45):
+        b = math.radians(side)
+        c = (MID.x + 0.34 * math.cos(b), MID.y + 0.34 * math.sin(b), 0.03)
+        assert _seen(c, [(MID.x, MID.y)], MID).stop
+
+
+def test_the_turn_heading_survives_the_message():
+    pytest.importorskip("nav_msgs.msg")
+    import sys
+    project = Path(__file__).resolve().parents[2]
+    sys.path[:0] = [str(project), str(project / "perception" / "scripts")]
+    from builtin_interfaces.msg import Time
+    from navigation.ros_io import RosRobotIO
+    from object_detector_node import path_points
+    sent = []
+    io = type("IO", (), {})()
+    io.node = type("N", (), {"get_clock": lambda s: type("C", (), {"now": lambda s: type(
+        "T", (), {"to_msg": lambda s: Time(sec=1)})()})()})()
+    io.path_pub = type("P", (), {"publish": lambda s, m: sent.append(m)})()
+    for h in (-3.0, -0.5, 0.0, 1.3, 3.1):
+        RosRobotIO.publish_path(io, [(0.4, 0.5)], h)
+        (x, y, yaw), = path_points(sent[-1])
+        assert (x, y) == (0.4, 0.5) and yaw == pytest.approx(h)
+
+
+def test_the_20cm_margin_holds_whatever_the_path_says():
+    beside = (MID.x, MID.y + OFF.footprint.half_width + 0.15 + 0.03, 0.03)
+    away = [(MID.x, MID.y), (MID.x + 0.5, MID.y - 0.6)]
+    for path in (None, _turn(MID, -5), away):
+        assert _seen(beside, path, MID).stop

@@ -27,7 +27,7 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
-from .geometry import (Mission, Pose2D, distance_to_rectangle, point_segment_distances,
+from .geometry import (Mission, Pose2D, distance_to_rectangle, point_segment_distances, wrap_angle,
                        points_in_polygon, polyline_distance_ahead)
 from .offsets import Footprint, Offset
 
@@ -173,7 +173,12 @@ class UnexpectedObjectDetector:
                                            fp.y_min, fp.y_max).min())
         half = fp.half_width + cfg.corridor_extra_m
         reach = fp.x_max + cfg.lookahead_m
-        if path is not None and len(path) >= 2:
+        if path is not None and len(path) == 1:
+            # Turning in place: the footprint over the rest of the turn, plus 20 cm. (Until
+            # 2026-11-28 this fell through to "straight ahead", so a turn swept that corridor
+            # across the sheet and stopped for objects off the route.)
+            in_corridor = self.turn_hits(pts_robot, pose, path[0])
+        elif path is not None and len(path) >= 2:
             d_path = polyline_distance_ahead(pts, path, np.array([pose.x, pose.y]), reach)
             in_corridor = bool((d_path <= half).any())
         else:
@@ -184,6 +189,28 @@ class UnexpectedObjectDetector:
         return Cluster(points=pts, centroid=pts.mean(axis=0), size_m=size,
                        distance_m=dist, in_corridor=in_corridor,
                        in_margin=dist < cfg.safety_margin_m)
+
+    def turn_hits(self, pts_robot: np.ndarray, pose: Pose2D, goal) -> bool:
+        """Does the footprint, turned from here to the goal heading (goal[2], the short way),
+        come within corridor_extra_m of a point? Without a goal heading: anywhere round."""
+        fp = self.fp
+        if len(goal) < 3:
+            arcs = [(-math.pi, math.pi)]
+        else:
+            d = wrap_angle(goal[2] - pose.yaw)
+            arcs = [(min(d, 0.0), max(d, 0.0))]
+            if abs(d) > math.radians(170):      # nearly opposite: it may go either way round
+                arcs = [(-math.pi, math.pi)]
+        for lo, hi in arcs:
+            n = max(2, int(math.ceil((hi - lo) / math.radians(2.0))) + 1)
+            for a in np.linspace(lo, hi, n):
+                c, s = math.cos(a), math.sin(a)     # the points as seen after turning by a
+                q = np.column_stack((c * pts_robot[:, 0] + s * pts_robot[:, 1],
+                                     -s * pts_robot[:, 0] + c * pts_robot[:, 1]))
+                if (distance_to_rectangle(q, fp.x_min, fp.x_max, fp.y_min, fp.y_max)
+                        < self.cfg.corridor_extra_m).any():
+                    return True
+        return False
 
     # ----- step 4-5: tracking -----
 

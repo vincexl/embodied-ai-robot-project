@@ -75,6 +75,10 @@ def _setup(context):
             "-p", f"laser_yaw:={geo.laser[2]}",
             "-p", f"run_dir:={LaunchConfiguration('run_dir').perform(context)}",
             "-p", f"allow_injection:={'true' if sim else 'false'}",
+            # looser start match on the real car: with 0.5 and 2 deg it refused to start on good
+            # scans (2026-11-28: spread 1.51 deg while the car was being set down)
+            "-p", f"init_agree_yaw_deg:={0.5 if sim else 1.0}",
+            "-p", f"ambiguity_yaw_deg:={2.0 if sim else 5.0}",
             "-p", f"corrections:={'true' if corrections == 'on' else 'false'}"], output="screen"),
         ExecuteProcess(cmd=["python3", os.path.join(NODES, "planner_node.py")] + ros_args + [
             "-p", f"mission:={mission}"], output="screen"),

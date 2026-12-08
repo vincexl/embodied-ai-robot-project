@@ -22,6 +22,8 @@ Parameters:
     latency_s      0.06
     capture_hz     10 (capture mode: highest poll rate)
     timeout_s      3.0
+    led_duty       -1 (leave the LED alone) or 0..255: set at start and after every
+                   reconnect, since the camera forgets it when it restarts (2026-11-30)
 
     python3 camera_down_node.py --ros-args -p url:=http://192.168.1.50:81/stream
 """
@@ -31,6 +33,7 @@ from __future__ import annotations
 import sys
 import threading
 import time
+import urllib.parse
 import urllib.request
 from pathlib import Path
 
@@ -68,6 +71,7 @@ class CameraDownNode(Node):
         self.latency_s = float(self.declare_parameter("latency_s", 0.06).value)
         self.capture_hz = float(self.declare_parameter("capture_hz", 10.0).value)
         self.timeout_s = float(self.declare_parameter("timeout_s", 3.0).value)
+        self.led_duty = int(self.declare_parameter("led_duty", -1).value)
         if not self.url:
             raise SystemExit("set the camera URL: -p url:=http://CAMERA_IP:81/stream")
         self.mode = mode if mode != "auto" else ("stream" if "stream" in self.url else "capture")
@@ -95,11 +99,22 @@ class CameraDownNode(Node):
         self.frames += 1
         self.total_frames += 1
 
+    def set_led(self) -> None:
+        """The firmware's /led?duty=N on port 80 of the camera, whatever port the frames use."""
+        if self.led_duty < 0:
+            return
+        parts = urllib.parse.urlsplit(self.url)
+        url = f"{parts.scheme}://{parts.hostname}/led?duty={self.led_duty}"
+        with urllib.request.urlopen(url, timeout=self.timeout_s) as r:
+            r.read()
+        self.get_logger().info(f"camera LED set to {self.led_duty}")
+
     def run(self) -> None:
         backoff = 0.5
         while self.running and rclpy.ok():
             before = self.total_frames
             try:
+                self.set_led()
                 if self.mode == "stream":
                     self.read_stream()
                 else:

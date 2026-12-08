@@ -69,11 +69,16 @@ class RosRobotIO:
 
         self._Twist, self._Int32, self._String = Twist, Int32, String
         if not rclpy.ok():
-            rclpy.init()
+            # No rclpy signal handlers: on Ctrl+C they shut the context down before the stop
+            # could be published. interrupts.py owns the signals (2026-11-28).
+            from rclpy.signals import SignalHandlerOptions
+            rclpy.init(signal_handler_options=SignalHandlerOptions.NO)
         self.node = rclpy.create_node(node_name)
         self._lock = threading.Lock()
         self._pose: tuple | None = None          # (x, y, yaw, std, t)
         self._status: tuple | None = None        # (drive, mv, pen_state, pen_pos, t)
+        self._pen_up_count: int | None = None    # status[6]; None = this firmware has none
+        self._pen_ups: list[int] | None = None   # top-stop errors of the pen-ups of this line
         self._objects: tuple[list, float] | None = None
         self._line_checks: list[dict] | None = None
         self._summary: tuple[dict, float] | None = None
@@ -82,7 +87,8 @@ class RosRobotIO:
 
         n = self.node
         n.create_subscription(Odometry, "/odometry/global", self._on_pose, 10)
-        n.create_subscription(Int32MultiArray, "/pico/drive/status", self._on_status, 10)
+        n.create_subscription(Int32MultiArray, "/pico/drive/status", self._on_status,
+                              qos_profile_sensor_data)   # the Pico sends it best effort
         n.create_subscription(String, "/objects/unexpected", self._on_objects, 10)
         n.create_subscription(String, "/line_check", self._on_line_check, qos_profile_sensor_data)
         reliable = QoSProfile(depth=10, reliability=ReliabilityPolicy.RELIABLE)
@@ -113,6 +119,14 @@ class RosRobotIO:
         if len(msg.data) >= 2:
             with self._lock:
                 self._status = (int(d[0]), int(d[1]), int(d[2]), int(d[3]), time.monotonic())
+                # Firmware from 2026-11-30: [5] = how far the pen stage's count was off at its
+                # last pen-up (steps), [6] = number of pen-ups. A new count is one more pen-up.
+                if len(msg.data) >= 7:
+                    count = int(msg.data[6])
+                    if (self._pen_up_count is not None and count != self._pen_up_count
+                            and self._pen_ups is not None):
+                        self._pen_ups.append(int(msg.data[5]))
+                    self._pen_up_count = count
 
     def _on_objects(self, msg) -> None:
         try:
@@ -205,9 +219,22 @@ class RosRobotIO:
             objs, t = self._objects
         return objs, round(time.monotonic() - t, 2)
 
+    def line_check_running(self) -> bool:
+        """True when a line check node is up: its per-line summary is worth waiting for."""
+        return self.node.count_publishers("/line_check/summary") > 0
+
     def start_line_check(self) -> None:
         with self._lock:
             self._line_checks = []
+            self._pen_ups = []
+
+    def pen_up_errors(self) -> list[int] | None:
+        """How far the pen stage's step count was off at each pen-up since start_line_check()
+        (steps; more than 2 = lost steps). None when the firmware does not report it."""
+        with self._lock:
+            if self._pen_up_count is None:
+                return None
+            return list(self._pen_ups or [])
 
     def stop_line_check(self) -> list[dict]:
         with self._lock:

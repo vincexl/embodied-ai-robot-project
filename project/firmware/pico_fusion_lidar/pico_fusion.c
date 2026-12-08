@@ -36,6 +36,7 @@
 #include "wheel_control.h"   // wheel-speed PID (from Module 7 pico_pid)
 #include "encoders.h"
 #include "lidar_bridge.h"
+#include "net_diag.h"         // console and radio status over Wi-Fi (TCP port 20109)
 #include "pen_stage.h"        // pen-lift stage on motor driver no. 2
 #include "picow_udp_transport.h"
 #include "tb6612.h"
@@ -60,6 +61,7 @@
 #define YAW_SCALE 1.0069f
 
 #define PUBLISH_PERIOD_MS 20   // 50 Hz for wheel ticks and IMU
+#define STATUS_PERIOD_MS 200   // 5 Hz for the drive status (also sent at once on a change)
 
 static rcl_publisher_t wheel_ticks_publisher;
 static rcl_publisher_t imu_publisher;
@@ -72,7 +74,8 @@ static char imu_frame_id[] = "imu_link";
 static std_msgs__msg__Float32MultiArray imu_std_message;
 static float imu_std_buffer[8];   // 3 = IMU noise, 8 = wheel tuning (see imu_std_callback)
 static std_msgs__msg__Int32MultiArray drive_status_message;
-static int32_t drive_status_buffer[5];   // [status, battery_mV, pen_state, pen_position, pen_sensor]
+// [status, battery_mV, pen_state, pen_position, pen_sensor, pen_up_error, pen_up_count]
+static int32_t drive_status_buffer[7];
 static std_msgs__msg__Int32 pen_cmd_message;
 static uint32_t commands_received;
 
@@ -84,15 +87,67 @@ static uint32_t now_ms(void) {
     return to_ms_since_boot(get_absolute_time());
 }
 
+// ===== Wi-Fi keepalive (Claude, 2026-11-27) =====
+// The board used to join Wi-Fi only at boot: when the router dropped it (a channel
+// change did, twice), the car went silent until someone power-cycled it. This checks
+// the link every WIFI_CHECK_MS and, once it is gone, rejoins in the background
+// (connect_async does not block, so the pen watchdog and the wheel timeout keep
+// running). The green LED blinks fast while the link is down, so a reconnecting car
+// (blinking) can be told apart from a crashed one (LED frozen) without a USB cable.
+#define WIFI_CHECK_MS 500
+#define WIFI_REJOIN_MS 10000   // a join plus DHCP takes a few seconds; do not restart it sooner
+
+static void wifi_keepalive(void) {
+    static absolute_time_t next_check;
+    static absolute_time_t next_rejoin;
+    static bool down = false;
+    static bool led = false;
+    static uint32_t drops = 0;
+    if (!time_reached(next_check)) {
+        return;
+    }
+    next_check = make_timeout_time_ms(WIFI_CHECK_MS);
+    if (cyw43_tcpip_link_status(&cyw43_state, CYW43_ITF_STA) == CYW43_LINK_UP) {
+        if (down) {
+            down = false;
+            cyw43_arch_gpio_put(CYW43_WL_GPIO_LED_PIN, true);
+            printf("Wi-Fi link back (drop %lu).\n", (unsigned long) drops);
+        }
+        return;
+    }
+    if (!down) {
+        down = true;
+        drops++;
+        net_diag.wifi_drops = drops;
+        next_rejoin = get_absolute_time();   // rejoin at once
+        printf("Wi-Fi link lost (wifi status %d); rejoining.\n",
+               cyw43_wifi_link_status(&cyw43_state, CYW43_ITF_STA));
+    }
+    led = !led;
+    cyw43_arch_gpio_put(CYW43_WL_GPIO_LED_PIN, led);
+    // Still associated (CYW43_LINK_JOIN) and only waiting for DHCP: leave it be.
+    if (time_reached(next_rejoin) &&
+        cyw43_wifi_link_status(&cyw43_state, CYW43_ITF_STA) != CYW43_LINK_JOIN) {
+        next_rejoin = make_timeout_time_ms(WIFI_REJOIN_MS);
+        cyw43_wifi_pm(&cyw43_state, CYW43_NONE_PM);
+        int err = cyw43_arch_wifi_connect_async(WIFI_SSID, WIFI_PASSWORD,
+                                                CYW43_AUTH_WPA2_AES_PSK);
+        if (err) {
+            printf("Wi-Fi rejoin could not start (%d).\n", err);
+        }
+    }
+}
+
 static void publish_drive_status(int32_t status) {
     drive_status_buffer[0] = status;
     drive_status_buffer[1] = battery_millivolts();
     drive_status_buffer[2] = pen_stage_state();
     drive_status_buffer[3] = pen_stage_position();
     drive_status_buffer[4] = pen_stage_sensor();   // raw GP19 level (2026-11-22, diagnostics)
+    drive_status_buffer[5] = pen_stage_last_up_error();   // steps off at the last pen-up (2026-11-30)
+    drive_status_buffer[6] = pen_stage_up_count();
     if (rcl_publish(&drive_status_publisher, &drive_status_message, NULL) !=
         RCL_RET_OK) {
-        printf("Failed to publish drive status.\n");
         rcl_reset_error();
     }
 }
@@ -103,6 +158,7 @@ static void cmd_vel_callback(const void *incoming) {
     wheel_control_command(
         (float) command->linear.x, (float) command->angular.z, now_ms());
     commands_received++;
+    net_diag.cmd_vel_count = commands_received;
 }
 
 // /pico/pen/cmd: 0 up, 1 down, 2 home. Only records the command; the stage's
@@ -219,6 +275,7 @@ static bool check_rcl(rcl_ret_t result, const char *operation) {
 
 int main(void) {
     stdio_init_all();
+    net_diag_init_console();     // from here on, printf output is also kept for the Wi-Fi console
     sleep_ms(1500);
     tb6612_init();
     pen_stage_init();        // starts homing at once, in its timer; nothing here waits for it
@@ -231,8 +288,8 @@ int main(void) {
 
     // micro-ROS needs all message memory set up in advance.
     drive_status_message.data.data = drive_status_buffer;
-    drive_status_message.data.size = 5;
-    drive_status_message.data.capacity = 5;
+    drive_status_message.data.size = 7;
+    drive_status_message.data.capacity = 7;
     drive_status_message.layout.dim.data = NULL;
     drive_status_message.layout.dim.size = 0;
     drive_status_message.layout.dim.capacity = 0;
@@ -257,7 +314,8 @@ int main(void) {
     imu_message.header.frame_id.size = strlen(imu_frame_id);
     imu_message.header.frame_id.capacity = sizeof(imu_frame_id);
 
-    if (cyw43_arch_init()) {
+    // US channel rules (the router is a US gateway) instead of the worldwide default.
+    if (cyw43_arch_init_with_country(CYW43_COUNTRY_USA)) {
         printf("Wi-Fi initialization failed.\n");
         return 1;
     }
@@ -287,6 +345,12 @@ int main(void) {
     if (!lidar_ready) {
         printf("Lidar bridge: could not open TCP port %d.\n", LIDAR_BRIDGE_PORT);
     }
+    // Console and radio status over Wi-Fi (net_diag.h). The Wi-Fi chip's events (link up and
+    // down, and more on request) are printed too, as "ASYNC(...)" lines.
+    if (!net_diag_init_server()) {
+        printf("net_diag: could not open TCP port %d.\n", NET_DIAG_PORT);
+    }
+    cyw43_state.trace_flags |= CYW43_TRACE_ASYNC_EV;
 
     // The robot can still drive without the IMU, but it will not publish IMU data.
     bool imu_ready = bno055_init();
@@ -323,9 +387,11 @@ int main(void) {
     bool led = false;
     while (rmw_uros_ping_agent(1000, 1) != RMW_RET_OK) {
         printf("Waiting for micro-ROS Agent...\n");
+        net_diag_poll();
         led = !led;
         cyw43_arch_gpio_put(CYW43_WL_GPIO_LED_PIN, led);
         pen_stage_poll();
+        wifi_keepalive();
         sleep_ms(1000);
     }
     cyw43_arch_gpio_put(CYW43_WL_GPIO_LED_PIN, true);
@@ -367,7 +433,13 @@ int main(void) {
                 "/pico/imu/data"),
             "IMU publisher") ||
         !check_rcl(
-            rclc_publisher_init_default(
+            // Best effort (2026-11-29). A reliable publish waits up to 1000 ms for the agent's
+            // confirmation, and nothing else in the loop runs meanwhile: every lost Wi-Fi
+            // packet froze the lidar stream, the IMU, the wheel PID and the 500 ms command
+            // timeout. Not waiting is no way out: this library resends only inside that wait,
+            // so four lost messages would fill its buffer for good. It is repeated at
+            // STATUS_PERIOD_MS instead, and the host subscribes best effort.
+            rclc_publisher_init_best_effort(
                 &drive_status_publisher,
                 &node,
                 ROSIDL_GET_MSG_TYPE_SUPPORT(std_msgs, msg, Int32MultiArray),
@@ -431,6 +503,8 @@ int main(void) {
     // the time since it booted, so it asks the agent for the real clock time.
     while (!rmw_uros_epoch_synchronized()) {
         printf("Synchronizing clock with the micro-ROS Agent...\n");
+        net_diag_poll();
+        wifi_keepalive();
         rmw_uros_sync_session(1000);
     }
     printf("Clock synchronized.\n");
@@ -446,24 +520,49 @@ int main(void) {
     bool reading_valid = false;
     bno055_calibration_t calibration = {0};
     absolute_time_t next_publish = make_timeout_time_ms(PUBLISH_PERIOD_MS);
-    absolute_time_t next_status_publish = make_timeout_time_ms(1000);
+    absolute_time_t next_status_publish = make_timeout_time_ms(STATUS_PERIOD_MS);
     absolute_time_t next_log = make_timeout_time_ms(1000);
     absolute_time_t next_time_sync = make_timeout_time_ms(TIME_SYNC_PERIOD_MS);
 
+    uint32_t loop_start = time_us_32();
     while (true) {
+        // net_diag: how long one pass takes, and its two network parts
+        uint32_t pass_start = time_us_32();
+        net_diag_max(&net_diag.loop_max_us, pass_start - loop_start);
+        loop_start = pass_start;
         rclc_executor_spin_some(&executor, RCL_MS_TO_NS(5));
+        uint32_t spin_end = time_us_32();
+        net_diag_max(&net_diag.spin_max_us, spin_end - pass_start);
         lidar_bridge_poll();
+        net_diag_max(&net_diag.bridge_max_us, time_us_32() - spin_end);
+        net_diag_poll();
         pen_stage_poll();            // pen messages; never steps (the watchdog is in its timer)
+        wifi_keepalive();
         int32_t pen_state = pen_stage_state();
 
         // 50 Hz: encoder counts, one wheel-speed PID step, and IMU data
         if (time_reached(next_publish)) {
+            uint32_t publish_start = time_us_32();
             encoders_read(&wheel_ticks_buffer[0], &wheel_ticks_buffer[1]);
             battery_update();    // one smoothed battery sample per 20 ms step
             // PID step: measure each wheel's speed from its encoder, ramp the setpoint
             // (0.5 m/s^2), correct the motor power. PUBLISH_PERIOD_MS equals
             // WHEEL_CONTROL_PERIOD_MS (20 ms), so it runs at the rate it was tuned at.
             status = wheel_control_update(now_ms(), wheel_ticks_buffer[0], wheel_ticks_buffer[1]);
+            net_diag.wheel_status = status;
+            if (net_diag_telemetry) {
+                // Diagnostic port, "tel 1" (Claude, 2026-11-29): one line per control step.
+                // #T, Pico time ms, left counts, right counts, then per wheel (left, right):
+                // setpoint and measured speed in 0.1 mm/s, effort in 1/1000.
+                float tel[TEL_COUNT];
+                wheel_control_telemetry(tel);
+                printf("#T,%lu,%ld,%ld,%d,%d,%d,%d,%d,%d\n", (unsigned long) now_ms(),
+                       (long) wheel_ticks_buffer[0], (long) wheel_ticks_buffer[1],
+                       (int) (tel[TEL_LEFT_SETPOINT] * 10000.0f), (int) (tel[TEL_LEFT_MEASURED] * 10000.0f),
+                       (int) (tel[TEL_LEFT_EFFORT] * 1000.0f),
+                       (int) (tel[TEL_RIGHT_SETPOINT] * 10000.0f), (int) (tel[TEL_RIGHT_MEASURED] * 10000.0f),
+                       (int) (tel[TEL_RIGHT_EFFORT] * 1000.0f));
+            }
             if (rcl_publish(&wheel_ticks_publisher, &wheel_ticks_message, NULL) !=
                 RCL_RET_OK) {
                 rcl_reset_error();
@@ -486,6 +585,7 @@ int main(void) {
                 }
             }
 
+            net_diag_max(&net_diag.publish_max_us, time_us_32() - publish_start);
             next_publish = delayed_by_ms(next_publish, PUBLISH_PERIOD_MS);
             if (time_reached(next_publish)) {
                 next_publish = make_timeout_time_ms(PUBLISH_PERIOD_MS);
@@ -507,7 +607,7 @@ int main(void) {
             last_status = status;
             last_pen_state = pen_state;
             last_pen_sensor = pen_sensor;
-            next_status_publish = make_timeout_time_ms(1000);
+            next_status_publish = make_timeout_time_ms(STATUS_PERIOD_MS);
         }
 
         if (time_reached(next_time_sync)) {
@@ -532,6 +632,22 @@ int main(void) {
             float pid[TEL_COUNT];
             wheel_control_telemetry(pid);
             printf("Battery %.2f V\n", battery_volts());
+            {
+                // Encoder decoder health (Claude, 2026-11-29): how often the repair rules of
+                // encoder_decode.h applied. A few per cent of the counts is normal for these
+                // encoders; a fast-growing number means the hall signals got worse.
+                uint32_t enc_edges[4];
+                uint32_t enc_repairs[4];
+                int32_t enc_quad[2];
+                int enc_mode_left, enc_mode_right;
+                encoders_debug(enc_edges, enc_quad, enc_repairs);
+                encoders_get_mode(&enc_mode_left, &enc_mode_right);
+                printf("Encoders: decoder L %d R %d | plain x4 L %ld R %ld | no-overlap repairs L %lu R %lu | "
+                       "missing-pulse repairs L %lu R %lu\n", enc_mode_left, enc_mode_right,
+                       (long) enc_quad[0], (long) enc_quad[1],
+                       (unsigned long) enc_repairs[0], (unsigned long) enc_repairs[2],
+                       (unsigned long) enc_repairs[1], (unsigned long) enc_repairs[3]);
+            }
             printf("PID left: target %.3f measured %.3f effort %+.2f | "
                    "right: target %.3f measured %.3f effort %+.2f (m/s)\n",
                    pid[TEL_LEFT_SETPOINT], pid[TEL_LEFT_MEASURED], pid[TEL_LEFT_EFFORT],

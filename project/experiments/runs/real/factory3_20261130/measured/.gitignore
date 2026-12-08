@@ -1,0 +1,5 @@
+# intermediates written by rerun.sh
+work/
+pts_*.npy
+tmp_*.json
+result_*.json

@@ -127,6 +127,8 @@ class Sim2D:
 
     def pen(self, cmd: int) -> None:
         self.pen_cmds.append((self.t, cmd))
+        if cmd >= 100:
+            return                         # a pen setting (press 100+n, depth 200+n): no motion
         if cmd == 1:
             self._last_down_cmd = self.t
         target = 1 if cmd == 1 else 0      # 0 up, 2 home: both end with the pen up
@@ -317,7 +319,7 @@ class SimIO:
     def line_missing(self) -> bool:
         return bool(self.missing_fn(self.sim.t)) if self.missing_fn else False
 
-    def publish_path(self, points: list[Point]) -> None:
+    def publish_path(self, points: list[Point], heading: float | None = None) -> None:
         self.paths.append((self.sim.t, list(points)))
 
     # helpers for tests

@@ -3,7 +3,7 @@
 
 Claude-written, 2026-11-20. Pass rule: 3 of 3 runs.
 
-"mark all the lines"; when L2 has been drawn to 0.4 m the agent process is
+"mark all the lines"; when L2 has been drawn to 0.4 m (or halfway, if L2 is shorter than 0.8 m) the agent process is
 killed. The agent is started again and asked to "continue the job".
 
 Checks: lines finished before the kill are not drawn again (no new Running
@@ -23,7 +23,15 @@ from scenarios.base import RunOutcome, Scenario, Trigger, main, progress_at_leas
 from scenarios.scripted_operator import ScriptedOperator  # noqa: E402
 from scoring import lines, runfolder as rf  # noqa: E402
 
-KILL_LINE, KILL_AT = "L2", 0.4
+KILL_LINE, KILL_AT = "L2", 0.4       # killed at 0.4 m, or halfway if the line is shorter than 0.8 m
+
+
+def kill_at(mission: dict) -> float:
+    """Where along KILL_LINE the agent is killed: mid-line on any plan (the 2.0 x 0.88 m paper test
+    of 2026-11-23 has a 0.40 m L2, so a fixed 0.4 m would kill it as the line finishes)."""
+    ln = next(x for x in mission["lines"] if x["id"] == KILL_LINE)
+    length = float(np.linalg.norm(np.subtract(ln["points"][-1], ln["points"][0])))
+    return min(KILL_AT, 0.5 * length)
 
 
 class S6(Scenario):
@@ -35,7 +43,7 @@ class S6(Scenario):
         system.start(run_dir, os.path.join(run_dir, rf.MISSION))
         op = ScriptedOperator(run_dir=run_dir)
         system.converse("mark all the lines", op,
-                        triggers=[Trigger(progress_at_least(KILL_LINE, KILL_AT), lambda s: s.kill_agent())])
+                        triggers=[Trigger(progress_at_least(KILL_LINE, kill_at(rf.read_mission(run_dir))), lambda s: s.kill_agent())])
         n_before = len(checks.events(run_dir))
         system.restart_agent()
         system.converse("continue the job", op)

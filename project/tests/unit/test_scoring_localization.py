@@ -62,9 +62,9 @@ def test_update_gaps_known_gap():
 
 
 def test_update_gaps_edge_counts():
-    # Robot moves 0..5 s, first update only at 1.5 s.
-    r = localization.update_gaps([1.5, 2.0, 2.5, 3.0, 3.5, 4.0, 4.5, 5.0], [(0.0, 5.0)])
-    assert r["max_gap_s"] == pytest.approx(1.5)
+    # Robot moves 0..5 s, first update only at 1.7 s.
+    r = localization.update_gaps([1.7, 2.0, 2.5, 3.0, 3.5, 4.0, 4.5, 5.0], [(0.0, 5.0)])
+    assert r["max_gap_s"] == pytest.approx(1.7)
     assert not r["lc4_passed"]
 
 

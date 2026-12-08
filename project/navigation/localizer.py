@@ -37,7 +37,7 @@ from .icp import IcpParams, MatchResult, match, match_multistart
 class LocalizerParams:
     gate_xy_m: float = 0.15          # LC-3
     gate_yaw_deg: float = 10.0       # LC-3
-    silent_timeout_s: float = 1.0    # LC-4
+    silent_timeout_s: float = 1.5    # LC-4, same limit as the executor's loc_silent_s
     max_consecutive_rejects: int = 20
     # process noise of the odom layer's motion, 1 sigma
     q_xy_per_m: float = 0.02         # 2 % of distance driven
@@ -47,6 +47,9 @@ class LocalizerParams:
     init_scans: int = 10
     init_agree_xy_m: float = 0.01    # std of the per-scan fixes (robot standing still)
     init_agree_yaw_deg: float = 0.5
+    # two dock matches farther apart than 3 cm or this many degrees, fitting equally well,
+    # are "ambiguous" (the real C1 on the paper test lands 2-3 deg apart; Claude, 2026-11-26)
+    ambiguity_yaw_deg: float = 2.0
     init_max_sigma_xy_m: float = 0.01
     init_max_offset_m: float = 0.15  # refined pose farther than this from the dock: refuse
     init_max_offset_deg: float = 10.0
@@ -191,7 +194,7 @@ class GlobalLocalizer:
             if not r.ok or r is best:
                 continue
             far = math.hypot(r.pose[0] - best.pose[0], r.pose[1] - best.pose[1]) > 0.03 \
-                or abs(wrap(r.pose[2] - best.pose[2])) > math.radians(2)
+                or abs(wrap(r.pose[2] - best.pose[2])) > math.radians(self.p.ambiguity_yaw_deg)
             if far and r.n_inliers >= 0.9 * best.n_inliers and r.rms <= 1.2 * best.rms + 0.001:
                 return ("ambiguous match: two poses " f"{math.hypot(r.pose[0] - best.pose[0], r.pose[1] - best.pose[1]) * 100:.0f} cm "
                         "apart fit the scan equally well")

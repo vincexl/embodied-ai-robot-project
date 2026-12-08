@@ -54,7 +54,7 @@ def _env_float(name: str, default: float) -> float:
 class Settings:
     low_battery_mv: int = int(os.environ.get("CAR_LOW_BATTERY_MV", "11000"))
     status_max_age_s: float = 3.0           # the Pico publishes status at least once a second
-    loc_max_age_s: float = 1.0              # LC-4: no silent stretch over 1 s
+    loc_max_age_s: float = 1.5              # LC-4: no silent stretch over 1.5 s
     loc_max_std_m: float = _env_float("LOC_MAX_STD_M", 0.05)
     objects_max_age_s: float = 2.0          # the detector publishes every scan (10 Hz)
     require_detector: bool = os.environ.get("REQUIRE_OBJECT_DETECTOR", "1") != "0"
@@ -68,12 +68,17 @@ class Settings:
                                             # (1 s left 4.6 cm drawn twice after a kill in live S6)
     stop_join_s: float = 5.0                # how long the executor may take to return after stop()
     summary_wait_s: float = 1.0             # W4 publishes /line_check/summary at pen-up
+    summary_wait_camera_s: float = 6.0      # with a line check running: the summary comes after
+    #                                         the roll-on, or 4 s after pen-up when there was no
+    #                                         room to roll on (line_monitor.tail_stall_s)
     zone_radius_m: float = _env_float("WORK_ZONE_RADIUS_M", 0.5)
     arrive_radius_m: float = _env_float("ARRIVE_RADIUS_M", 0.05)
     # Resume after a restart from where the pen tip is (AG-5, PL-5; W8):
     resume_pose_wait_s: float = 5.0         # wait this long for the first pose after start-up
     resume_tip_lateral_m: float = 0.03      # the tip must be this close to the line
     resume_tip_reach_m: float = 0.10        # and at most this far past the logged interval
+    # Drive back to the dock with the pen up when a job finishes (Claude, 2026-11-28):
+    return_to_dock: bool = os.environ.get("RETURN_TO_DOCK", "1") != "0"
 
 
 def plan_sha256(plan: dict) -> str:
@@ -107,12 +112,18 @@ def camera_summary(checks: list[dict]) -> dict:
             "mean_angle_deg": round(sum(angles) / len(angles), 2) if angles else None}
 
 
+class JobInterrupted(Exception):
+    """Ctrl+C arrived: the job ends, and an answer typed after it counts for nothing."""
+
+
 class JobRunner:
     def __init__(self, mission: Mission, log: JobLog, io, nav,
                  ask: Callable[[str], str] | None = None, say: Callable[[str], None] = print,
                  clock: Callable[[], float] = time.monotonic,
-                 sleep: Callable[[float], None] = time.sleep, settings: Settings | None = None):
+                 sleep: Callable[[float], None] = time.sleep, settings: Settings | None = None,
+                 tuner=None):
         self.mission, self.log, self.io, self.nav = mission, log, io, nav
+        self.tuner = tuner          # line_tuner.LineTuner, or None: drawing settings stay fixed
         self.ask = ask or input
         self.say = say
         self.clock, self.sleep = clock, sleep
@@ -123,7 +134,43 @@ class JobRunner:
         self.extra_obstacles: list[dict] = []
         self.last_object_event: dict | None = None
         self.job_state = "idle"     # idle, planned, waiting_for_operator, running, stopped, finished, aborted
-        self._lock = threading.Lock()           # one job or line at a time
+        self._lock = threading.Lock()           # one line or drive at a time
+        self._job_lock = threading.Lock()       # one job at a time, its questions included
+        self.interrupted: str | None = None     # set by Ctrl+C until the next operator request
+
+    # ── Ctrl+C ───────────────────────────────────────────────────────────
+    def interrupt(self, reason: str) -> dict:
+        """Stop now and refuse all motion until the operator's next request. Called from
+        interrupts.py's thread. The flag comes first: a line or drive that clears the stop
+        latch in the same instant is stopped again by the loop that watches it."""
+        self.interrupted = reason
+        return self.stop(reason)
+
+    def begin_request(self) -> str | None:
+        """A new operator request ends the interrupt. Not while an interrupted job is still
+        winding down on its own thread: it must not come back to life. Returns why not."""
+        if not self.interrupted:
+            return None
+        if not self._job_lock.acquire(blocking=False):
+            return "the interrupted job is still closing; try again in a moment"
+        try:
+            if not self._lock.acquire(blocking=False):
+                return "the car is still stopping; try again in a moment"
+            self._lock.release()
+            self._revoke_approvals()
+            self.interrupted = None
+        finally:
+            self._job_lock.release()
+        return None
+
+    def _raise_if_interrupted(self) -> None:
+        if self.interrupted:
+            raise JobInterrupted(self.interrupted)
+
+    def _revoke_approvals(self) -> None:
+        """A yes given before Ctrl+C is spent: the line is asked about again."""
+        for lid in self.log.ids_in("Approved"):
+            self._set_state_quiet(lid, "Planned", note="approval dropped by an interrupt")
 
     # ── safety gates ─────────────────────────────────────────────────────
     def localization_refusal(self) -> str | None:
@@ -141,6 +188,8 @@ class JobRunner:
 
     def motion_refusal(self) -> str | None:
         """Why the robot must not move now, or None. Checked before every line."""
+        if self.interrupted:
+            return f"stopped by {self.interrupted}; waiting for the operator's next request"
         st = self.io.status()
         if st is None or st["age_s"] > self.s.status_max_age_s:
             return (f"no /pico/drive/status in the last {self.s.status_max_age_s:.0f} s; "
@@ -160,6 +209,20 @@ class JobRunner:
             if age is None or age > self.s.objects_max_age_s:
                 return "the object detector is silent (no /objects/unexpected); it must run before any motion"
         return None
+
+    def safety_refusal(self) -> str | None:
+        """The detector's stop, for the status report. Not a motion gate: a job has its own
+        route checked before it moves, and the executor enforces the stop."""
+        status, age = self.io.safety_status()
+        if status is None:
+            return None                         # motion_refusal covers a missing detector
+        if age > 1.5:
+            return "the object detector is silent (/safety/status)"
+        if not status.get("stop"):
+            return None
+        where = {"straight ahead": "; no route is set, so it checks straight ahead of the car and a "
+                                   "job will check its own route first"}.get(status.get("checking"), "")
+        return f"safety stop: {status.get('reason') or 'no reason given'}{where}"
 
     def objects_present(self) -> list[dict]:
         """Fresh unexpected objects, minus the ones the operator already confirmed as
@@ -317,7 +380,9 @@ class JobRunner:
     # ── operator prompts (the only place answers come from) ──────────────
     def ask_choice(self, prompt: str, options: dict[str, str]) -> str:
         while True:
+            self._raise_if_interrupted()
             answer = self.ask(prompt).strip().lower()
+            self._raise_if_interrupted()        # typed into a question that was already over
             if answer in options:
                 return options[answer]
             self.say(f"  Please answer one of: {', '.join(sorted(set(options)))}")
@@ -366,6 +431,7 @@ class JobRunner:
             return obj
         end = self.clock() + self.s.classify_s
         while self.clock() < end:
+            self._raise_if_interrupted()
             moving = [o for o in self.objects_present() if o.get("moving")]
             if moving:
                 return moving[0]
@@ -377,6 +443,7 @@ class JobRunner:
         start = self.clock()
         clear_since = None
         while self.clock() - start < timeout_s:
+            self._raise_if_interrupted()
             now = self.clock()
             if self.objects_present():
                 clear_since = None
@@ -489,6 +556,7 @@ class JobRunner:
         if refusal:
             return {"line_id": lid, "refused": refusal}
         ln = self.plan_line(lid)
+        self.nav.preview(line_id=lid)           # so that the next reports are about this route
         objs = self.objects_present()
         if objs:
             return {"line_id": lid, "status": "stopped", "progress_m": ln.get("resume_from_m", 0.0),
@@ -505,6 +573,7 @@ class JobRunner:
         self.current_line = lid
         self._set_job_state("running")
         self.publish_state()
+        choice = self._tuner_choose(lid)
         self.io.start_line_check()
         started = self.clock()
         box: dict = {}
@@ -529,7 +598,9 @@ class JobRunner:
                 if drawn and drawn != last_progress:
                     self.log.record_progress(lid, drawn)
                     last_progress = drawn
-            if self.objects_present():
+            if self.interrupted:
+                stop_reason = self.interrupted
+            elif self.objects_present():
                 stop_reason = "unexpected object"
             else:
                 stop_reason = self.localization_refusal()
@@ -556,10 +627,15 @@ class JobRunner:
         line_check = self._wait_line_summary(started)
         if line_check is not None:
             result["line_check_summary"] = line_check
+        tuned = self._tuner_update(choice, lid, ln, result, line_check)
+        if tuned is not None:
+            result["tuner"] = tuned
         if result["status"] == "done":
             accuracy = {k: result[k] for k in ("end_error_m", "lateral_rms_mm", "lateral_max_mm",
                                                "heading_error_deg") if k in result}
             measured = {"executor": accuracy, "camera": camera, "line_check_summary": line_check}
+            if tuned is not None:
+                measured["tuner"] = tuned
             self.log.set_state(lid, "Done", progress_m=ln["length_m"], plan_sha256=self.plan_sha,
                                accuracy=measured, sensor_reading=json.dumps(measured))
         else:
@@ -579,6 +655,70 @@ class JobRunner:
         self.publish_state()
         return result
 
+    # ── line tuner (Claude, 2026-11-30) ─────────────────────────────────
+    def _tuner_choose(self, lid: str) -> dict | None:
+        """Before a line: let the tuner pick the drawing settings and put them in force.
+        Whatever goes wrong here, the line is drawn with the settings already in force."""
+        if self.tuner is None:
+            return None
+        try:
+            from line_tuner import describe
+            choice = self.tuner.choose()
+            applied = self.nav.apply_draw_settings(choice["settings"])
+            if applied is None:
+                return None                 # this navigation backend has no such settings
+            choice["applied"] = applied
+            self.say(f"Line tuner, {lid}: {describe(applied)} ({choice['phase']})")
+            return choice
+        except Exception as exc:
+            self.say(f"Line tuner skipped for {lid}: {exc}")
+            return None
+
+    def _pen_lost_steps(self) -> int | None:
+        """The largest error of the pen stage's step count at the pen-ups of this line; None
+        when the firmware does not report it. The status with the last pen-up may still be on
+        its way (it comes five times a second)."""
+        take = getattr(self.io, "pen_up_errors", None)
+        if take is None or take() is None:
+            return None
+        deadline = self.clock() + 0.6
+        while not take() and self.clock() < deadline:
+            self.sleep(self.s.poll_s)
+        errors = take()
+        return max(errors, key=abs) if errors else None
+
+    def _tuner_update(self, choice: dict | None, lid: str, ln: dict, result: dict,
+                      line_check: dict | None) -> dict | None:
+        """After a line: score it from the camera's summary and tell the tuner."""
+        if self.tuner is None or choice is None:
+            return None
+        try:
+            from line_tuner import line_reward
+            lost = self._pen_lost_steps()
+            if result.get("status") == "done":
+                reward, parts = line_reward(line_check, lost)
+            else:
+                reward, parts = None, {"not_scored": f"the line was {result.get('status')}"}
+            info = {"line_id": lid, "length_m": ln.get("length_m"), "status": result.get("status"),
+                    "plan_sha256": self.plan_sha, "applied": choice.get("applied"),
+                    "executor": {k: result[k] for k in ("lateral_rms_mm", "lateral_max_mm",
+                                                        "end_error_m") if k in result},
+                    "darkness_mean": (line_check or {}).get("darkness_mean"),
+                    "width_mm_mean": (line_check or {}).get("width_mm_mean")}
+            self.tuner.update(choice, reward, parts, info)
+            if reward is None:
+                self.say(f"Line tuner, {lid}: not scored ({parts.get('not_scored')})")
+            else:
+                lost_text = "not reported" if parts["lost_steps"] is None else str(parts["lost_steps"])
+                self.say(f"Line tuner, {lid}: score {reward:.3f} (ink {parts['ink_fill']:.2f}, "
+                         f"waviness {parts['waviness_rms_mm']:.2f} mm, width unevenness "
+                         f"{parts['width_unevenness']:.3f}, pen steps off {lost_text})")
+            return {"settings": choice.get("applied") or choice["settings"], "phase": choice["phase"],
+                    "reward": reward, "parts": parts}
+        except Exception as exc:
+            self.say(f"Line tuner: {lid} not recorded: {exc}")
+            return None
+
     def _log_rejections(self, lid: str) -> None:
         """LC-3: localizer updates rejected by the gate during the line go to the job log."""
         take = getattr(self.io, "take_rejections", None)
@@ -588,7 +728,9 @@ class JobRunner:
     def _wait_line_summary(self, started: float) -> dict | None:
         """W4's /line_check/summary for this line: the first one received after the line
         started. It comes at pen-up, so allow summary_wait_s after the executor returns."""
-        deadline = self.clock() + self.s.summary_wait_s
+        running = getattr(self.io, "line_check_running", None)
+        deadline = self.clock() + (self.s.summary_wait_camera_s if running is not None and running()
+                                   else self.s.summary_wait_s)
         while True:
             summary, received = self.io.line_summary()
             if summary is not None and received is not None and received >= started:
@@ -609,10 +751,24 @@ class JobRunner:
         refusal = self.motion_refusal()
         if refusal:
             return self.refused("start_marking_job", {"line_ids": line_ids}, refusal)
+        if not self._job_lock.acquire(blocking=False):
+            return self.refused("start_marking_job", {"line_ids": line_ids}, "another job is still open")
+        try:
+            return self._run_job(line_ids)
+        except JobInterrupted as exc:
+            self._revoke_approvals()
+            return self._job_report(f"aborted by {exc}")
+        finally:
+            self._job_lock.release()
+
+    def _run_job(self, line_ids: list[str] | None) -> dict:
         self.make_plan(line_ids)
         self.say(self.plan_summary())
         excluded: set[str] = set()              # skipped or declined in this job
         outcome = "finished"
+        drawn = 0
+        clean = not [u for u in self.plan["unplannable"]        # could every asked line be planned?
+                     if (not line_ids or u["id"] in line_ids) and self.log.state(u["id"]) != "Done"]
         while True:
             queue = [i for i in self.plan["order"] if i not in excluded and self.log.state(i) != "Done"]
             if not queue:
@@ -624,23 +780,122 @@ class JobRunner:
                 break
             if answer in ("n", "skip"):
                 excluded.add(lid)
+                clean = False
                 continue
             result = self.execute_line(lid)
+            self._raise_if_interrupted()
             if "refused" in result:
                 self.log.record_refusal("mark_line", {"line_id": lid}, result["refused"])
                 self.say(f"{lid} refused: {result['refused']}")
                 outcome = f"stopped: {result['refused']}"
                 break
             if result["status"] == "done":
+                drawn += 1
                 ex = {k: result[k] for k in ("end_error_m", "lateral_rms_mm") if k in result}
                 self.say(f"{lid} done ({result['progress_m']:.2f} m). Executor: {ex}. "
                          f"Camera: {result['camera']}")
                 continue
+            clean = False
             next_step = self._after_stop(lid, result, line_ids, excluded)
             if next_step == "abort":
                 outcome = "aborted by the operator"
                 break
-        return self._job_report(outcome)
+        home = (self.return_to_dock(clean and drawn > 0)
+                if outcome == "finished" and self.s.return_to_dock else None)
+        report = self._job_report(outcome)
+        if home is not None:
+            report["return_to_dock"] = home
+        return report
+
+    def return_to_dock(self, clean: bool) -> dict:
+        """After a finished job, drive back to the dock with the pen up (2026-11-28).
+
+        clean (every planned line of the job drawn, none stopped, skipped or declined): drive
+        without asking, but never clear a stop to do it. Otherwise ask first, because the car
+        stopped for a reason. The checks are a line's: motion_refusal, no unexpected object,
+        and the runner watches the drive. After a stopped drive, only a recorded yes retries.
+        RETURN_TO_DOCK=0 turns it off."""
+        d = self.mission.dock
+        x, y = float(d["x"]), float(d["y"])
+        if not self.nav.can_go_to():
+            return {"status": "skipped", "reason": "the navigation module has no go_to()"}
+        pose = self.io.pose()
+        if pose and math.hypot(pose["x"] - x, pose["y"] - y) <= self.s.arrive_radius_m:
+            return {"status": "done", "reason": "already at the dock"}
+        yes = False                             # a recorded yes for the next attempt
+        if clean:
+            self.say(f"All lines finished: driving back to the dock {fmt_xy((x, y))} with the pen up.")
+        else:
+            yes = self._ask_dock(f"Drive back to the dock {fmt_xy((x, y))} with the pen up? [y/n] ",
+                                 {"y": "y", "yes": "y", "n": "n", "no": "n", "a": "n", "abort": "n"}) == "y"
+            if not yes:
+                return {"status": "declined", "reason": "the operator said no"}
+        while True:
+            refusal = self.motion_refusal()
+            if not refusal:
+                self.nav.preview(goal=(x, y))
+            objs = self.objects_present()
+            if not refusal and objs:
+                refusal = self.object_text(objs[0])
+            if refusal:
+                result = {"status": "refused", "reason": refusal}
+            else:
+                self._set_job_state("returning")
+                result = self.drive_to(x, y, clear_stop=yes)
+            self._raise_if_interrupted()
+            if result.get("status") == "done":
+                p = self.io.pose()
+                where = f" at {fmt_xy((p['x'], p['y']))}" if p else ""
+                self.say(f"Back at the dock{where}.")
+                self.log.record_note("-", f"returned to the dock{where}", "return_to_dock")
+                return result
+            self.say(f"The drive back to the dock stopped: {result.get('reason')}")
+            if self._ask_dock("Dock drive: [r]etry / [s]tay here ",
+                              {"r": "retry", "retry": "retry", "y": "retry", "yes": "retry",
+                               "s": "stay", "stay": "stay", "n": "stay", "no": "stay",
+                               "a": "stay", "abort": "stay"}) == "stay":
+                return result
+            yes = True
+
+    def _ask_dock(self, prompt: str, options: dict[str, str]) -> str:
+        self._set_job_state("waiting_for_operator")
+        answer = self.ask_choice(prompt, options)
+        self.log.record_answer("-", prompt.strip(), answer, self.plan_sha or "")
+        return answer
+
+    def drive_to(self, x: float, y: float, clear_stop: bool) -> dict:
+        """A pen-up drive, watched like a line: Ctrl+C, an unexpected object or lost
+        localization stops it, whatever the executor does. clear_stop needs a recorded yes."""
+        if not self._lock.acquire(blocking=False):
+            return {"status": "refused", "reason": "another line or drive is still running"}
+        try:
+            box: dict = {}
+
+            def work():
+                try:
+                    box["result"] = dict(self.nav.go_to(x, y, clear_stop=clear_stop))
+                except Exception as exc:
+                    box["result"] = {"status": "aborted", "reason": f"executor error: {exc}"}
+
+            worker = threading.Thread(target=work, daemon=True)
+            worker.start()
+            why = None
+            while worker.is_alive():
+                objs = self.objects_present()
+                why = (self.interrupted or (self.object_text(objs[0]) if objs else None)
+                       or self.localization_refusal())
+                if why:
+                    self.stop(why)
+                    break
+                self.sleep(self.s.poll_s)
+            worker.join(self.s.stop_join_s)
+            result = box.get("result") or {"status": "aborted",
+                                           "reason": "executor did not return after stop"}
+            if why and result.get("status") != "done":
+                result["reason"] = f"{why}; {result['reason']}" if result.get("reason") else why
+            return result
+        finally:
+            self._lock.release()
 
     def _after_stop(self, lid: str, result: dict, line_ids, excluded: set[str]) -> str:
         """A line stopped early: ask the operator and act. Returns 'abort' or 'continue'."""

@@ -8,4 +8,9 @@ void tb6612_stop(void);
 // 0.0 stops that wheel.
 void tb6612_set(float left, float right);
 
+// PWM frequency of both motors, in Hz (about 590 Hz to 150 kHz). Returns the frequency
+// really set. Claude-written, 2026-11-29, for testing the encoders against the PWM.
+float tb6612_set_pwm_hz(float hz);
+float tb6612_pwm_hz(void);
+
 #endif

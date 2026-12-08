@@ -12,7 +12,7 @@ import numpy as np
 import pytest
 
 from perception_lib.homography import pinhole_down_homography
-from perception_lib.line_detect import detect_line
+from perception_lib.line_detect import LineDetectConfig, detect_line
 from synthetic import dashed_line_darkness, line_darkness, render_floor
 
 W, H_PX = 320, 240
@@ -132,3 +132,41 @@ def test_harsh_frames_thin_stroke_heavy_noise():
           f"{found}/{len(CASES)}; offset error max {max(errs):.3f} mm, angle max {max(angs):.3f} deg")
     assert found >= 0.9 * len(CASES)
     assert max(errs) < 1.0 and max(angs) < 2.0
+
+
+def test_ink_fill_solid_dashed_and_blank():
+    """Ink fill (Claude, 2026-11-30): the share of the line's visible stretch that has ink.
+    'present' is true for every one of these strokes; only the fill tells them apart."""
+    H = camera_H()
+    solid = detect_line(render_floor(H, W, H_PX, line_darkness((CAM_FROM_PEN[0], 2.0), 3.0, 1.5),
+                                     gradient=0.3, blur_px=3, noise=6.0, seed=1), H)
+    assert solid.present and solid.fill > 0.95, solid
+    assert solid.visible_mm > 20.0
+    got = []
+    for k, (dash, gap) in enumerate([(10.0, 10.0), (15.0, 5.0), (5.0, 15.0)]):
+        fn = dashed_line_darkness((CAM_FROM_PEN[0], -3.0), 0.0, 1.5, dash_mm=dash, gap_mm=gap)
+        r = detect_line(render_floor(H, W, H_PX, fn, gradient=0.3, blur_px=3, noise=6.0, seed=k), H)
+        assert r.present, r.reason
+        got.append((dash, gap, round(r.fill, 3)))
+        assert r.fill == pytest.approx(dash / (dash + gap), abs=0.12), got
+    print(f"\nink fill of dashed strokes (dash mm, gap mm, fill): {got}; solid {solid.fill:.3f}")
+    blank = detect_line(render_floor(H, W, H_PX, lambda xy: np.zeros(len(xy)), noise=6.0), H)
+    assert not blank.present and blank.fill == 0.0
+
+
+def test_crossing_line_in_a_narrow_view():
+    """The car's view is 42 mm wide and 31 mm long, so a line across it has more pixels than
+    the new stroke along it (Claude, 2026-11-30). The fit must still take the stroke, and a
+    crossing line alone must not count as the stroke."""
+    Hn = pinhole_down_homography(W, H_PX, 60.0, 0.036, *CAM_FROM_PEN, 0.0)     # about 0.13 mm/px
+    new = line_darkness((CAM_FROM_PEN[0], 1.0), 2.0, 1.7)
+    old = line_darkness((CAM_FROM_PEN[0] + 4.0, 0.0), 90.0, 1.7)
+    both = render_floor(Hn, W, H_PX, lambda xy: np.maximum(new(xy), old(xy)), noise=5.0)
+    r = detect_line(both, Hn)
+    assert r.present and abs(r.angle_deg - 2.0) < 1.5, r
+    assert r.fill > 0.9
+    alone = detect_line(render_floor(Hn, W, H_PX, old, noise=5.0), Hn)
+    assert not alone.present, alone
+    assert alone.fill < 0.2
+    free = LineDetectConfig(max_angle_deg=0.0)                                 # the old behaviour
+    assert abs(abs(detect_line(render_floor(Hn, W, H_PX, old, noise=5.0), Hn, free).angle_deg) - 90.0) < 2.0

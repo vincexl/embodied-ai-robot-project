@@ -14,7 +14,7 @@ import numpy as np
 
 LC6_MEDIAN_M = 0.01     # LC-6: 1 cm median
 LC6_P95_M = 0.02        # LC-6: 2 cm 95th percentile
-LC4_MAX_GAP_S = 1.0     # LC-4: no silent stretch longer than 1 s while moving
+LC4_MAX_GAP_S = 1.5     # LC-4: no silent stretch longer than 1.5 s while moving (1.0 s before 2026-11-27)
 AC5_END_M = 0.02        # AC-5: end-point estimate within 2 cm of the tape
 MOVING_SPEED_M_S = 0.01  # slower than this counts as standing still
 EPS = 1e-9              # so a value exactly at a threshold passes despite rounding

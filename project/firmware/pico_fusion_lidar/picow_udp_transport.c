@@ -5,6 +5,8 @@
 #include "pico/cyw43_arch.h"
 #include "pico/stdlib.h"
 
+#include "net_diag.h"
+
 static void picow_udp_receive(
     void *argument,
     struct udp_pcb *pcb,
@@ -114,6 +116,7 @@ size_t picow_udp_transport_write(
         return 0;
     }
 
+    uint32_t send_start = time_us_32();
     cyw43_arch_lwip_begin();
     struct pbuf *packet = pbuf_alloc(PBUF_TRANSPORT, (u16_t) length, PBUF_RAM);
     err_t result = packet == NULL ? ERR_MEM : pbuf_take(packet, buffer, length);
@@ -124,8 +127,11 @@ size_t picow_udp_transport_write(
         pbuf_free(packet);
     }
     cyw43_arch_lwip_end();
+    net_diag_max(&net_diag.tx_max_us, time_us_32() - send_start);
+    net_diag.tx_count++;
 
     if (result != ERR_OK) {
+        net_diag.tx_errors++;
         if (error_code != NULL) {
             *error_code = 1;
         }

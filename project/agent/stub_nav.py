@@ -38,6 +38,22 @@ def _blocked(segment, obstacles) -> str | None:
     return None
 
 
+def made_up_scores(settings: dict, n: int) -> dict:
+    """Camera scores of a line for the stub. NOT measurements: an invented car on which a
+    faster stroke leaves more gaps, a look-ahead away from 0.08 m wobbles more, and a pen
+    one step too high skips. n makes the small scatter repeatable."""
+    v = float(settings.get("v_draw", DRAW_SPEED))
+    look = float(settings.get("lookahead_m", 0.08))
+    depth = int(settings.get("pen_depth_steps") or 62)
+    scatter = ((n * 37) % 11 - 5) * 0.002
+    fill = 0.97 - 2.0 * max(0.0, v - 0.04) - (0.25 if depth <= 61 else 0.0) + scatter
+    return {"ink_fill": round(max(0.0, min(1.0, fill)), 3), "ink_fill_min": round(max(0.0, fill - 0.1), 3),
+            "coverage": 1.0, "watched_m": 0.25,
+            "waviness_rms_mm": round(0.15 + 5.0 * abs(look - 0.08), 3),
+            "width_mm_mean": 1.7 + 0.1 * (depth - 62), "width_mm_std": 0.03 + 0.02 * max(0, depth - 62),
+            "darkness_mean": round(0.15 + 0.01 * (depth - 62), 3), "made_up": True}
+
+
 class StubNav:
     def __init__(self, io=None):
         self.io = io
@@ -45,6 +61,8 @@ class StubNav:
         self.stopped = False
         self.executed: list[str] = []
         self.results: dict[str, list[dict]] = {}     # tests: scripted results per line
+        self.draw_settings: dict | None = None       # what the line tuner asked for, if anything
+        self.simulate_scores = True                  # False: summaries without the camera scores
 
     def plan_job(self, mission: dict, done: list[str], aborted: dict[str, float],
                  extra_obstacles: list[dict], start_pose: dict | None = None) -> dict:
@@ -147,16 +165,22 @@ class StubNav:
                                    {"present": True, "offset_mm": -1.1, "angle_deg": -0.2},
                                    {"present": True, "offset_mm": 0.4, "angle_deg": 0.0}]
             # what W4's line_check_node publishes on /line_check/summary at pen-up
-            self.io.summary = ({"frames": 3, "present_fraction": 1.0, "max_missing_m": 0.0,
-                                "source": "stub"}, self.io.clock())
+            summary = {"frames": 3, "present_fraction": 1.0, "max_missing_m": 0.0, "source": "stub"}
+            if self.draw_settings is not None and self.simulate_scores:
+                summary.update(made_up_scores(self.draw_settings, len(self.executed)))
+            self.io.summary = (summary, self.io.clock())
         return {"line_id": line_id, "status": "done", "progress_m": line["length_m"],
                 "reason": "", "end_error_m": 0.004, "lateral_rms_mm": 1.1,
                 "lateral_max_mm": 2.3, "heading_error_deg": 0.2, "source": "stub_nav"}
 
+    def apply_draw_settings(self, settings: dict) -> dict:
+        self.draw_settings = dict(settings)
+        return dict(settings)
+
     def stop(self) -> None:
         self.stopped = True
 
-    def go_to(self, x: float, y: float) -> dict:
+    def go_to(self, x: float, y: float, clear_stop: bool = True) -> dict:
         if self.io is not None:
             self.io.x, self.io.y = x, y
         return {"status": "done", "reason": "", "pose": {"x": x, "y": y}}

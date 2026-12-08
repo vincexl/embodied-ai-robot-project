@@ -3,6 +3,7 @@
 #include <stdbool.h>
 #include <stddef.h>
 
+#include "hardware/clocks.h"
 #include "hardware/gpio.h"
 #include "hardware/pwm.h"
 
@@ -15,6 +16,27 @@
 #define MOTOR_STBY_PIN 17
 
 #define MOTOR_PWM_TOP 999
+
+// Clock divider of both PWM slices. 125 gives 1.2 kHz on the Pico 2 W (150 MHz system clock).
+static float pwm_divider = 125.0f;
+
+// Live PWM frequency change (Claude, 2026-11-29): the duty resolution stays 1000 steps.
+float tb6612_set_pwm_hz(float hz) {
+    float divider = (float) clock_get_hz(clk_sys) / (hz * (float) (MOTOR_PWM_TOP + 1));
+    if (divider < 1.0f) {
+        divider = 1.0f;
+    } else if (divider > 255.9f) {
+        divider = 255.9f;
+    }
+    pwm_divider = divider;
+    pwm_set_clkdiv(pwm_gpio_to_slice_num(MOTOR_PWMA_PIN), divider);
+    pwm_set_clkdiv(pwm_gpio_to_slice_num(MOTOR_PWMB_PIN), divider);
+    return tb6612_pwm_hz();
+}
+
+float tb6612_pwm_hz(void) {
+    return (float) clock_get_hz(clk_sys) / (pwm_divider * (float) (MOTOR_PWM_TOP + 1));
+}
 
 void tb6612_init(void) {
     const uint pins[] = {
@@ -34,7 +56,7 @@ void tb6612_init(void) {
     gpio_set_function(MOTOR_PWMB_PIN, GPIO_FUNC_PWM);
 
     pwm_config config = pwm_get_default_config();
-    pwm_config_set_clkdiv(&config, 125.0f);
+    pwm_config_set_clkdiv(&config, pwm_divider);
     pwm_config_set_wrap(&config, MOTOR_PWM_TOP);
     pwm_init(pwm_gpio_to_slice_num(MOTOR_PWMA_PIN), &config, true);
     pwm_init(pwm_gpio_to_slice_num(MOTOR_PWMB_PIN), &config, true);

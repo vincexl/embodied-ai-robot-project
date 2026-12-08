@@ -33,7 +33,7 @@ def _wall(ts: str) -> float:
 
 def _lidar_silence(r: dict) -> bool:
     """W5 logs a line stopped by a lidar/localization silence (LC-4) as Aborted with W3's
-    abort_code "localization_silent", or, when W4's detector stops first (no scan for 0.5 s),
+    abort_code "localization_silent", or, when W4's detector stops first (no scan for 1.0 s; 0.5 s before 2026-11-27),
     as a safety stop whose reason is "no lidar scans". W7 integration, 2026-11-21."""
     return r.get("abort_code") == "localization_silent" or "no lidar scans" in str(r.get("note", ""))
 

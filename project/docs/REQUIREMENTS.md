@@ -113,7 +113,7 @@ are written into the requirements below.
 | LC-1 | The robot's pose is estimated in the drawing frame in real time from wheel odometry, the IMU and lidar scans matched to the map built from the drawing (WALLS, EQUIPMENT, COLUMNS; on paper, the boxes). The existing wheel and IMU EKF stays as the `odom` layer. | Must | S, R |
 | LC-2 | The start pose comes from the dock pose in the drawing, and the localizer refines it from the first scans before any motion. If it cannot match the scans to the map with confidence, it refuses to start and says why. | Must | S, R |
 | LC-3 | Lidar pose updates are gated: an update far from the filter's prediction (default 15 cm or 10°, to be tuned) is rejected and logged, not fused. This is the fix for run 49 in the report. | Must | T, S |
-| LC-4 | The localizer produces updates for the whole of every line, with no silent stretch longer than 1 s while the robot moves. A gap longer than that stops the line (pen up) and is reported. | Must | S, R |
+| LC-4 | The localizer produces updates for the whole of every line, with no silent stretch longer than 1.5 s while the robot moves. A gap longer than that stops the line (pen up) and is reported. (1 s until 2026-11-27: on the real car, Wi-Fi gaps in `/scan` and updates rejected in the turn in place ran 1.01-1.10 s and stopped 11 of 12 tries in dry run 9; 1.5 s of wheel and IMU dead reckoning drifts about 1 mm at these speeds. The obstacle stop keeps its own 1.0 s scan timeout.) | Must | S, R |
 | LC-5 | Localization publishes a covariance or quality score. The agent's tools refuse to start a line if the position uncertainty is above the accuracy budget (AC-2). | Should | T |
 | LC-6 | The estimate in the drawing frame is accurate to 1 cm (median) and 2 cm (95th percentile) in simulation, against Gazebo ground truth, along all lines of the test plan. | Must | S |
 
@@ -154,7 +154,7 @@ are written into the requirements below.
 
 | ID | Requirement | Pri. | Ver. |
 |---|---|---|---|
-| SF-1 | Lidar returns that do not match the map and fall within the robot's planned path corridor ahead (footprint plus 20 cm, the SF-4 margin, up to 0.6 m ahead; changed from 10 cm on 2026-11-21 to match SF-4) are grouped into objects. An object seen in at least 3 consecutive scans is an unexpected object. | Must | S, R |
+| SF-1 | Lidar returns that do not match the map and fall within the robot's planned path corridor ahead (footprint plus 20 cm, the SF-4 margin, up to 0.6 m ahead; changed from 10 cm on 2026-11-21 to match SF-4) are grouped into objects. An object seen in at least 3 consecutive scans is an unexpected object. While turning in place it is the footprint over the rest of the turn plus 20 cm; with no path it is straight ahead (both 2026-11-28). Before a move the executor publishes its route and waits until the detector has checked that route. Known limit, accepted 2026-11-28: returns outside the drawing bounds are ignored, while the body overhangs the edge by 8 cm or more in places, so the robot does not stop for an object just off the sheet; the operator keeps 40 cm around the sheet clear. | Must | S, R |
 | SF-2 | When an unexpected object is detected, the robot stops at once (pen up), and the agent tells the operator what it saw (position in the drawing frame, size, distance) and asks what to do: wait and recheck, plan around it, skip the line, or abort the job. It does not move until the operator answers. | Must | S, R |
 | SF-3 | An object that moves between scans is treated as a person: the robot stops, lifts the pen and waits until the path has been clear for 3 s, then still asks the operator before going on. | Must | S |
 | SF-4 | The robot keeps at least 20 cm between its footprint and any detected object while moving (the lidar cannot see closer than 12 cm). Stopping from drawing or transit speed must fit inside that margin. | Must | S, R |
@@ -259,7 +259,7 @@ the integration lead's approval and an update here.
 | Name | Type | Producer | Notes |
 |---|---|---|---|
 | `/safety/stop` | `std_msgs/Bool`, latched, sent at 5 Hz | object detector | the executor stops while it is true, and also if it falls silent for over 1 s; `false` is not a "go" |
-| `/safety/status` | `std_msgs/String` (JSON) | object detector | reason, `person_clear_in_s` |
+| `/safety/status` | `std_msgs/String` (JSON) | object detector | reason, `person_clear_in_s`, `checking` (route, turn, straight ahead), `path_stamp` (stamp of the last `/job/path` checked over 3 scans; empty while blind) |
 | `/line_check/missing` | `std_msgs/Bool`, latched | line detector | ink missing for over 5 cm while the pen is down; the executor stops |
 | `/line_check/detail`, `/line_check/summary` | `std_msgs/String` (JSON) | line detector | per-frame detail; per-line summary for the job log |
 | `/job/path` | `nav_msgs/Path` (map frame) | executor | base_link path of the current motion; the object detector's corridor |
@@ -377,7 +377,7 @@ otherwise.
 |---|---|---|
 | D1 | Pass thresholds for straightness, position and heading (section 4) | ≤ 3 mm, ≤ 20 mm, ≤ 1.0° to pass; 1.5 mm, 10 mm, 0.5° as targets |
 | D2 | Upload format: DXF only, or DWG too (needs the free ODA File Converter in the container) | DXF only; AutoCAD's "Save As DXF" is one step |
-| D3 | Paper sheet size and the number of lines on it | about 2.0 × 1.5 m, 4 lines of 0.5–1.2 m, at least one not parallel to the others, 4 boxes |
+| D3 | Paper sheet size and the number of lines on it | 2.0 × 0.88 m (2026-11-23: fits a 36 in = 914 mm paper roll; was about 2.0 × 1.5 m), 4 lines of 0.30–1.2 m (0.35 until 2026-11-29: L4, the line along y, was shortened to 0.31 m so that its run-up start keeps the axle 10 cm inside the sheet), at least one not parallel to the others, 4 boxes |
 | D4 | Where the operator approves lines: the agent terminal only, or also buttons on the web page | terminal only (the demo rubric wants the terminal visible); the page shows state |
 | D5 | The planned comparison for the report (EV-2) | position error with the map-based localizer versus wheel and IMU only, 5 lines each, randomized order |
 | D6 | Localizer: `nav2_amcl` on the occupancy grid from the drawing, or a self-built scan-to-drawing matcher (point-to-line ICP against the DXF segments) | self-built matcher, with AMCL as the fallback if it is not converging by Nov 24; it fits the project's "self-built localization" aim |
